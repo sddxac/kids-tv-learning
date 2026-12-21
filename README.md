@@ -5,7 +5,8 @@ built for Android TV (Hisense TV, Xiaomi box) with remote D-pad navigation,
 also usable on Android phones in landscape.
 
 Sections: Phonics (Letters and Sounds order, bundled British-voice audio),
-primary maths, maths thinking (14 generated games), picture books
+primary maths and maths thinking (14 generated games), both with bundled
+EN/ZH question/answer/explanation narration assembled from phrase+number clips, picture books
 (5 offline bilingual books with bundled narration + online Global Digital
 Library / StoryWeaver catalog), and 十万个为什么 (48 bilingual Q&A cards
 with bundled narration + online Wikipedia exploration, 139 topics).

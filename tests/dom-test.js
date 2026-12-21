@@ -3,7 +3,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const www = path.join(__dirname, '..', 'app/src/main/assets/www') + '/';
 let html = fs.readFileSync(www + 'index.html', 'utf8');
-for (const f of ['phonics.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'home.js']) {
+for (const f of ['phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'home.js']) {
   html = html.replace('<script src="' + f + '"></script>',
     '<script>' + fs.readFileSync(www + f, 'utf8') + '</script>');
 }
@@ -109,6 +109,78 @@ setTimeout(async () => {
     cands[0] === 'audio/sound-s.mp3' &&
     cands[1] === 'file:///android_asset/www/audio/sound-s.mp3');
   if (missing.length) console.log('missing clips:', missing.slice(0, 10));
+
+  // v1.4 maths/thinking bundled narration: phrase + number clips exist,
+  // narration sequences assemble for every game type in every mode
+  let narrMissing = [];
+  for (const [key, pair] of Object.entries(w.MATHS_PHRASES)) {
+    if (pair[0]) { const f = audioDir + 'm-' + key + '-zh.mp3';
+      if (!fs.existsSync(f) || fs.statSync(f).size < 1000) narrMissing.push(f); }
+    if (pair[1]) { const f = audioDir + 'm-' + key + '-en.mp3';
+      if (!fs.existsSync(f) || fs.statSync(f).size < 1000) narrMissing.push(f); }
+  }
+  const numClipsAll = [];
+  for (let n = 0; n <= 200; n++) for (const lang of ['zh', 'en'])
+    numClipsAll.push(...w.numClips(n, lang));
+  for (const c of new Set(numClipsAll)) {
+    const f = audioDir + c + '.mp3';
+    if (!fs.existsSync(f) || fs.statSync(f).size < 1000) narrMissing.push(f);
+  }
+  assert('all maths phrase/number clips exist (' + narrMissing.length + ' missing)',
+    narrMissing.length === 0);
+  if (narrMissing.length) console.log('missing narration clips:', narrMissing.slice(0, 10));
+  assert('numClips en 47', JSON.stringify(w.numClips(47, 'en')) ===
+    JSON.stringify(['num-en-40', 'num-en-7']));
+  assert('numClips zh 47', JSON.stringify(w.numClips(47, 'zh')) ===
+    JSON.stringify(['num-zh-40', 'num-zh-7']));
+  assert('numClips en 150', JSON.stringify(w.numClips(150, 'en')) ===
+    JSON.stringify(['num-en-1', 'num-en-hundred', 'num-en-50']));
+  assert('numClips zh 101', JSON.stringify(w.numClips(101, 'zh')) ===
+    JSON.stringify(['num-zh-1', 'num-zh-bai', 'num-zh-0', 'num-zh-1']));
+  assert('numClips zh 110', JSON.stringify(w.numClips(110, 'zh')) ===
+    JSON.stringify(['num-zh-1', 'num-zh-bai', 'num-zh-10']));
+  // every generated maths/thinking question has narration parts whose
+  // clips all exist, in both languages
+  let narrOk = true; const narrBad = [];
+  function checkParts(partsZh, partsEn, label) {
+    for (const [parts, lang] of [[partsZh, 'zh'], [partsEn, 'en']]) {
+      const seq = w.narrSeq(parts, lang);
+      if (!seq.length) { narrOk = false; narrBad.push(label + ' empty ' + lang); }
+      for (const c of seq) {
+        const f = audioDir + c + '.mp3';
+        if (!fs.existsSync(f) || fs.statSync(f).size < 1000) {
+          narrOk = false; narrBad.push(label + ' ' + c);
+        }
+      }
+    }
+  }
+  for (const kind of ['count', 'add10', 'sub10', 'mix20', 'compare', 'shapes', 'clock', 'coins']) {
+    for (let r = 0; r < 25; r++) {
+      const q = w.mathsQuestion(kind);
+      checkParts(q.narrZh || q.narr, q.narrEn || q.narr, 'maths-' + kind);
+      checkParts(['correct', 'answer-is'].concat(q.ansNarrZh || q.ansNarr || []),
+        ['correct', 'answer-is'].concat(q.ansNarrEn || q.ansNarr || []),
+        'maths-ans-' + kind);
+    }
+  }
+  for (const kind of thinkKinds) {
+    for (let r = 0; r < 25; r++) {
+      const q = w.thinkQuestion(kind, r % 8);
+      checkParts(q.narrZh || q.narr, q.narrEn || q.narr, 'think-' + kind);
+      checkParts(['correct'].concat(q.explainNarrZh || q.explainNarr || []),
+        ['correct'].concat(q.explainNarrEn || q.explainNarr || []),
+        'think-explain-' + kind);
+    }
+  }
+  assert('maths+thinking narration sequences valid x25 each', narrOk);
+  if (narrBad.length) console.log('bad narration:', narrBad.slice(0, 10));
+  // replay button present on maths + thinking question screens
+  w.showScreen('m', s => w.buildMathsGame(s, 'add10', 0, 0));
+  assert('maths replay button', d.body.textContent.includes('再听一次') ||
+    d.body.textContent.includes('Hear it again'));
+  w.showScreen('t', s => w.buildThinkGame(s, 'bonds', 0, 0));
+  assert('thinking replay button', d.body.textContent.includes('再听一次') ||
+    d.body.textContent.includes('Hear it again'));
   w.go('credits', w.buildCredits);
   assert('credits has sound test + tts status',
     d.body.textContent.includes('声音测试') && d.body.textContent.includes('TTS 状态'));

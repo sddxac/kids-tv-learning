@@ -30,43 +30,46 @@ function buildMathsMenu(scr){
  scr.appendChild(grid);
 }
 function mathsQuestion(kind){
- var a,b,ans,html,sayZh,sayEn,options;
+ var a,b,ans,html,sayZh,sayEn,options,narr,ansNarr;
  if(kind==="count"){
   ans=2+rand(19); /* 2..20 */
   var e=pick(COUNT_EMOJI);var objs="";
   for(var i=0;i<ans;i++)objs+=e;
   html='<div class="objects">'+objs+'</div><div>'+LB('一共有几个？','How many are there?')+'</div>';
   sayZh="数一数，一共有几个？";sayEn="How many can you count?";
+  narr=["how-many-count"];ansNarr=[{n:ans}];
  }else if(kind==="add10"||kind==="add20"){
   var max=kind==="add10"?10:20;
   a=rand(max);b=rand(max-a);ans=a+b;
   html=visualSum(a,b,"➕");
-  sayZh=a+" 加 "+b+" 等于几？";sayEn=numEn(a)+" plus "+numEn(b)+" equals?";
+  sayZh=a+" 加 "+b+" 等于几？";sayEn=numEn(a)+" plus "+numEn(b)+" equals?";narr=[{n:a},"plus",{n:b},"equals-what"];ansNarr=[{n:ans}];
  }else if(kind==="sub10"){
   a=1+rand(10);b=rand(a+1);ans=a-b;
   html=visualSum(a,b,"➖");
-  sayZh=a+" 减 "+b+" 等于几？";sayEn=numEn(a)+" take away "+numEn(b)+" equals?";
+  sayZh=a+" 减 "+b+" 等于几？";sayEn=numEn(a)+" take away "+numEn(b)+" equals?";narr=[{n:a},"minus",{n:b},"equals-what"];ansNarr=[{n:ans}];
  }else if(kind==="mix20"){
   if(Math.random()<0.5){a=rand(21);b=rand(21-a);ans=a+b;html=visualSum(a,b,"➕");
-   sayZh=a+" 加 "+b+" 等于几？";sayEn=numEn(a)+" plus "+numEn(b)+" equals?";}
+   sayZh=a+" 加 "+b+" 等于几？";sayEn=numEn(a)+" plus "+numEn(b)+" equals?";narr=[{n:a},"plus",{n:b},"equals-what"];ansNarr=[{n:ans}];}
   else{a=1+rand(20);b=rand(a+1);ans=a-b;html=visualSum(a,b,"➖");
-   sayZh=a+" 减 "+b+" 等于几？";sayEn=numEn(a)+" take away "+numEn(b)+" equals?";}
+   sayZh=a+" 减 "+b+" 等于几？";sayEn=numEn(a)+" take away "+numEn(b)+" equals?";narr=[{n:a},"minus",{n:b},"equals-what"];ansNarr=[{n:ans}];}
  }else if(kind==="compare"){
   a=rand(51);do{b=rand(51);}while(b===a);
   ans=Math.max(a,b);
   html='<div style="font-size:5vw">'+a+' &nbsp;🆚&nbsp; '+b+'</div><div>'+LB('哪个数更大？','Which number is bigger?')+'</div>';
-  sayZh="哪个数更大？"+a+" 还是 "+b+"？";sayEn="Which number is bigger?";
+  sayZh="哪个数更大？"+a+" 还是 "+b+"？";sayEn="Which number is bigger? "+a+" or "+b+"?";
   options=shuffle([a,b]);
-  return {html:html,ans:ans,options:options,sayZh:sayZh,sayEn:sayEn};
+  return {html:html,ans:ans,options:options,sayZh:sayZh,sayEn:sayEn,
+   narr:["which-bigger",{n:a},"or",{n:b}],ansNarr:[{n:ans}]};
  }else if(kind==="shapes"){
-  var shapes=[["圆形","circle","🔴"],["正方形","square","🟦"],["三角形","triangle","🔺"],
-   ["长方形","rectangle","▬"],["星形","star","⭐"],["心形","heart","❤️"],["菱形","diamond","🔷"],["椭圆形","oval","🥚"]];
+  var shapes=[["圆形","circle","🔴","shape-circle"],["正方形","square","🟦","shape-square"],["三角形","triangle","🔺","shape-triangle"],
+   ["长方形","rectangle","▬","shape-rectangle"],["星形","star","⭐","shape-star"],["心形","heart","❤️","shape-heart"],["菱形","diamond","🔷","shape-diamond"],["椭圆形","oval","🥚","shape-oval"]];
   var t=pick(shapes);
   html='<div style="font-size:7vw">'+t[2]+'</div><div>'+LB('这是什么图形？','What shape is this?')+'</div>';
   sayZh="这是什么图形？";sayEn="What shape is this?";
   var others=sample(shapes.filter(function(s){return s[0]!==t[0];}),2);
   options=shuffle([t].concat(others)).map(function(s){return {label:L(s[0],s[1]),value:s[0]};});
-  return {html:html,ans:t[0],options:options,sayZh:sayZh,sayEn:sayEn,ansSay:t[1]};
+  return {html:html,ans:t[0],options:options,sayZh:sayZh,sayEn:sayEn,ansSay:t[1],
+   narr:["what-shape"],ansNarr:[t[3]]};
  }else if(kind==="clock"){
   var hour=1+rand(12);var half=Math.random()<0.5;
   var minute=half?30:0;
@@ -79,7 +82,10 @@ function mathsQuestion(kind){
    if(opts.indexOf(v)<0)opts.push(v);
   }
   return {html:html,ans:ans,options:shuffle(opts),sayZh:sayZh,sayEn:sayEn,
-   ansSay:(half?("half past "+numEn(hour)): (numEn(hour)+" o'clock"))};
+   ansSay:(half?("half past "+numEn(hour)): (numEn(hour)+" o'clock")),
+   narr:["what-time"],
+   ansNarrZh:[{n:hour},half?"half-past":"oclock"],
+   ansNarrEn:half?["half-past",{n:hour}]:[{n:hour},"oclock"]};
  }else if(kind==="coins"){
   var coins=[[1,"1p","#b87333"],[2,"2p","#b87333"],[5,"5p","#c0c0c0"],[10,"10p","#c0c0c0"],
    [20,"20p","#c0c0c0"],[50,"50p","#c0c0c0"],[100,"£1","#d4af37"],[200,"£2","#d4af37"]];
@@ -92,7 +98,8 @@ function mathsQuestion(kind){
   var opts2=[ans];
   while(opts2.length<3){var v=Math.max(1,ans+pick([-10,-5,-2,-1,1,2,5,10]));if(opts2.indexOf(v)<0)opts2.push(v);}
   return {html:html,ans:ans,options:shuffle(opts2).map(function(v){return {label:v+"p",value:v};}),
-   sayZh:sayZh,sayEn:sayEn,ansSay:ans+" pence"};
+   sayZh:sayZh,sayEn:sayEn,ansSay:ans+" pence",
+   narr:["how-many-pence"],ansNarr:[{n:ans},"pence"]};
  }
  /* numeric options */
  var set=[ans];
@@ -100,7 +107,8 @@ function mathsQuestion(kind){
   var d=ans+pick([-3,-2,-1,1,2,3,5]);
   if(d>=0&&set.indexOf(d)<0)set.push(d);
  }
- return {html:html,ans:ans,options:shuffle(set),sayZh:sayZh,sayEn:sayEn,ansSay:numEn(ans)};
+ return {html:html,ans:ans,options:shuffle(set),sayZh:sayZh,sayEn:sayEn,ansSay:numEn(ans),
+  narr:narr,ansNarr:ansNarr};
 }
 function visualSum(a,b,op){
  var e=pick(COUNT_EMOJI);
@@ -134,12 +142,15 @@ function buildMathsGame(scr,kind,round,score){
   row.appendChild(makeBtn(L("换个游戏","Another game"),"blue",function(){goBack();}));
   c.appendChild(row);scr.appendChild(c);
   celebrate(Math.max(1,score),"");
-  speakMode("太棒了！你答对了"+score+"题","Great job! You got "+score+" right!");
+  narrate(["great-job","you-got",{n:score},"right-answers"],["great-job","you-got",{n:score},"right-answers"],
+   "太棒了！你答对了"+score+"题","Great job! You got "+score+" right!");
   return;
  }
  gameHeader(scr,mathsGameTitle(game),round,total,score);
  var q=mathsQuestion(kind);
  var qd=el("div","question",q.html);scr.appendChild(qd);
+ function sayQuestion(){narrate(q.narrZh||q.narr,q.narrEn||q.narr,q.sayZh,q.sayEn);}
+ scr.appendChild(replayRow(sayQuestion));
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
  var answered=false;
@@ -153,17 +164,19 @@ function buildMathsGame(scr,kind,round,score){
    if(String(value)===String(q.ans)){
     answered=true;b.classList.add("correct");sndCorrect();addStars(1);
     fb.textContent="🎉 "+L("答对啦！","Correct!")+" "+(q.ansSay||"");
-    if(langMode()==="zh")speak("答对啦！","zh");
-    else speak(q.ansSay?("Yes! "+q.ansSay):"Yes!","en");
-    setTimeout(function(){showScreen("maths-"+kind,function(s){buildMathsGame(s,kind,round+1,score+1);});},1900);
+    var aZh=["correct","answer-is"].concat(q.ansNarrZh||q.ansNarr||[]);
+    var aEn=["correct","answer-is"].concat(q.ansNarrEn||q.ansNarr||[]);
+    narrate(aZh,aEn,"答对啦！","Yes! "+(q.ansSay||""));
+    setTimeout(function(){showScreen("maths-"+kind,function(s){buildMathsGame(s,kind,round+1,score+1);});},
+     narrateDelay(aZh,aEn));
    }else{
     b.classList.add("wrong");sndWrong();
     fb.textContent=L("再想一想，你可以的 💪","Try again, you can do it 💪");
-    speakMode("再想一想","Try again");
+    narrate(["try-again"],["try-again"],"再想一想","Try again");
    }
   });
   row.appendChild(b);
  });
  scr.appendChild(row);scr.appendChild(fb);
- setTimeout(function(){speakMode(q.sayZh,q.sayEn);},450);
+ setTimeout(sayQuestion,450);
 }

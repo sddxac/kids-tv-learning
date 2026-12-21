@@ -18,20 +18,10 @@ function thinkLang(){
 /* Speak a prompt/feedback in the chosen language. In both mode the
    English follows the Chinese; a token stops a stale English line
    talking over feedback or the next question. */
-var thinkSpeakToken=0;
-function thinkSpeak(zh,en){
- thinkSpeakToken++;
- var token=thinkSpeakToken;
- if(typeof langMode!=="function"){speak(zh,"zh");return;}
- var mode=langMode();
- if(mode==="en"){speak(en||zh,"en");return;}
- if(mode==="both"&&en){
-  speak(zh,"zh");
-  setTimeout(function(){
-   if(token===thinkSpeakToken)speak(en,"en");
-  },Math.max(2000,zh.length*230));
-  return;
- }
+/* Bundled-clip narration (narration.js); text is TTS fallback only. */
+function thinkSpeak(zh,en,partsZh,partsEn){
+ if(partsZh&&typeof narrate==="function"){narrate(partsZh,partsEn||partsZh,zh,en);return;}
+ if(typeof speakMode==="function"){speakMode(zh,en);return;}
  speak(zh,"zh");
 }
 var THINK_NUM_WORDS=["zero","one","two","three","four","five","six","seven",
@@ -158,7 +148,8 @@ function thinkQuestion(kind,round){
    say:"找规律，下一个是什么？",
    sayEn:"Look at the pattern. What comes next?",
    explain:"它们是按顺序轮流出现的，所以下一个是这个。",
-   explainEn:"They take turns in order, so this one comes next."};
+   explainEn:"They take turns in order, so this one comes next.",
+   narr:["pattern-next"],explainNarr:["pattern-explain"]};
  }
  if(kind==="seq"){
   var step,start,dir=1;
@@ -190,7 +181,9 @@ function thinkQuestion(kind,round){
    sayEn:"Count along. What number is missing?",
    explain:(dir>0?"每次加":"每次减")+step+"，所以缺的是"+seqAns+"。",
    explainEn:"It goes "+(dir>0?"up":"down")+" by "+step+
-    " each time, so the missing number is "+seqAns+"."};
+    " each time, so the missing number is "+seqAns+".",
+   narr:["seq-missing"],
+   explainNarr:[dir>0?"seq-up":"seq-down",{n:step},"seq-so",{n:seqAns}]};
  }
  if(kind==="bonds"){
   var total=round<4?10:20;
@@ -217,12 +210,14 @@ function thinkQuestion(kind,round){
    say:a+"加几等于"+total+"？",
    sayEn:a+" plus what makes "+total+"?",
    explain:a+"+"+bondAns+"="+total+"，合起来正好是"+total+"。",
-   explainEn:a+" plus "+bondAns+" makes "+total+"."};
+   explainEn:a+" plus "+bondAns+" makes "+total+".",
+   narr:[{n:a},"plus-what",{n:total}],
+   explainNarr:[{n:a},"plus",{n:bondAns},"equals",{n:total}]};
  }
  if(kind==="compare"){
-  var thing=pick([["🍎","苹果","apples"],["🍓","草莓","strawberries"],
-   ["⭐","星星","stars"],["🎈","气球","balloons"],["🐠","小鱼","fish"],
-   ["🍪","饼干","cookies"]]);
+  var thing=pick([["🍎","苹果","apples","obj-apples"],["🍓","草莓","strawberries","obj-strawberries"],
+   ["⭐","星星","stars","obj-stars"],["🎈","气球","balloons","obj-balloons"],["🐠","小鱼","fish","obj-fish"],
+   ["🍪","饼干","cookies","obj-cookies"]]);
   var base,diff;
   if(round<2){base=3+rand(3);diff=2+rand(2);}
   else if(round<4){base=4+rand(4);diff=2;}
@@ -251,11 +246,16 @@ function thinkQuestion(kind,round){
    ans:cmpAns,options:thinkSideOptions(),
    say:"数一数，哪边"+thing[1]+(askMore?"更多":"更少")+"？",
    sayEn:"Count them. Which side has "+(askMore?"more":"fewer")+" "+thing[2]+"?",
-   explain:cmpExplain,explainEn:cmpExplainEn};
+   explain:cmpExplain,explainEn:cmpExplainEn,
+   narrZh:["count-them","which-side",thing[3],askMore?"more":"fewer"],
+   narrEn:["count-them","which-side",askMore?"more":"fewer",thing[3]],
+   explainNarr:equal?["both-same",{n:base},"same-count"]:
+    ["left-has",{n:leftN},"ge","right-has",{n:rightN},"ge",
+     "side-"+cmpAns+"-"+(askMore?"more":"fewer")]};
  }
  if(kind==="shapecount"){
-  var shapes=[["🔺","三角形","triangles"],["🟦","正方形","squares"],
-   ["🔴","圆形","circles"],["⭐","星星","stars"],["🔷","菱形","diamonds"]];
+  var shapes=[["🔺","三角形","triangles","shapes-triangles"],["🟦","正方形","squares","shapes-squares"],
+   ["🔴","圆形","circles","shapes-circles"],["⭐","星星","stars","shapes-stars"],["🔷","菱形","diamonds","shapes-diamonds"]];
   var target=pick(shapes);
   var others=shapes.filter(function(s){return s[0]!==target[0];});
   var rows=round<3?2:3,cells=rows*5,k;
@@ -280,15 +280,19 @@ function thinkQuestion(kind,round){
    say:"数一数，有几个"+target[1]+"？",
    sayEn:"Count the "+target[2]+". How many are there?",
    explain:"一共有"+k+"个"+target[1]+"。",
-   explainEn:"There are "+k+" "+target[2]+"."};
+   explainEn:"There are "+k+" "+target[2]+".",
+   narrZh:["count-shapes",target[3]],
+   narrEn:["count-shapes",target[3],"how-many-there"],
+   explainNarrZh:["total-is",{n:k},"ge",target[3]],
+   explainNarrEn:["total-is",{n:k},target[3]]};
  }
  if(kind==="position"){
-  var scenes=[["🐦","小鸟","bird","🌳","大树","tree"],
-   ["🦋","蝴蝶","butterfly","🌸","花","flower"],
-   ["🐱","小猫","cat","🏠","房子","house"],
-   ["🎈","气球","balloon","🏠","房子","house"],
-   ["🐶","小狗","dog","🌳","大树","tree"],
-   ["⭐","星星","star","🌙","月亮","moon"]];
+  var scenes=[["🐦","小鸟","bird","🌳","大树","tree","animal-bird","place-tree"],
+   ["🦋","蝴蝶","butterfly","🌸","花","flower","animal-butterfly","place-flower"],
+   ["🐱","小猫","cat","🏠","房子","house","animal-cat","place-house"],
+   ["🎈","气球","balloon","🏠","房子","house","animal-balloon","place-house"],
+   ["🐶","小狗","dog","🌳","大树","tree","animal-dog","place-tree"],
+   ["⭐","星星","star","🌙","月亮","moon","animal-star","place-moon"]];
   var sc=pick(scenes);
   var dirs=[["left","左边","left","⬅",3],["right","右边","right","➡",5],
    ["above","上面","above","⬆",1],["below","下面","below","⬇",7]];
@@ -322,7 +326,11 @@ function thinkQuestion(kind,round){
    say:sc[1]+"在"+sc[4]+"的哪一边？",
    sayEn:"Where is the "+sc[2]+"?",
    explain:sc[1]+"在"+sc[4]+"的"+d[1]+"。",
-   explainEn:"The "+sc[2]+" is "+enPhrase+" "+sc[5]+"."};
+   explainEn:"The "+sc[2]+" is "+enPhrase+" "+sc[5]+".",
+   narrZh:[sc[6],"is-at",sc[7],"de","where-is"],
+   narrEn:["where-is",sc[6]],
+   explainNarrZh:[sc[6],"is-at",sc[7],"de","dir-"+d[0]],
+   explainNarrEn:["the",sc[6],"is-at","dir-"+d[0],sc[7]]};
  }
  if(kind==="matrix"){
   var set=pick([["🔴","🔵","🟡"],["⭐","🌙","☀️"],["🍎","🍌","🍇"],
@@ -356,14 +364,16 @@ function thinkQuestion(kind,round){
    ans:matAns,options:shuffle(set.slice()),
    say:"右下角应该放什么？",
    sayEn:"What goes in the bottom right corner?",
-   explain:matExplain,explainEn:matExplainEn};
+   explain:matExplain,explainEn:matExplainEn,
+   narr:["matrix-prompt"],
+   explainNarr:["matrix-explain-"+(mType===0?"rows":mType===1?"turns":"cols")]};
  }
  if(kind==="balance"){
   var heavySide=rand(2)===0?"left":"right";
-  var leftInner,rightInner,balExplain,balExplainEn;
+  var leftInner,rightInner,balExplain,balExplainEn,balNarrZh,balNarrEn;
   if(round<4){
-   var item=pick([["🍎","苹果","apples"],["🧱","砖头","bricks"],
-    ["🍊","橘子","oranges"],["📚","书","books"]]);
+   var item=pick([["🍎","苹果","apples","obj-apples"],["🧱","砖头","bricks","obj-bricks"],
+    ["🍊","橘子","oranges","obj-oranges"],["📚","书","books","obj-books"]]);
    var small=2+rand(3),big=small+1+rand(2);
    var leftCount=heavySide==="left"?big:small;
    var rightCount=heavySide==="right"?big:small;
@@ -373,11 +383,13 @@ function thinkQuestion(kind,round){
     "个，"+thinkSideZh(heavySide)+"更重。";
    balExplainEn="The left has "+leftCount+" "+item[2]+" and the right has "+
     rightCount+", so "+thinkSideEn(heavySide)+" is heavier.";
+   balNarrZh=["left-has",{n:leftCount},"ge",item[3],"right-has",{n:rightCount},"ge",item[3],"side-"+heavySide+"-heavier"];
+   balNarrEn=["left-has",{n:leftCount},item[3],"right-has",{n:rightCount},item[3],"side-"+heavySide+"-heavier"];
   }else{
-   var heavy=pick([["🐘","大象","An elephant",1],["🚗","汽车","A car",1],
-    ["🪨","石头","Rocks",2],["🧱","砖头","Bricks",2]]);
-   var light=pick([["🎈","气球","balloons",4],["🪶","羽毛","feathers",4],
-    ["🍃","树叶","leaves",4],["🫧","泡泡","bubbles",4]]);
+   var heavy=pick([["🐘","大象","An elephant",1,"heavy-elephant"],["🚗","汽车","A car",1,"heavy-car"],
+    ["🪨","石头","Rocks",2,"heavy-rocks"],["🧱","砖头","Bricks",2,"heavy-bricks"]]);
+   var light=pick([["🎈","气球","balloons",4,"light-balloons"],["🪶","羽毛","feathers",4,"light-feathers"],
+    ["🍃","树叶","leaves",4,"light-leaves"],["🫧","泡泡","bubbles",4,"light-bubbles"]]);
    var heavyInner=thinkRepeat(heavy[0],heavy[3],5);
    var lightInner=thinkRepeat(light[0],light[3],5);
    leftInner=heavySide==="left"?heavyInner:lightInner;
@@ -387,6 +399,8 @@ function thinkQuestion(kind,round){
    balExplainEn=heavy[2]+" "+(heavy[3]>1?"are":"is")+
     " much heavier than "+light[2]+", so "+thinkSideEn(heavySide)+
     " is heavier.";
+   balNarrZh=[heavy[4],light[4],"much-heavier-so","side-"+heavySide+"-heavier"];
+   balNarrEn=[heavy[4],light[4],"side-"+heavySide+"-heavier"];
   }
   var tilt=heavySide==="right"?"4deg":"-4deg";
   var balHtml='<div style="font-size:4.5vw;line-height:1.1">⚖️</div>'+
@@ -401,14 +415,15 @@ function thinkQuestion(kind,round){
    ans:heavySide,options:thinkSideOptions("一样重"),
    say:"看天平，哪边更重？",
    sayEn:"Look at the scales. Which side is heavier?",
-   explain:balExplain,explainEn:balExplainEn};
+   explain:balExplain,explainEn:balExplainEn,
+   narr:["balance-prompt"],explainNarrZh:balNarrZh,explainNarrEn:balNarrEn};
  }
  if(kind==="order"){
   var askMiddle=round>=6;
   if(round<4||(askMiddle&&rand(2)===0)){
-   var animal=pick([["🐶","小狗","dog"],["🐱","小猫","cat"],
-    ["🌳","大树","tree"],["🍎","苹果","apple"],["🐠","小鱼","fish"],
-    ["🎈","气球","balloon"]]);
+   var animal=pick([["🐶","小狗","dog","animal-dog"],["🐱","小猫","cat","animal-cat"],
+    ["🌳","大树","tree","animal-tree"],["🍎","苹果","apple","animal-apple"],["🐠","小鱼","fish","animal-fish"],
+    ["🎈","气球","balloon","animal-balloon"]]);
    var sizes=shuffle([2.4,3.8,5.4]);
    var askBig=rand(2)===0;
    var wanted=askMiddle?3.8:(askBig?5.4:2.4);
@@ -426,6 +441,7 @@ function thinkQuestion(kind,round){
    });
    var whatZh=askMiddle?"中间大小的":(askBig?"最大的":"最小的");
    var whatEn=askMiddle?"middle-sized":(askBig?"biggest":"smallest");
+   var whatKey=askMiddle?"middle-sized":(askBig?"biggest":"smallest");
    return {html:ordHtml,
     promptZh:"哪个"+animal[1]+"是"+whatZh+"？",
     promptEn:"Which "+animal[2]+" is the "+whatEn+"?",
@@ -437,11 +453,14 @@ function thinkQuestion(kind,round){
     sayEn:"Which "+animal[2]+" is the "+whatEn+"?",
     explain:posNames[ordPos][0]+"的"+animal[1]+"是"+whatZh+"。",
     explainEn:"The "+animal[2]+" on the "+posNames[ordPos][1]+
-     " is the "+whatEn+"."};
+     " is the "+whatEn+".",
+    narr:["which",animal[3],"is-the",whatKey],
+    explainNarrZh:["pos-"+posNames[ordPos][1],"on-the",animal[3],"is-the",whatKey],
+    explainNarrEn:["the",animal[3],"on-the","pos-"+posNames[ordPos][1],"is-the",whatKey]};
   }
-  var colours=sample([["#ef5da8","粉色","pink"],["#3d8bfd","蓝色","blue"],
-   ["#2fbf71","绿色","green"],["#ff8c42","橙色","orange"],
-   ["#8b5cf6","紫色","purple"]],3);
+  var colours=sample([["#ef5da8","粉色","pink","colour-pink"],["#3d8bfd","蓝色","blue","colour-blue"],
+   ["#2fbf71","绿色","green","colour-green"],["#ff8c42","橙色","orange","colour-orange"],
+   ["#8b5cf6","紫色","purple","colour-purple"]],3);
   var lengths=shuffle([34,52,70]);
   var askLong=rand(2)===0;
   var wantedLen=askMiddle?52:(askLong?70:34);
@@ -455,6 +474,7 @@ function thinkQuestion(kind,round){
   });
   var lenZh=askMiddle?"中间长的":(askLong?"最长的":"最短的");
   var lenEn=askMiddle?"middle-length":(askLong?"longest":"shortest");
+  var lenKey=lenEn;
   return {html:barHtml,
    promptZh:"哪一条是"+lenZh+"？",
    promptEn:"Which bar is the "+lenEn+"?",
@@ -465,12 +485,15 @@ function thinkQuestion(kind,round){
    say:"哪一条是"+lenZh+"？",
    sayEn:"Which bar is the "+lenEn+"?",
    explain:colours[barIdx][1]+"的那条是"+lenZh+"。",
-   explainEn:"The "+colours[barIdx][2]+" bar is the "+lenEn+"."};
+   explainEn:"The "+colours[barIdx][2]+" bar is the "+lenEn+".",
+   narr:["which-bar",lenKey],
+   explainNarrZh:[colours[barIdx][3],"bar-is",lenKey],
+   explainNarrEn:["the",colours[barIdx][3],"bar-is",lenKey]};
  }
  if(kind==="odd"){
   var groups=[
    {items:["🍎","🍌","🍓","🍇"],odd:"🚗",
-    why:"其他都是水果",whyEn:"The others are all fruit."},
+    why:"其他都是水果",whyEn:"The others are all fruit.",whyKey:"odd-birds",whyKey:"odd-food",whyKey:"odd-sky",whyKey:"odd-balls",whyKey:"odd-clothes",whyKey:"odd-flowers",whyKey:"odd-circles",whyKey:"odd-ground",whyKey:"odd-land",whyKey:"odd-fruit"},
    {items:["🐶","🐱","🐰","🐷"],odd:"🐠",
     why:"其他都住在陆地上",whyEn:"The others all live on land."},
    {items:["🚗","🚌","🚲","🚂"],odd:"✈️",
@@ -495,16 +518,17 @@ function thinkQuestion(kind,round){
    promptZh:"哪个不一样？",promptEn:"Which one is different?",
    ans:g.odd,options:shuffle(sample(g.items,3).concat([g.odd])),
    say:"哪个不一样？",sayEn:"Which one is different?",
-   explain:g.why+"。",explainEn:g.whyEn};
+   explain:g.why+"。",explainEn:g.whyEn,
+   narr:["odd-prompt"],explainNarr:[g.whyKey]};
  }
  if(kind==="sort"){
   var cats=[
-   {name:"水果",nameEn:"Fruit",icon:"🍎",items:["🍌","🍓","🍇","🍊","🍐"]},
-   {name:"动物",nameEn:"Animals",icon:"🐶",items:["🐱","🐰","🦁","🐷","🦉"]},
-   {name:"交通工具",nameEn:"Vehicles",icon:"🚗",items:["🚌","✈️","🚂","🚢","🚲"]},
-   {name:"蔬菜",nameEn:"Vegetables",icon:"🥕",items:["🥦","🍆","🌽","🥒","🧅"]},
-   {name:"乐器",nameEn:"Instruments",icon:"🎹",items:["🎸","🎺","🥁","🎻","🪈"]},
-   {name:"衣服",nameEn:"Clothes",icon:"👕",items:["👖","👗","🧦","🧢","👟"]}
+   {name:"水果",nameEn:"Fruit",icon:"🍎",key:"cat-fruit",items:["🍌","🍓","🍇","🍊","🍐"]},
+   {name:"动物",nameEn:"Animals",icon:"🐶",key:"cat-animals",items:["🐱","🐰","🦁","🐷","🦉"]},
+   {name:"交通工具",nameEn:"Vehicles",icon:"🚗",key:"cat-vehicles",items:["🚌","✈️","🚂","🚢","🚲"]},
+   {name:"蔬菜",nameEn:"Vegetables",icon:"🥕",key:"cat-vegetables",items:["🥦","🍆","🌽","🥒","🧅"]},
+   {name:"乐器",nameEn:"Instruments",icon:"🎹",key:"cat-instruments",items:["🎸","🎺","🥁","🎻","🪈"]},
+   {name:"衣服",nameEn:"Clothes",icon:"👕",key:"cat-clothes",items:["👖","👗","🧦","🧢","👟"]}
   ];
   var c=pick(cats),item=pick(c.items);
   var others2=sample(cats.filter(function(x){return x.name!==c.name;}),2);
@@ -516,7 +540,10 @@ function thinkQuestion(kind,round){
    ans:c.name,options:sortOpts,
    say:"它属于哪一类？",sayEn:"Which group does it belong to?",
    explain:"它属于"+c.name+"这一类。",
-   explainEn:"It belongs with the "+c.nameEn.toLowerCase()+"."};
+   explainEn:"It belongs with the "+c.nameEn.toLowerCase()+".",
+   narr:["sort-prompt"],
+   explainNarrZh:["sort-belongs",c.key,"sort-group"],
+   explainNarrEn:["sort-belongs",c.key]};
  }
  /* mirror */
  var mirrorScenes=round>=4?[
@@ -541,7 +568,8 @@ function thinkQuestion(kind,round){
   say:"镜子里看到的是什么样？左右会交换哦。",
   sayEn:"What does it look like in the mirror? Left and right swap!",
   explain:"镜子里左右会交换位置。",
-  explainEn:"In a mirror, left and right swap places."};
+  explainEn:"In a mirror, left and right swap places.",
+  narr:["mirror-prompt"],explainNarr:["mirror-explain"]};
 }
 
 function buildThinkGame(scr,kind,round,score){
@@ -561,7 +589,9 @@ function buildThinkGame(scr,kind,round,score){
    function(){goBack();}));
   c.appendChild(row);scr.appendChild(c);
   celebrate(Math.max(1,score),"");
-  thinkSpeak("小脑筋转得真快！","Great thinking!");
+  thinkSpeak("小脑筋转得真快！你答对了"+score+"题",
+   "Great thinking! You got "+score+" right!",
+   ["great-thinking","you-got",{n:score},"right-answers"]);
   return;
  }
  gameHeader(scr,title,round,total,score);
@@ -570,6 +600,10 @@ function buildThinkGame(scr,kind,round,score){
   '<div style="font-size:2.6vw;margin-top:1.4vh">'+
   thinkLB(q.promptZh,q.promptEn)+"</div>");
  scr.appendChild(qDiv);
+ function sayQuestion(){
+  thinkSpeak(q.say,q.sayEn,q.narrZh||q.narr,q.narrEn||q.narr);
+ }
+ scr.appendChild(replayRow(sayQuestion));
  var row2=el("div","row");row2.style.justifyContent="center";
  var fb=el("div","feedback","");var answered=false;
  q.options.forEach(function(o){
@@ -585,9 +619,11 @@ function buildThinkGame(scr,kind,round,score){
     answered=true;b.classList.add("correct");sndCorrect();addStars(1);
     fb.innerHTML="🎉 "+thinkLB("答对啦！"+(q.explain||""),
      "Well done! "+(q.explainEn||""));
+    var eZh=["correct"].concat(q.explainNarrZh||q.explainNarr||[]);
+    var eEn=["correct"].concat(q.explainNarrEn||q.explainNarr||[]);
     thinkSpeak("答对啦！"+(q.explain||""),
-     "Well done! "+(q.explainEn||""));
-    var delay=thinkLang()==="both"?4600:2400;
+     "Well done! "+(q.explainEn||""),eZh,eEn);
+    var delay=(typeof narrateDelay==="function")?narrateDelay(eZh,eEn):4600;
     setTimeout(function(){
      showScreen("think-"+kind,function(s){
       buildThinkGame(s,kind,round+1,score+1);
@@ -596,13 +632,13 @@ function buildThinkGame(scr,kind,round,score){
    }else{
     b.classList.add("wrong");sndWrong();
     fb.textContent=thinkL("再仔细看看 👀","Look carefully 👀");
-    thinkSpeak("再仔细看看","Look carefully");
+    thinkSpeak("再仔细看看","Look carefully",["look-carefully"]);
    }
   });
   row2.appendChild(b);
  });
  scr.appendChild(row2);scr.appendChild(fb);
- setTimeout(function(){thinkSpeak(q.say,q.sayEn);},450);
+ setTimeout(sayQuestion,450);
 }
 
 /* memory match: 4, 6 or 8 pairs */
@@ -653,7 +689,7 @@ function buildMemory(scr,pairs){
         "全部找到啦！你用了 "+moves+" 次，太厉害了！",
         "You found them all in "+moves+" moves. Amazing!");
        thinkSpeak("全部找到啦！太厉害了！",
-        "You found them all. Amazing!");
+        "You found them all. Amazing!",["memory-done"]);
       }
      },450);
     }else{
@@ -667,6 +703,14 @@ function buildMemory(scr,pairs){
   grid.appendChild(b);
  });
  scr.appendChild(grid);scr.appendChild(status);
+ scr.appendChild(replayRow(function(){
+  thinkSpeak("翻开两张牌，找到相同的一对！",
+   "Turn over two cards and find a matching pair!",["memory-prompt"]);
+ }));
+ setTimeout(function(){
+  thinkSpeak("翻开两张牌，找到相同的一对！",
+   "Turn over two cards and find a matching pair!",["memory-prompt"]);
+ },450);
 }
 
 /* maze: arrow keys move the rabbit; level 2 is a bigger maze */
@@ -726,6 +770,7 @@ function buildMaze(scr,level){
    sndWrong();
    status.textContent=thinkL("哎呀，前面是树，过不去 🌳",
     "Oops, a tree is in the way 🌳");
+   thinkSpeak("哎呀，前面是树，过不去","Oops, a tree is in the way",["maze-tree"]);
    return;
   }
   px=nx;py=ny;steps++;sndMove();draw();
@@ -735,7 +780,7 @@ function buildMaze(scr,level){
     "小兔子吃到胡萝卜啦！你走了 "+steps+" 步",
     "The rabbit got the carrot in "+steps+" steps!");
    thinkSpeak("小兔子吃到胡萝卜啦！太棒了！",
-    "The rabbit got the carrot. Well done!");
+    "The rabbit got the carrot. Well done!",["maze-done"]);
    window.__mazeKey=null;
   }else{
    status.textContent=thinkL("走了 "+steps+" 步，继续加油！",
@@ -766,8 +811,12 @@ function buildMaze(scr,level){
   }));
  scr.appendChild(grid);scr.appendChild(status);scr.appendChild(pad);
  draw();
+ scr.appendChild(replayRow(function(){
+  thinkSpeak("用方向键移动小兔子，走到胡萝卜那里",
+   "Use the arrow keys to guide the rabbit to the carrot",["maze-prompt"]);
+ }));
  setTimeout(function(){
   thinkSpeak("用方向键移动小兔子，走到胡萝卜那里",
-   "Use the arrow keys to guide the rabbit to the carrot");
+   "Use the arrow keys to guide the rabbit to the carrot",["maze-prompt"]);
  },450);
 }

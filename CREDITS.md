@@ -66,8 +66,13 @@
   and every section header, persisted in localStorage (`ktv-lang`, default
   both). UI, prompts and feedback render per mode; bundled narration
   follows mode; online book text remains English (source content).
-- Other narration (online GDL books EN, explore, maths/thinking prompts):
-  device system
+- Maths/thinking narration (v1.4+): bundled phrase + number clips
+  (`m-<key>-<en|zh>.mp3`, `num-<en|zh>-<n>.mp3`) assembled per generated
+  question/explanation, language-mode aware, replay button on question
+  screens; same voices/settings, regenerate with `tools/gen-audio.py`
+  (phrase list canonical in `narration.js` MATHS_PHRASES). No device TTS
+  dependence; TTS is fallback only.
+- Other narration (online GDL books EN, explore): device system
   TTS (en-GB + zh-CN) via native bridge, with pre-init queueing, locale
   fallbacks, parent hint when a voice pack is missing (re-checked after
   engine init), an in-reader warning for online books when English TTS is

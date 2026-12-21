@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate bundled audio clips (v1.1 phonics + v1.2 offline-book EN/ZH narration + v1.3 why-card EN/ZH narration) with /opt/hatch/bin/tts,
+"""Generate bundled audio clips (v1.1 phonics + v1.2 offline-book EN/ZH narration + v1.3 why-card EN/ZH narration + v1.4 maths/thinking phrase+number clips) with /opt/hatch/bin/tts,
 British friendly voice avocado_v2:paloma, en_GB, speed 90, then transcode
 with ffmpeg to small mono mp3 (32kbps, silence-trimmed, loudness-normalised)
 into app/src/main/assets/www/audio/.
@@ -120,6 +120,36 @@ for i, c in enumerate(WHY):
                                "avocado_v2:paloma", "en_GB")
     jobs[f"why-{i}-zh.mp3"] = (f"{c['qZh']}{c['aZh']}想一想：{c['tZh']}",
                                ZH_VOICE, "zh")
+
+
+# --- v1.4: maths + maths-thinking phrase/number clips ---
+# Phrase list is canonical in narration.js MATHS_PHRASES {key: [zh, en]};
+# empty text means that language does not need the word (no clip).
+import re as _re
+_narr = open(os.path.join(ROOT, "app/src/main/assets/www/narration.js"), encoding="utf-8").read()
+_m = _re.search(r"/\*MATHS_PHRASES_START\*/.*?var MATHS_PHRASES = (\{.*?\});\s*/\*MATHS_PHRASES_END\*/", _narr, _re.S)
+assert _m, "MATHS_PHRASES not found in narration.js"
+MATHS_PHRASES = _json.loads(_m.group(1))
+for key, (zh, en) in MATHS_PHRASES.items():
+    if zh:
+        jobs[f"m-{key}-zh.mp3"] = (zh, ZH_VOICE, "zh")
+    if en:
+        jobs[f"m-{key}-en.mp3"] = (en, "avocado_v2:paloma", "en_GB")
+NUM_EN = ("zero one two three four five six seven eight nine ten eleven twelve "
+          "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty").split()
+for i, w in enumerate(NUM_EN):
+    jobs[f"num-en-{i}.mp3"] = (w.capitalize() + ".", "avocado_v2:paloma", "en_GB")
+for n, w in [(30,"Thirty"),(40,"Forty"),(50,"Fifty"),(60,"Sixty"),(70,"Seventy"),
+             (80,"Eighty"),(90,"Ninety")]:
+    jobs[f"num-en-{n}.mp3"] = (w + ".", "avocado_v2:paloma", "en_GB")
+jobs["num-en-hundred.mp3"] = ("Hundred.", "avocado_v2:paloma", "en_GB")
+NUM_ZH = ["零","一","二","三","四","五","六","七","八","九","十"]
+for i, w in enumerate(NUM_ZH):
+    jobs[f"num-zh-{i}.mp3"] = (w + "。", ZH_VOICE, "zh")
+for n, w in [(20,"二十"),(30,"三十"),(40,"四十"),(50,"五十"),(60,"六十"),
+             (70,"七十"),(80,"八十"),(90,"九十")]:
+    jobs[f"num-zh-{n}.mp3"] = (w + "。", ZH_VOICE, "zh")
+jobs["num-zh-bai.mp3"] = ("百。", ZH_VOICE, "zh")
 
 assert len(SOUNDS) == 49 and len(CVC) == 60 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
 print(f"{len(jobs)} clips to generate")
