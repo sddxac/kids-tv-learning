@@ -413,14 +413,17 @@ window.__clipSeqDone=function(id,ok){
  var fn=clipPending[id];delete clipPending[id];if(fn)fn(!!ok);
 };
 function clipFailed(fallback){
- /* Fallback first: its TTS hint must not overwrite the clip-failure hint. */
- if(typeof fallback==="function")fallback();
- else if(fallback)speakRaw(fallback,"en");
+ /* Fallback first: its TTS hint must not overwrite the clip-failure hint.
+    Returns the fallback narration promise (auto-turn waits on it). */
+ var fb=null;
+ if(typeof fallback==="function")fb=fallback();
+ else if(fallback)fb=speakRaw(fallback,"en");
  if(!clipHintShown){
   clipHintShown=true;
   showToast(L("👨‍👩‍👧 家长提示：内置发音音频播放失败，已尝试改用系统朗读。请确认媒体音量已打开；若仍无声，到家长区点「声音测试」并把结果告诉我们。",
    "👨‍👩‍👧 Parent hint: bundled audio failed to play; tried system narration instead. Check media volume, or run Sound Test in the parent area."),9000);
  }
+ return (fb&&fb.then)?fb:Promise.resolve(false);
 }
 function playClip(name,fallback){
  return playClipSeq([name],fallback);
@@ -432,7 +435,8 @@ function playClipSeq(names,fallback){
  return new Promise(function(resolve){
   function done(ok){
    if(token!==clipToken){resolve(false);return;}
-   if(!ok)clipFailed(fallback);
+   if(!ok){clipFailed(fallback).then(function(fbOk){
+    resolve(token===clipToken&&!!fbOk);});return;}
    resolve(ok);
   }
   if(nativeBridge&&nativeBridge.playClips){
@@ -523,6 +527,7 @@ var navStack=[];
 var currentScreen=null;
 function showScreen(id,builder){
  stopSpeak();
+ if(typeof cancelAutoTurn==="function"){cancelAutoTurn();readerAdvanceFn=null;}
  var app=$("#app");app.innerHTML="";
  var scr=el("div","screen active");scr.id="screen-"+id;
  app.appendChild(scr);

@@ -84,10 +84,22 @@
   books were mute in v1.4. Verified live 2026-12-21 (en-GB + zh-CN samples
   returned audio/mpeg). No text is sent anywhere except this endpoint, and
   only the narration text itself.
-- Speech rate (v1.5+): parent-area 慢/正常/快 (0.8x/1.0x/1.25x), persisted
+- Speech rate (v1.5+, home page too since v1.6): parent-area 慢/正常/快 (0.8x/1.0x/1.25x), persisted
   (`ktv-rate`, default normal), applied to bundled clips and online TTS
   via MediaPlayer PlaybackParams (pitch-corrected) and to the device-TTS
   fallback via setSpeechRate.
+- Auto page-turn (v1.6+): picture-book readers (offline + online) advance
+  ~1.5s after narration finishes, ~8s/page fallback if narration fails or
+  a page has no text; default ON, toggle in reader, persisted
+  (`ktv-autoturn`); manual navigation/toggle-off cancels; stops at the
+  last page with the finish celebration.
+- Online-book text cleaning (v1.6+): EPUB pages are stripped of DOCTYPE
+  internal subsets (the source of stray "]>"), comments, CDATA, scripts
+  and markup; entities decoded; mostly-non-Latin lines (e.g. Lao author
+  names on English title pages), title/credits front matter and publisher
+  back matter dropped; catalog requires explicit English language and the
+  EPUB dc:language + Latin-letter ratio are verified, otherwise the book
+  is refused with a friendly "pick another" message.
 - Device TTS (fallback only, v1.1+): pre-init queueing, locale fallbacks,
   parent hint when a voice pack is missing, parent-area status/sound-test.
 

@@ -13,12 +13,17 @@ with bundled narration + online Wikipedia exploration, 139 topics).
 
 Online/dynamic narration (online books, exploration) streams via online TTS
 (translate.google.com, unofficial free endpoint) with device-TTS fallback, so
-it does not depend on device voice packs. Parent area has a speech-rate
-setting (slow / normal / fast) applying to bundled and online narration.
+it does not depend on device voice packs. The home page (and parent area)
+has a speech-rate setting (slow / normal / fast) applying to bundled and
+online narration. Picture-book readers auto-turn pages after narration
+(default on, toggle in the reader, ~8s/page fallback if narration fails).
+Online EPUB text is cleaned and language-checked: DOCTYPE/CDATA/entity
+artifacts, non-Latin credit lines and publisher back matter are stripped,
+and books that do not read as English are refused with a friendly message.
 
 No ads, no login, no analytics. Progress (stars/stickers) stays on device.
 
-Latest APK: `releases/kids-tv-learning-v1.5.apk`
+Latest APK: `releases/kids-tv-learning-v1.6.apk`
 
 ## Build
 

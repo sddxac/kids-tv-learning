@@ -403,6 +403,142 @@ setTimeout(async () => {
     assert('audit: ' + f + ' no direct device TTS',
       !src.includes('nativeBridge.speak') && !src.includes('speechSynthesis'));
   }
+
+  // ---- v1.6 EPUB cleaning / language guard ----
+  const snakeP1 = '<?xml version="1.0" encoding="UTF-8"?>\n' +
+    '<!DOCTYPE html[<!ENTITY nbsp "&#160;">]>\n' +
+    '<html xmlns="http://www.w3.org/1999/xhtml" xml:lang="en" lang="en">' +
+    '<head><title>Page 1</title></head><body><div>' +
+    '<img src="item_image_1.jpeg" alt="" /></div>' +
+    '<p>The Observant Little Snake</p>' +
+    '<p>ທ. ໃຈເພັດ, ທ. ເອກບັນດິດ ແລະ ທ. ບຸນປະເສີດ</p></body></html>';
+  assert('clean: DOCTYPE subset leaves no ]>',
+    w.cleanBookText(snakeP1) === 'The Observant Little Snake');
+  assert('clean: CDATA + entities + markup',
+    w.cleanBookText('<p><![CDATA[Tom &amp; Jerry]]> &#8212; fun&nbsp;times &rsquo;ok&rsquo;</p>') ===
+      'Tom & Jerry — fun times ’ok’');
+  assert('clean: script/style/head stripped',
+    w.cleanBookText('<head><title>Page 2</title></head><style>.x{}</style>' +
+      '<script>var a=1;</script><p>Little Snake leaves his hole.</p>') ===
+      'Little Snake leaves his hole.');
+  const snakePages = w.validateBookPages([
+    {text: 'The Observant Little Snake\nທ. ໃຈເພັດ, ທ. ເອກບັນດິດ', img: 'a.jpg'},
+    {text: 'Little Snake leaves his hole.', img: 'b.png'},
+    {text: 'Little Snake is long. Little Snake has no legs.', img: 'c.png'},
+    {text: 'Pum Anh Lao is a nonprofit that publishes books.', img: 'd.png'},
+    {text: '', img: 'logo.png'},
+    {text: 'Brought to you by Let\'s Read. Original Story x. Released under CC-BY-4.0.', img: ''}
+  ], 'The Observant Little Snake');
+  assert('validate: snake book keeps story pages only',
+    snakePages.length === 2 &&
+    snakePages[0].text === 'Little Snake leaves his hole.' &&
+    !JSON.stringify(snakePages).includes('ທ'));
+  assert('validate: non-Latin book rejected',
+    w.validateBookPages([
+      {text: 'ງູນ້ອຍຊ່າງສັງເກດ ງູນ້ອຍໄປຫາໝູ່', img: 'a.jpg'},
+      {text: 'ງູນ້ອຍຍາວ ງູນ້ອຍບໍ່ມີຂາ', img: 'b.jpg'}
+    ], 'Snake').length === 0);
+  assert('validate: author credits front page dropped',
+    w.validateBookPages([
+      {text: 'I Love My Mom Author: Fongsamay Illustrator: Nivong', img: 'a.jpg'},
+      {text: 'My mom cooks rice for me every day.', img: 'b.jpg'},
+      {text: 'I love my mom very much.', img: 'c.jpg'}
+    ], 'I Love My Mom').length === 2);
+  const catBook = lang => ({title: 'T ' + lang, publisher: 'P',
+    license: [{name: 'CC-BY-4.0'}], topic: [{name: 'Level 1'}],
+    language: lang ? [{name: lang}] : [], thumbnail: 't.jpg',
+    epubUrl: 'https://x/e.epub', h5pFiles: []});
+  assert('catalog: only explicit English kept',
+    w.filterCatalog([catBook('English'), catBook('Lao'), catBook('')]).length === 1);
+  // ---- v1.6 home speech-rate selector ----
+  w.goHome();
+  const homeRate = d.querySelectorAll('[data-rate]');
+  assert('home rate selector 3 focusable', homeRate.length === 3 &&
+    [...homeRate].every(b => b.classList.contains('focusable')));
+  d.querySelector('[data-rate="slow"]').click();
+  assert('home rate slow persists + selected',
+    w.speechRate() === 0.8 && w.store.get('ktv-rate', null) === 'slow' &&
+    d.querySelector('[data-rate="slow"]').classList.contains('selected'));
+  d.querySelector('[data-rate="normal"]').click();
+  assert('home rate back to normal', w.speechRate() === 1.0);
+  // ---- v1.6 auto page-turn (default ON) ----
+  w.localStorage.removeItem('ktv-autoturn');
+  assert('autoturn default ON first run', w.autoTurnOn() === true);
+  // fallback timer unit: narration never finishes -> 8s timer advances;
+  // narration failure keeps fallback; toggle-off cancels
+  {
+    const realST = w.setTimeout, realCT = w.clearTimeout;
+    let timers = [];
+    w.setTimeout = (fn, ms) => { timers.push({fn, ms, cleared: false}); return timers.length; };
+    w.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].cleared = true; };
+    let advanced = 0;
+    w.armAutoTurn(new Promise(() => {}), () => advanced++);
+    assert('autoturn fallback timer is 8s',
+      timers.length === 1 && timers[0].ms === 8000);
+    timers[0].fn();
+    assert('autoturn fallback advances', advanced === 1);
+    timers = []; advanced = 0;
+    w.armAutoTurn(Promise.resolve(false), () => advanced++);
+    await Promise.resolve(); await Promise.resolve();
+    assert('autoturn narration failure keeps fallback',
+      timers.length === 1 && !timers[0].cleared);
+    w.setAutoTurn(false);
+    timers[0].fn();
+    assert('autoturn toggle off cancels pending turn', advanced === 0);
+    assert('autoturn off persists', w.store.get('ktv-autoturn', null) === false);
+    w.setAutoTurn(true);
+    w.setTimeout = realST; w.clearTimeout = realCT;
+  }
+  const wait = ms => new Promise(r => setTimeout(r, ms));
+  async function openOffline(page) {
+    ocalls.length = 0;
+    w.showScreen('reader-offline', scr => w.buildOfflineReader(scr, 0, page, false));
+    await wait(700); /* narration starts at 500ms */
+    const call = ocalls.filter(c => c[0] === 'playClips').pop();
+    return call;
+  }
+  // toggle button in reader, persisted both ways
+  let clipCall2 = await openOffline(0);
+  const autoBtn = d.querySelector('#autoturn-btn');
+  assert('reader autoturn toggle focusable + ON label',
+    !!autoBtn && autoBtn.classList.contains('focusable') &&
+    autoBtn.textContent.includes('Auto-turn: On'));
+  autoBtn.click();
+  assert('reader autoturn toggle off persists + label',
+    w.autoTurnOn() === false && autoBtn.textContent.includes('Auto-turn: Off'));
+  autoBtn.click();
+  assert('reader autoturn toggle back on', w.autoTurnOn() === true);
+  // narration complete -> advance after ~1.5s
+  if (clipCall2) w.__clipSeqDone(clipCall2[2], true);
+  await wait(1900);
+  assert('autoturn advances after narration',
+    d.querySelector('#reader-text').textContent.includes('wind blows'));
+  w.cancelAutoTurn(); w.stopSpeak();
+  // manual Next cancels pending auto-turn (no double advance)
+  clipCall2 = await openOffline(0);
+  if (clipCall2) w.__clipSeqDone(clipCall2[2], true);
+  [...d.querySelectorAll('.btn')].find(b => b.textContent.includes('Next')).click();
+  await wait(1900);
+  assert('manual next cancels autoturn (still page 2)',
+    d.querySelector('#reader-text').textContent.includes('wind blows'));
+  w.cancelAutoTurn(); w.stopSpeak();
+  // toggle off after narration cancels the pending turn
+  clipCall2 = await openOffline(0);
+  if (clipCall2) w.__clipSeqDone(clipCall2[2], true);
+  d.querySelector('#autoturn-btn').click();
+  await wait(1900);
+  assert('toggle off cancels pending turn (still page 1)',
+    d.querySelector('#reader-text').textContent.includes('little red kite'));
+  d.querySelector('#autoturn-btn').click(); /* back ON for end test */
+  w.cancelAutoTurn(); w.stopSpeak();
+  // last page: stops, shows finish, does not advance past end
+  clipCall2 = await openOffline(5);
+  if (clipCall2) w.__clipSeqDone(clipCall2[2], true);
+  await wait(1900);
+  assert('autoturn stops at last page with finish modal',
+    d.querySelector('#modal').classList.contains('show') &&
+    d.querySelector('#reader-text').textContent.includes('Mia smiles'));
+  w.closeModal(); w.cancelAutoTurn(); w.stopSpeak();
   w.nativeBridge = null;
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

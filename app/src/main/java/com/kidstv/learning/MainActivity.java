@@ -679,6 +679,7 @@ public class MainActivity extends Activity {
         if (!dir.exists()) dir.mkdirs();
         Map<String, String> textPages = new HashMap<>();
         Map<String, String> imageFiles = new HashMap<>();
+        String opfXml = "";
         ZipInputStream zis = new ZipInputStream(new java.io.ByteArrayInputStream(data));
         ZipEntry entry;
         while ((entry = zis.getNextEntry()) != null) {
@@ -689,7 +690,9 @@ public class MainActivity extends Activity {
             int n;
             while ((n = zis.read(buf)) > 0) bos.write(buf, 0, n);
             byte[] bytes = bos.toByteArray();
-            if (lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm")) {
+            if (lower.endsWith(".opf")) {
+                opfXml = new String(bytes, StandardCharsets.UTF_8);
+            } else if (lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm")) {
                 textPages.put(name, new String(bytes, StandardCharsets.UTF_8));
             } else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")
                     || lower.endsWith(".gif") || lower.endsWith(".webp") || lower.endsWith(".svg")) {
@@ -720,34 +723,83 @@ public class MainActivity extends Activity {
             }
         });
 
-        JSONArray pages = new JSONArray();
+        // Book metadata: GDL catalog says English, but verify against the
+        // EPUB itself (v1.6: "The Observant Little Snake" is an English
+        // story whose title page carries Lao author names and whose last
+        // pages are publisher credits -- those must not reach the child).
+        String bookTitle = opfField(opfXml, "title");
+        String bookLang = opfField(opfXml, "language").toLowerCase(Locale.US);
+        List<JSONObject> kept = new ArrayList<>();
+        List<String> keptAlt = new ArrayList<>();
         for (String name : pageNames) {
             String html = textPages.get(name);
             String img = "";
+            String alt = "";
             java.util.regex.Matcher m = java.util.regex.Pattern
-                    .compile("(?i)<img[^>]+src\\s*=\\s*[\"']([^\"']+)[\"']")
+                    .compile("(?is)<img\\b[^>]*>")
                     .matcher(html);
             if (m.find()) {
-                String src = m.group(1);
-                String decoded = java.net.URLDecoder.decode(src, "UTF-8");
-                String pageDir = name.contains("/") ? name.substring(0, name.lastIndexOf('/') + 1) : "";
-                String[] candidates = {decoded, pageDir + decoded,
-                        decoded.substring(decoded.lastIndexOf('/') + 1)};
-                for (String cand : candidates) {
-                    String norm = cand.replace("../", "").replace("./", "");
-                    if (imageFiles.containsKey(norm)) { img = imageFiles.get(norm); break; }
-                    if (imageFiles.containsKey(cand)) { img = imageFiles.get(cand); break; }
+                String tag = m.group(0);
+                java.util.regex.Matcher sm = java.util.regex.Pattern
+                        .compile("(?i)src\\s*=\\s*[\'\"]([^\'\"]+)[\'\"]").matcher(tag);
+                java.util.regex.Matcher am = java.util.regex.Pattern
+                        .compile("(?i)alt\\s*=\\s*[\'\"]([^\'\"]*)[\'\"]").matcher(tag);
+                if (am.find()) alt = decodeEntities(am.group(1));
+                if (sm.find()) {
+                    String src = sm.group(1);
+                    String decoded = java.net.URLDecoder.decode(src, "UTF-8");
+                    String pageDir = name.contains("/") ? name.substring(0, name.lastIndexOf('/') + 1) : "";
+                    String[] candidates = {decoded, pageDir + decoded,
+                            decoded.substring(decoded.lastIndexOf('/') + 1)};
+                    for (String cand : candidates) {
+                        String norm = cand.replace("../", "").replace("./", "");
+                        if (imageFiles.containsKey(norm)) { img = imageFiles.get(norm); break; }
+                        if (imageFiles.containsKey(cand)) { img = imageFiles.get(cand); break; }
+                    }
                 }
             }
-            String text = htmlToText(html);
-            // Skip license/back-matter pages that are mostly legal text
-            String low = text.toLowerCase(Locale.US);
-            if (low.contains("creative commons") && low.contains("attribution") && text.length() > 300) continue;
+            String text = cleanPageText(htmlToText(html));
+            int textKept = 0;
+            for (JSONObject pg : kept) if (!pg.optString("text").isEmpty()) textKept++;
+            if (isCreditsPage(text, textKept)) continue;
             if (text.isEmpty() && img.isEmpty()) continue;
             JSONObject page = new JSONObject();
             page.put("text", text);
             page.put("img", img);
-            pages.put(page);
+            kept.add(page);
+            keptAlt.add(alt.toLowerCase(Locale.US));
+        }
+        // Drop a leading title/cover page (title only, or image only) and
+        // trailing image-only/logo pages; story image-only pages in the
+        // middle are kept (some books put the words inside the picture).
+        while (kept.size() > 1) {
+            String t = kept.get(0).optString("text").trim();
+            boolean titleOnly = !bookTitle.isEmpty()
+                    && normalizeTitle(t).equals(normalizeTitle(bookTitle));
+            if (titleOnly || t.isEmpty()) { kept.remove(0); keptAlt.remove(0); }
+            else break;
+        }
+        while (kept.size() > 1) {
+            int last = kept.size() - 1;
+            String t = kept.get(last).optString("text").trim();
+            if (t.isEmpty() || keptAlt.get(last).contains("logo")) {
+                kept.remove(last); keptAlt.remove(last);
+            } else break;
+        }
+        // Language guard: an English shelf book must actually read as
+        // English. If the EPUB declares another language, or the kept text
+        // is mostly non-Latin script, return no pages so the UI can ask
+        // the child to pick another book instead of showing garbage.
+        int latin = 0, other = 0;
+        for (JSONObject pg : kept) {
+            int[] c = letterCounts(pg.optString("text"));
+            latin += c[0]; other += c[1];
+        }
+        boolean langOk = bookLang.isEmpty() || bookLang.startsWith("en");
+        boolean textOk = latin >= 20 && latin >= other;
+        JSONArray pages = new JSONArray();
+        if (langOk && textOk) {
+            for (JSONObject pg : kept) pages.put(pg);
         }
         JSONObject out = new JSONObject();
         out.put("pages", pages);
@@ -763,20 +815,119 @@ public class MainActivity extends Activity {
         return Integer.MAX_VALUE;
     }
 
+    private String opfField(String opf, String field) {
+        if (opf == null || opf.isEmpty()) return "";
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("(?is)<dc:" + field + "[^>]*>(.*?)</dc:" + field + ">")
+                .matcher(opf);
+        return m.find() ? decodeEntities(m.group(1)).trim() : "";
+    }
+
+    private String normalizeTitle(String t) {
+        return t.toLowerCase(Locale.US).replaceAll("[^a-z0-9]", "");
+    }
+
+    // [latinLetters, otherLetters] -- Lao/Thai/CJK/etc count as other.
+    private int[] letterCounts(String t) {
+        int latin = 0, other = 0;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            if (!Character.isLetter(c)) continue;
+            if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+                    || (c >= 0xC0 && c <= 0x24F)) latin++;
+            else other++;
+        }
+        return new int[]{latin, other};
+    }
+
+    // Drop lines that are mostly non-Latin script (e.g. Lao author names
+    // on an English book's title page) and leftover markup fragments.
+    private String cleanPageText(String text) {
+        StringBuilder sb = new StringBuilder();
+        for (String line : text.split("\n")) {
+            String ln = line.trim();
+            if (ln.isEmpty()) continue;
+            if (ln.matches("(?i)page\\s+\\d+")) continue;
+            int[] c = letterCounts(ln);
+            if (c[0] + c[1] >= 4 && c[0] < c[1]) continue;
+            if (sb.length() > 0) sb.append("\n");
+            sb.append(ln);
+        }
+        return sb.toString().trim();
+    }
+
+    // Title/credits/back-matter detection. keptSoFar==0 means front matter.
+    private boolean isCreditsPage(String text, int keptSoFar) {
+        if (text.isEmpty()) return false;
+        String low = text.toLowerCase(Locale.US);
+        String[] backMatter = {"brought to you by", "original story",
+            "released under", "creative commons", "all children reading",
+            "does not necessarily reflect", "letsreadasia", "booksforasia",
+            "for full terms", "contributing translators", "nonprofit",
+            "global book alliance", "some rights reserved"};
+        for (String marker : backMatter) if (low.contains(marker)) return true;
+        if (text.length() > 400 && (low.contains("\u00a9") || low.contains("copyright")
+                || low.contains("license") || low.contains("licence"))) return true;
+        // Front-matter credits: "Title Author: X Illustrator: Y ..."
+        if (keptSoFar == 0 && text.length() < 300
+                && (low.contains("author:") || low.contains("illustrator:")
+                    || low.contains("translator:"))) return true;
+        return false;
+    }
+
+    private String decodeEntities(String t) {
+        // Numeric entities first (&#160; &#x2019;), then named ones.
+        java.util.regex.Matcher m = java.util.regex.Pattern
+                .compile("&#(x[0-9a-fA-F]+|\\d+);").matcher(t);
+        StringBuffer sb = new StringBuffer();
+        while (m.find()) {
+            String code = m.group(1);
+            int cp;
+            try {
+                cp = code.startsWith("x") ? Integer.parseInt(code.substring(1), 16)
+                                          : Integer.parseInt(code);
+            } catch (Exception e) { cp = 32; }
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(
+                    cp == 160 ? " " : String.valueOf((char) cp)));
+        }
+        m.appendTail(sb);
+        t = sb.toString();
+        String[][] named = {{"&nbsp;", " "}, {"&amp;", "&"}, {"&lt;", "<"},
+            {"&gt;", ">"}, {"&quot;", "\""}, {"&apos;", "'"},
+            {"&rsquo;", "\u2019"}, {"&lsquo;", "\u2018"},
+            {"&rdquo;", "\u201d"}, {"&ldquo;", "\u201c"},
+            {"&hellip;", "\u2026"}, {"&mdash;", "\u2014"},
+            {"&ndash;", "\u2013"}, {"&copy;", "\u00a9"}};
+        for (String[] pair : named) t = t.replace(pair[0], pair[1]);
+        // Unknown entities are markup noise, not story text.
+        t = t.replaceAll("&[a-zA-Z][a-zA-Z0-9]{1,10};", " ");
+        return t;
+    }
+
     private String htmlToText(String html) {
         String t = html;
-        t = t.replaceAll("(?is)<script.*?</script>", " ");
-        t = t.replaceAll("(?is)<style.*?</style>", " ");
-        t = t.replaceAll("(?is)<head.*?</head>", " ");
+        // v1.6 root-cause fix: GDL-generated EPUB pages start with
+        // <!DOCTYPE html[<!ENTITY nbsp "&#160;">]> -- the old tag regex
+        // <[^>]+> stopped at the entity's ">", leaving "]>" at the top of
+        // every page (the "greater than" the user kept seeing). Strip the
+        // DOCTYPE including its internal subset, comments, CDATA markers
+        // and processing instructions before touching real tags.
+        t = t.replaceAll("(?is)<!DOCTYPE(?:[^>\\[]|\\[.*?\\])*>", " ");
+        t = t.replaceAll("(?is)<!--.*?-->", " ");
+        t = t.replaceAll("(?is)<!\\[CDATA\\[(.*?)\\]\\]>", "$1");
+        t = t.replaceAll("(?s)<\\?.*?\\?>", " ");
+        t = t.replaceAll("(?is)<script\\b.*?</script>", " ");
+        t = t.replaceAll("(?is)<style\\b.*?</style>", " ");
+        t = t.replaceAll("(?is)<head\\b.*?</head>", " ");
+        t = t.replaceAll("(?is)<nav\\b.*?</nav>", " ");
         t = t.replaceAll("(?i)<br\\s*/?>", "\n");
-        t = t.replaceAll("(?i)</p>", "\n");
-        t = t.replaceAll("<[^>]+>", " ");
-        t = t.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
-                .replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
-                .replace("&apos;", "'").replace("&rsquo;", "’").replace("&lsquo;", "‘")
-                .replace("&rdquo;", "”").replace("&ldquo;", "“").replace("&hellip;", "…")
-                .replace("&mdash;", "—").replace("&ndash;", "–");
-        t = t.replaceAll("(?i)^\\s*Page\\s+\\d+\\s*", "");
+        t = t.replaceAll("(?i)</(p|div|h[1-6]|li|tr|section|article)>", "\n");
+        // Tag strip that respects quoted attribute values containing ">".
+        t = t.replaceAll("<(?:[^>\'\"]|\"[^\"]*\"|'[^']*')*>", " ");
+        t = decodeEntities(t);
+        // Residual fragments if a source was malformed.
+        t = t.replace("]]>", " ").replace("]>", " ");
+        t = t.replaceAll("(?m)^[\\s>]+", "");
         t = t.replaceAll("[ \\t]+", " ");
         t = t.replaceAll("\\n\\s*\\n+", "\n");
         return t.trim();
