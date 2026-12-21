@@ -2,6 +2,7 @@ toolchain/
 build/
 *.keystore
 *.apk
+!releases/*.apk
 *.idsig
 node_modules/
 .DS_Store
