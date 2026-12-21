@@ -1,0 +1,159 @@
+"use strict";
+/* Home screen, stickers, credits (parent gate). */
+function buildHome(scr){
+ var head=el("div","row");head.style.alignItems="center";head.style.gap="2vw";
+ var mascot=el("div","");mascot.id="mascot";mascot.innerHTML=MASCOT_SVG;
+ head.appendChild(mascot);
+ var titleWrap=el("div","grow");
+ titleWrap.appendChild(el("h1","title","🌈 "+L("儿童学习乐园","Kids Learning Park")));
+ var greetings=[
+  ["你好呀！今天想学什么？","Hello! What shall we learn today?"],
+  ["用遥控器方向键选一个，确认键开始！","Use the arrow keys to choose, then press OK!"],
+  ["集星星，换贴纸，加油！","Collect stars and stickers. You can do it!"]
+ ].map(function(g){return L(g[0],g[1]);});
+ titleWrap.appendChild(el("div","speech",pick(greetings)));
+ head.appendChild(titleWrap);
+ var headRight=el("div","row");headRight.style.alignItems="center";headRight.style.flexWrap="nowrap";
+ headRight.appendChild(langSelector());
+ headRight.appendChild(el("div","badge star-count","⭐ "+progress.stars));
+ head.appendChild(headRight);
+ scr.appendChild(head);
+
+ var grid=el("div","");grid.id="home-grid";
+ var tiles=[
+  ["🔤","自然拼读","Phonics","听音 · 拼读游戏","Sounds · Blending games","linear-gradient(160deg,#ff8c42,#f45d22)",function(){go("phonics",buildPhonicsMenu);}],
+  ["🔢","小学数学","Maths","数数 · 加减 · 钟表","Counting · Sums · Clock","linear-gradient(160deg,#3d8bfd,#1f5fc0)",function(){go("maths",buildMathsMenu);}],
+  ["🧠","数学思维","Thinking","规律 · 记忆 · 迷宫","Patterns · Memory · Maze","linear-gradient(160deg,#8b5cf6,#6538c9)",function(){go("thinking",buildThinkingMenu);}],
+  ["📚","绘本阅读","Picture Books","在线新书 + 离线绘本","Online + offline books","linear-gradient(160deg,#2fbf71,#1d8a4f)",function(){go("books",buildBooksMenu);}],
+  ["❓","十万个为什么","Why?","问答 + 探索世界","Questions + Explore","linear-gradient(160deg,#ef5da8,#b93a7d)",function(){go("why",buildWhyMenu);}]
+ ];
+ tiles.forEach(function(t){
+  var b=el("button","home-tile focusable");
+  b.style.background=t[5];
+  b.innerHTML='<div class="icon">'+t[0]+'</div><div class="name">'+LB(t[1],t[2])+'</div>'+
+   '<div class="desc">'+LB(t[3],t[4])+"</div>";
+  b.addEventListener("click",function(){sndPop();t[6]();});
+  grid.appendChild(b);
+ });
+ scr.appendChild(grid);
+
+ var foot=el("div","row");foot.style.justifyContent="center";
+ foot.appendChild(makeBtn("🏆 "+L("我的贴纸","My Stickers"),"purple small",function(){go("stickers",buildStickers);}));
+ foot.appendChild(makeBtn("👨‍👩‍👧 "+L("家长区 / 关于","Parents / About"),"ghost small",parentGate));
+ foot.appendChild(makeBtn("🚪 "+L("退出","Exit"),"ghost small",showExitConfirm));
+ scr.appendChild(foot);
+ var first=$(".home-tile",grid);if(first)setFocus(first);
+}
+var STICKERS=[
+ [5,"🌱","小种子","Little Seed"],[15,"🐥","小鸡","Chick"],[30,"🦋","蝴蝶","Butterfly"],[50,"🐰","小兔子","Bunny"],
+ [80,"🦁","小狮子","Lion"],[120,"🚀","小火箭","Rocket"],[180,"🌈","彩虹","Rainbow"],[260,"🏆","冠军杯","Champion Cup"],
+ [380,"🦄","独角兽","Unicorn"],[550,"👑","学习小国王","Learning King"]
+];
+function buildStickers(scr){
+ topBar(scr,"🏆 "+L("我的贴纸","My Stickers"));
+ scr.appendChild(el("p","subtitle",LB("你已经集了 ⭐ "+progress.stars+" 颗星星！答对题目就能得星星，星星越多贴纸越多。","You have ⭐ "+progress.stars+" stars! Answer questions to earn more stars and stickers.")));
+ var grid=el("div","grid");
+ STICKERS.forEach(function(s){
+  var unlocked=progress.stars>=s[0];
+  var b=el("button","sound-card focusable");
+  b.style.width="16.5vw";b.style.height="24vh";
+  if(!unlocked)b.style.opacity="0.45";
+  b.innerHTML='<div class="e" style="font-size:4.4vw">'+(unlocked?s[1]:"🔒")+'</div>'+
+   '<div class="w">'+L(s[2],s[3])+"</div>"+
+   '<div class="w" style="color:#888">⭐ '+s[0]+"</div>";
+  b.addEventListener("click",function(){
+   sndPop();
+   if(unlocked)speakMode("这是"+s[2]+"贴纸，你真棒！","This is the "+s[3]+" sticker. Well done!");
+   else speakMode("集满"+s[0]+"颗星星就能解锁"+s[2],"Collect "+s[0]+" stars to unlock the "+s[3]+".");
+  });
+  grid.appendChild(b);
+ });
+ scr.appendChild(grid);
+}
+function parentGate(){
+ var a=6+rand(7),b=5+rand(8),ans=a+b;
+ var opts=shuffle([ans,ans+2,ans-3]);
+ showModal("👨‍👩‍👧 "+L("家长验证","Parent check")+"\n"+L("请计算：","Please work out: ")+a+" + "+b+" = ?",
+  opts.map(function(o){
+   return {label:String(o),cls:"blue",fn:function(){
+    if(o===ans)go("credits",buildCredits);
+    else showModal(L("不对哦，请家长再试一次。","Not quite — please try again."),[{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
+   }};
+  }));
+}
+function buildCredits(scr){
+ topBar(scr,"👨‍👩‍👧 "+L("关于与来源","About & Credits"));
+ var card=el("div","card credits grow");
+ if(langMode()==="both")card.style.fontSize="1.02vw";
+ var lines=[
+  ["<b>儿童学习乐园 v1.3</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v1.3</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
+  ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
+   "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
+  ["· 探索世界：中文/英文维基百科摘要，CC BY-SA 3.0，页面标注来源。文字可能高于 5 岁水平，建议家长陪读。",
+   "· Explore: Chinese/English Wikipedia summaries, CC BY-SA 3.0, credited on each page. Text may be above age-5 level; read together."],
+  ["· Phonics 顺序：Letters and Sounds 经典顺序；单词为常见可拼读词（Dyslexia Steps CC BY 4.0 / Dolch 公版）。未复制商业教材。",
+   "· Phonics order: classic Letters and Sounds; decodable words (Dyslexia Steps CC BY 4.0 / Dolch public domain). No commercial scheme copied."],
+  ["· 离线绘本与十万个为什么问答（中英）：本应用原创，事实经核对、表述保守。图标为 emoji 与自绘 SVG；音效由 WebAudio 合成。",
+   "· Offline books and Why? Q&A (Chinese + English): original to this app, facts checked. Icons are emoji and hand-drawn SVG; effects are WebAudio."],
+  ["· <b>内置朗读</b>：Phonics 发音、离线绘本、十万个为什么问答均为预生成音频（中英双语），离线可用，不依赖设备语音包。在线绘本、探索世界与数学/思维讲解仍用设备系统 TTS，缺语音包时会提示家长。",
+   "· <b>Bundled narration</b>: Phonics, offline books and Why? cards use pre-generated audio (Chinese + English), offline, no voice pack needed. Online books, Explore and maths/thinking prompts use device TTS, with a parent hint if a voice pack is missing."],
+  ["<b>使用提示</b>","<b>Tips</b>"],
+  ["· 电视：方向键移动，确认键选择，返回键后退。手机：横屏触摸也可玩（电视优先，手机基本可用）。",
+   "· TV: arrow keys move, OK selects, Back returns. Phone: landscape touch works too (TV-first design)."],
+  ["· 在线绘本与探索世界需要联网；离线内容无网也能用。书目缓存 24 小时。",
+   "· Online books and Explore need internet; offline content works without. Catalog cached 24 hours."],
+  ["· 若朗读无声，请在设置里检查系统 TTS 语音包；点下方「声音测试」查看状态。",
+   "· If narration is silent, check system TTS voice packs in Settings; use Sound Test below."],
+  ["· <span id=\"tts-status\">…</span>","· <span id=\"tts-status\">…</span>"],
+  ["· 更新：直接安装新版 APK 覆盖即可（同一签名），进度与语言选择保留。",
+   "· Updates: install the new APK over the old one (same signature); progress and language choice are kept."]
+ ];
+ card.innerHTML=lines.map(function(l){return LB(l[0],l[1]);}).join("<br>");
+ scr.appendChild(card);
+ var row=el("div","row");row.style.justifyContent="center";row.style.marginTop="1.6vh";
+ row.appendChild(makeBtn("🔊 "+L("声音测试","Sound Test"),"green small",function(){
+  updateTtsStatus();
+  playClip("sound-s","Sss. Sss, sun.").then(function(){
+   speak("你好，这是中文朗读测试。","zh");updateTtsStatus();
+   setTimeout(function(){speak("Hello, this is the English voice test.","en");updateTtsStatus();},3600);
+  });
+ }));
+ row.appendChild(makeBtn("🗑️ "+L("清除进度（星星清零）","Clear progress"),"pink small",function(){
+  showModal(L("确定要清除星星和进度吗？","Clear all stars and progress?"),[
+   {label:L("取消","Cancel"),"cls":"green",fn:function(){}},
+   {label:L("确定清除","Clear"),"cls":"pink",fn:function(){
+     progress={stars:0,played:{}};saveProgress();updateStarBadges();
+     showModal(L("已清除，重新开始集星星吧！⭐","Cleared. Start collecting stars again! ⭐"),
+      [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
+   }}]);
+ }));
+ row.appendChild(makeBtn("⬅ "+L("返回首页","Home"),"blue small",function(){goHome();}));
+ scr.appendChild(row);
+ updateTtsStatus();
+ setTimeout(updateTtsStatus,1500);
+}
+function updateTtsStatus(){
+ var e=document.getElementById("tts-status");if(!e)return;
+ var st=(typeof ttsStatus==="function")?ttsStatus():null;
+ if(!st){e.textContent=L("TTS 状态：非安卓应用环境（浏览器预览）","TTS status: not in the Android app (browser preview)");return;}
+ e.textContent=L("TTS 状态：","TTS status: ")+
+  (st.initDone?(st.ready?L("引擎已就绪","engine ready"):L("引擎初始化失败","engine failed")):L("引擎初始化中…","engine starting…"))+
+  " · "+L("英文语音包 ","English voice ")+(st.enAvailable?"✅":"❌")+
+  " · "+L("中文语音包 ","Chinese voice ")+(st.zhAvailable?"✅":"❌")+
+  (st.engine?(" · "+st.engine):"")+
+  L("（内置音频不受影响）"," (bundled audio unaffected)");
+}
+/* background stars + boot */
+(function(){
+ var bg=$("#bg");
+ for(var i=0;i<46;i++){
+  var s=el("div","star-bg","✦");
+  s.style.left=rand(98)+"vw";s.style.top=rand(94)+"vh";
+  s.style.fontSize=(0.7+Math.random()*1.3)+"vw";
+  s.style.animationDelay=(Math.random()*2.6)+"s";
+  bg.appendChild(s);
+ }
+ showScreen("home",buildHome);
+})();

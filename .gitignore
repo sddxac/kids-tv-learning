@@ -1,0 +1,7 @@
+toolchain/
+build/
+*.keystore
+*.apk
+*.idsig
+node_modules/
+.DS_Store

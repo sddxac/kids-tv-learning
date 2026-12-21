@@ -1,0 +1,540 @@
+package com.kidstv.learning;
+
+import android.app.Activity;
+import android.content.res.AssetFileDescriptor;
+import android.media.AudioAttributes;
+import android.media.MediaPlayer;
+import android.os.Build;
+import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.view.View;
+import android.view.WindowManager;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.BufferedReader;
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+
+public class MainActivity extends Activity {
+    private WebView webView;
+    private TextToSpeech tts;
+    private volatile boolean ttsReady = false;      // init succeeded
+    private volatile boolean ttsInitDone = false;   // onInit has fired
+    private String pendingText = null;              // latest utterance queued pre-init
+    private String pendingLang = null;
+    // Native bundled-clip player. WebView HTMLAudioElement cannot reliably
+    // play media from file:///android_asset/ (v1.1: pop synth worked, mp3
+    // clips were silent on the user's phone), so clips play via MediaPlayer
+    // reading the APK asset directly (mp3 entries are stored uncompressed).
+    private MediaPlayer clipPlayer = null;
+    private final List<String> clipQueue = new ArrayList<>();
+    private int clipSeqId = -1;
+
+    private static final String[] ALLOWED_HOSTS = {
+            "content.digitallibrary.io",
+            "digitallibrary.io",
+            "storyweaver.org.in",
+            "zh.wikipedia.org",
+            "en.wikipedia.org",
+            "upload.wikimedia.org",
+            "spaceplace.nasa.gov"
+    };
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        hideSystemUi();
+
+        webView = new WebView(this);
+        WebSettings s = webView.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setDatabaseEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
+        try { s.setAllowFileAccessFromFileURLs(true); } catch (Exception ignored) {}
+        try { s.setAllowUniversalAccessFromFileURLs(true); } catch (Exception ignored) {}
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(true);
+        s.setSupportZoom(false);
+        s.setBuiltInZoomControls(false);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        webView.setWebViewClient(new WebViewClient());
+        webView.setWebChromeClient(new WebChromeClient());
+        webView.setBackgroundColor(0xFF1B2A6B);
+        webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
+        setContentView(webView);
+
+        tts = new TextToSpeech(this, new TextToSpeech.OnInitListener() {
+            @Override public void onInit(int status) {
+                ttsInitDone = true;
+                ttsReady = (status == TextToSpeech.SUCCESS);
+                if (ttsReady && tts != null) {
+                    try {
+                        tts.setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_MEDIA)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                                .build());
+                    } catch (Exception ignored) {}
+                    // Flush the latest utterance requested before init finished
+                    // (v1 silently dropped it -> no voice on first taps).
+                    final String text = pendingText, lang = pendingLang;
+                    pendingText = null; pendingLang = null;
+                    if (text != null) {
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() { doSpeak(text, lang); }
+                        });
+                    }
+                }
+            }
+        });
+
+        webView.loadUrl("file:///android_asset/www/index.html");
+    }
+
+    private void hideSystemUi() {
+        View decor = getWindow().getDecorView();
+        decor.setSystemUiVisibility(
+                View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                        | View.SYSTEM_UI_FLAG_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                        | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                        | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemUi();
+    }
+
+    @Override public void onBackPressed() {
+        if (webView != null) {
+            webView.evaluateJavascript("window.__handleBack ? window.__handleBack() : false",
+                    new ValueCallback<String>() {
+                        @Override public void onReceiveValue(String value) {
+                            if (!"true".equals(value)) finish();
+                        }
+                    });
+        } else {
+            finish();
+        }
+    }
+
+    @Override protected void onDestroy() {
+        stopClipPlayer();
+        if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {} }
+        if (webView != null) { webView.destroy(); }
+        super.onDestroy();
+    }
+
+
+    private Locale[] localeCandidates(String lang) {
+        if ("zh".equals(lang)) {
+            return new Locale[]{Locale.SIMPLIFIED_CHINESE, Locale.CHINESE,
+                    new Locale("zh", "CN"), Locale.getDefault()};
+        }
+        return new Locale[]{Locale.UK, Locale.US, Locale.ENGLISH, Locale.getDefault()};
+    }
+
+    private boolean langAvailable(String lang) {
+        if (tts == null || !ttsReady) return false;
+        Locale[] cands = localeCandidates(lang);
+        for (int i = 0; i < cands.length - 1; i++) { // exclude default-locale fallback
+            try {
+                if (tts.isLanguageAvailable(cands[i]) >= TextToSpeech.LANG_AVAILABLE) return true;
+            } catch (Exception ignored) {}
+        }
+        return false;
+    }
+
+    private void doSpeak(String text, String lang) {
+        if (tts == null || !ttsReady) return;
+        boolean set = false;
+        for (Locale loc : localeCandidates(lang)) {
+            try {
+                if (tts.isLanguageAvailable(loc) >= TextToSpeech.LANG_AVAILABLE
+                        && tts.setLanguage(loc) >= TextToSpeech.LANG_AVAILABLE) {
+                    set = true; break;
+                }
+            } catch (Exception ignored) {}
+        }
+        if (!set) {
+            try { tts.setLanguage(Locale.getDefault()); } catch (Exception ignored) {}
+        }
+        try { tts.setSpeechRate(0.92f); } catch (Exception ignored) {}
+        tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kids-tv");
+    }
+
+
+    private void stopClipPlayer() {
+        clipQueue.clear();
+        clipSeqId = -1;
+        if (clipPlayer != null) {
+            try { clipPlayer.stop(); } catch (Exception ignored) {}
+            try { clipPlayer.release(); } catch (Exception ignored) {}
+            clipPlayer = null;
+        }
+    }
+
+    private void clipSeqDone(final int seqId, final boolean ok) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "window.__clipSeqDone && window.__clipSeqDone("
+                                    + seqId + "," + ok + ")", null);
+                }
+            }
+        });
+    }
+
+    private void playNextClip() {
+        if (clipQueue.isEmpty()) {
+            int id = clipSeqId;
+            clipSeqId = -1;
+            if (id >= 0) clipSeqDone(id, true);
+            return;
+        }
+        final String name = clipQueue.remove(0);
+        final int seqId = clipSeqId;
+        try {
+            if (clipPlayer == null) clipPlayer = new MediaPlayer();
+            clipPlayer.reset();
+            try {
+                clipPlayer.setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build());
+            } catch (Exception ignored) {}
+            AssetFileDescriptor afd = getAssets().openFd("www/audio/" + name + ".mp3");
+            clipPlayer.setDataSource(afd.getFileDescriptor(),
+                    afd.getStartOffset(), afd.getLength());
+            afd.close();
+            clipPlayer.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(MediaPlayer mp) {
+                    if (seqId == clipSeqId) playNextClip();
+                }
+            });
+            clipPlayer.setOnErrorListener(new MediaPlayer.OnErrorListener() {
+                @Override public boolean onError(MediaPlayer mp, int what, int extra) {
+                    clipQueue.clear();
+                    if (seqId == clipSeqId) { clipSeqId = -1; clipSeqDone(seqId, false); }
+                    return true;
+                }
+            });
+            clipPlayer.prepare();
+            clipPlayer.start();
+        } catch (Exception e) {
+            clipQueue.clear();
+            if (seqId == clipSeqId) { clipSeqId = -1; clipSeqDone(seqId, false); }
+        }
+    }
+
+    private boolean hostAllowed(String urlStr) {
+        try {
+            URL u = new URL(urlStr);
+            if (!"https".equalsIgnoreCase(u.getProtocol())) return false;
+            String host = u.getHost().toLowerCase(Locale.US);
+            for (String h : ALLOWED_HOSTS) {
+                if (host.equals(h) || host.endsWith("." + h)) return true;
+            }
+            return false;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void sendCallback(final String callbackId, final String payload) {
+        final String js = "window.__nativeCb && window.__nativeCb("
+                + JSONObject.quote(callbackId) + "," + JSONObject.quote(payload) + ")";
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (webView != null) webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private HttpURLConnection open(String urlStr) throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
+        c.setConnectTimeout(20000);
+        c.setReadTimeout(60000);
+        c.setInstanceFollowRedirects(true);
+        c.setRequestProperty("User-Agent", "KidsTVLearning/1.2 (family Android TV app)");
+        c.setRequestProperty("Accept", "application/json, text/plain, */*");
+        return c;
+    }
+
+    public class Bridge {
+        @JavascriptInterface
+        public void speak(final String text, final String lang) {
+            if (text == null || text.trim().isEmpty()) return;
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (!ttsInitDone) {
+                        // TTS engine still initialising: queue latest utterance
+                        // instead of dropping it (v1 bug: silent first taps).
+                        pendingText = text; pendingLang = lang;
+                        return;
+                    }
+                    doSpeak(text, lang);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public String ttsStatus() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("ready", ttsReady);
+                o.put("initDone", ttsInitDone);
+                String engine = "";
+                if (tts != null && Build.VERSION.SDK_INT >= 26) {
+                    try { engine = tts.getDefaultEngine(); } catch (Exception ignored) {}
+                }
+                o.put("engine", engine == null ? "" : engine);
+                o.put("enAvailable", langAvailable("en"));
+                o.put("zhAvailable", langAvailable("zh"));
+                return o.toString();
+            } catch (Exception e) {
+                return "{\"ready\":false,\"initDone\":false,\"engine\":\"\","
+                        + "\"enAvailable\":false,\"zhAvailable\":false}";
+            }
+        }
+
+        @JavascriptInterface
+        public void stopSpeak() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { pendingText = null; pendingLang = null; if (tts != null) try { tts.stop(); } catch (Exception ignored) {} }
+            });
+        }
+
+
+        @JavascriptInterface
+        public void playClips(final String jsonNames, final int seqId) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    // Clips and TTS must not overlap; stopping TTS here does
+                    // NOT stop clips (separate stopClips), and vice versa.
+                    pendingText = null; pendingLang = null;
+                    if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} }
+                    stopClipPlayer();
+                    try {
+                        JSONArray arr = new JSONArray(jsonNames);
+                        for (int i = 0; i < arr.length(); i++) {
+                            String n = arr.optString(i, "");
+                            if (n.matches("[a-z0-9][a-z0-9-]*")) clipQueue.add(n);
+                        }
+                    } catch (Exception ignored) {}
+                    if (clipQueue.isEmpty()) { clipSeqDone(seqId, false); return; }
+                    clipSeqId = seqId;
+                    playNextClip();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopClips() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { stopClipPlayer(); }
+            });
+        }
+
+        @JavascriptInterface
+        public void fetchText(final String url, final String callbackId) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if (!hostAllowed(url)) { sendCallback(callbackId, "{\"error\":\"host not allowed\"}"); return; }
+                        HttpURLConnection c = open(url);
+                        int code = c.getResponseCode();
+                        InputStream in = (code >= 200 && code < 300) ? c.getInputStream() : c.getErrorStream();
+                        if (in == null) { sendCallback(callbackId, "{\"error\":\"HTTP " + code + "\"}"); return; }
+                        BufferedReader br = new BufferedReader(new InputStreamReader(in, StandardCharsets.UTF_8));
+                        StringBuilder sb = new StringBuilder();
+                        char[] buf = new char[16384];
+                        int n;
+                        while ((n = br.read(buf)) > 0) sb.append(buf, 0, n);
+                        br.close();
+                        if (code < 200 || code >= 300) {
+                            sendCallback(callbackId, "{\"error\":\"HTTP " + code + "\"}");
+                        } else {
+                            sendCallback(callbackId, sb.toString());
+                        }
+                    } catch (Exception e) {
+                        sendCallback(callbackId, "{\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void fetchEpub(final String url, final String callbackId) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if (!hostAllowed(url)) { sendCallback(callbackId, "{\"error\":\"host not allowed\"}"); return; }
+                        HttpURLConnection c = open(url);
+                        int code = c.getResponseCode();
+                        if (code < 200 || code >= 300) { sendCallback(callbackId, "{\"error\":\"HTTP " + code + "\"}"); return; }
+                        InputStream in = c.getInputStream();
+                        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                        byte[] buf = new byte[16384];
+                        int n;
+                        long total = 0;
+                        while ((n = in.read(buf)) > 0) {
+                            total += n;
+                            if (total > 40L * 1024 * 1024) { sendCallback(callbackId, "{\"error\":\"book too large\"}"); return; }
+                            bos.write(buf, 0, n);
+                        }
+                        in.close();
+                        String json = parseEpub(bos.toByteArray(), url);
+                        sendCallback(callbackId, json);
+                    } catch (Exception e) {
+                        sendCallback(callbackId, "{\"error\":" + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void exitApp() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() { finish(); }
+            });
+        }
+    }
+
+    private String parseEpub(byte[] data, String sourceUrl) throws Exception {
+        File dir = new File(getCacheDir(), "books/" + Math.abs(sourceUrl.hashCode()));
+        if (!dir.exists()) dir.mkdirs();
+        Map<String, String> textPages = new HashMap<>();
+        Map<String, String> imageFiles = new HashMap<>();
+        ZipInputStream zis = new ZipInputStream(new java.io.ByteArrayInputStream(data));
+        ZipEntry entry;
+        while ((entry = zis.getNextEntry()) != null) {
+            String name = entry.getName();
+            String lower = name.toLowerCase(Locale.US);
+            ByteArrayOutputStream bos = new ByteArrayOutputStream();
+            byte[] buf = new byte[16384];
+            int n;
+            while ((n = zis.read(buf)) > 0) bos.write(buf, 0, n);
+            byte[] bytes = bos.toByteArray();
+            if (lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm")) {
+                textPages.put(name, new String(bytes, StandardCharsets.UTF_8));
+            } else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")
+                    || lower.endsWith(".gif") || lower.endsWith(".webp") || lower.endsWith(".svg")) {
+                String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+                File f = new File(dir, safe);
+                FileOutputStream fos = new FileOutputStream(f);
+                fos.write(bytes);
+                fos.close();
+                imageFiles.put(name, "file://" + f.getAbsolutePath());
+                String base = name.substring(name.lastIndexOf('/') + 1);
+                imageFiles.put(base, "file://" + f.getAbsolutePath());
+            }
+            zis.closeEntry();
+        }
+        zis.close();
+
+        List<String> pageNames = new ArrayList<>();
+        for (String name : textPages.keySet()) {
+            String base = name.substring(name.lastIndexOf('/') + 1).toLowerCase(Locale.US);
+            if (base.equals("nav.xhtml") || base.equals("toc.xhtml") || base.equals("cover.xhtml")) continue;
+            pageNames.add(name);
+        }
+        Collections.sort(pageNames, new Comparator<String>() {
+            @Override public int compare(String a, String b) {
+                int na = leadingNumber(a), nb = leadingNumber(b);
+                if (na != nb) return na - nb;
+                return a.compareTo(b);
+            }
+        });
+
+        JSONArray pages = new JSONArray();
+        for (String name : pageNames) {
+            String html = textPages.get(name);
+            String img = "";
+            java.util.regex.Matcher m = java.util.regex.Pattern
+                    .compile("(?i)<img[^>]+src\\s*=\\s*[\"']([^\"']+)[\"']")
+                    .matcher(html);
+            if (m.find()) {
+                String src = m.group(1);
+                String decoded = java.net.URLDecoder.decode(src, "UTF-8");
+                String pageDir = name.contains("/") ? name.substring(0, name.lastIndexOf('/') + 1) : "";
+                String[] candidates = {decoded, pageDir + decoded,
+                        decoded.substring(decoded.lastIndexOf('/') + 1)};
+                for (String cand : candidates) {
+                    String norm = cand.replace("../", "").replace("./", "");
+                    if (imageFiles.containsKey(norm)) { img = imageFiles.get(norm); break; }
+                    if (imageFiles.containsKey(cand)) { img = imageFiles.get(cand); break; }
+                }
+            }
+            String text = htmlToText(html);
+            // Skip license/back-matter pages that are mostly legal text
+            String low = text.toLowerCase(Locale.US);
+            if (low.contains("creative commons") && low.contains("attribution") && text.length() > 300) continue;
+            if (text.isEmpty() && img.isEmpty()) continue;
+            JSONObject page = new JSONObject();
+            page.put("text", text);
+            page.put("img", img);
+            pages.put(page);
+        }
+        JSONObject out = new JSONObject();
+        out.put("pages", pages);
+        return out.toString();
+    }
+
+    private int leadingNumber(String path) {
+        String base = path.substring(path.lastIndexOf('/') + 1);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+)").matcher(base);
+        if (m.find()) {
+            try { return Integer.parseInt(m.group(1)); } catch (Exception ignored) {}
+        }
+        return Integer.MAX_VALUE;
+    }
+
+    private String htmlToText(String html) {
+        String t = html;
+        t = t.replaceAll("(?is)<script.*?</script>", " ");
+        t = t.replaceAll("(?is)<style.*?</style>", " ");
+        t = t.replaceAll("(?is)<head.*?</head>", " ");
+        t = t.replaceAll("(?i)<br\\s*/?>", "\n");
+        t = t.replaceAll("(?i)</p>", "\n");
+        t = t.replaceAll("<[^>]+>", " ");
+        t = t.replace("&nbsp;", " ").replace("&amp;", "&").replace("&lt;", "<")
+                .replace("&gt;", ">").replace("&quot;", "\"").replace("&#39;", "'")
+                .replace("&apos;", "'").replace("&rsquo;", "’").replace("&lsquo;", "‘")
+                .replace("&rdquo;", "”").replace("&ldquo;", "“").replace("&hellip;", "…")
+                .replace("&mdash;", "—").replace("&ndash;", "–");
+        t = t.replaceAll("(?i)^\\s*Page\\s+\\d+\\s*", "");
+        t = t.replaceAll("[ \\t]+", " ");
+        t = t.replaceAll("\\n\\s*\\n+", "\n");
+        return t.trim();
+    }
+}

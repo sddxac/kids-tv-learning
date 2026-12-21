@@ -1,0 +1,80 @@
+# Credits & Licenses — Kids TV Learning
+
+## Runtime content (fetched online, not bundled)
+- **Online picture books**: Global Digital Library public API
+  (`https://content.digitallibrary.io/wp-json/content-api/v1/books/en`).
+  Many books originate from StoryWeaver (Pratham Books). App filters to
+  CC-BY* licenses only (excludes NC/ND), Level 1 / Level 2 / Emergent Readers,
+  dedupes by title, blocklists scary keywords. Each book shows title,
+  publisher, license, and source attribution in the reader.
+  Verified 2026-12-21: 1,313 English books in catalog; 621 pass the
+  CC-BY + level filter before dedupe/blocklist.
+- **探索世界 (Explore)**: Chinese and English Wikipedia REST summaries
+  (`https://zh.wikipedia.org/...` / `https://en.wikipedia.org/...`),
+  CC BY-SA 3.0. Curated allowlist of 139 child-friendly topics with
+  hand-mapped English article titles; language follows the app-wide mode
+  (zh / en / both); attribution + source shown on every page; parent
+  co-reading note displayed.
+
+## Bundled content (original)
+- 5 offline mini picture books (English + Chinese), written for this app.
+- 48 十万个为什么 Why? Q&A cards in Chinese + English (v1.3), written and
+  translated for this app; facts are simple, well-established science,
+  conservatively worded, no invented numbers.
+  The unlicensed 50k Chinese Q&A dataset found on GitHub was NOT used.
+- Maths / thinking questions are generated locally by original code.
+  GPL-licensed generators found on GitHub were used as design reference only;
+  no code copied.
+
+## Phonics
+- Teaching order follows the classic Letters and Sounds sequence
+  (Phase 2 sets + Phase 3 introduction). Word selection follows common
+  decodable/CVC lists: Dyslexia Steps word-list compilation is CC BY 4.0,
+  Dolch words are public domain. No commercial scheme material copied.
+
+## Assets
+- Mascot: original inline SVG. Icons in UI: system emoji characters
+  (rendered by device font). Launcher icon/banner: generated locally with
+  PIL + Noto Serif CJK (OFL). No OpenMoji/Kenney assets bundled in v1.
+- Sound effects: synthesized with WebAudio.
+- Phonics speech (v1.1+): pre-generated British English audio clips bundled
+  in `assets/www/audio/` (49 sound cards, 49 pure sounds, 60 CVC words,
+  12 tricky words, 4 phrases; generated with Muse TTS voice
+  avocado_v2:paloma, en_GB, speed 90; transcoded mono 32kbps mp3,
+  silence-trimmed, loudness-normalised; regenerate with
+  `tools/gen-audio.py`). Works offline, no device voice pack needed.
+  Rationale: v1 relied on device TTS and was silent on the user's phone
+  (async init drop + possibly missing en voice data).
+- Offline picture-book narration (v1.2+): pre-generated clips bundled in
+  `assets/www/audio/book-<book>-<page>-<en|zh>.mp3` (5 books x 6 pages x
+  EN+ZH = 60 clips; EN voice avocado_v2:paloma en_GB, ZH voice
+  avocado_v2:MAI_01_zh_cn_2dcea7d1 zh, both speed 90, mono 32kbps,
+  silence-trimmed, loudness-normalised; regenerate with
+  `tools/gen-audio.py`). Reader auto-reads on page open (EN, then ZH if
+  Chinese shown), cancellable on page turn/back.
+- Clip playback (v1.2+): native MediaPlayer via JS bridge reading APK
+  assets directly. WebView HTMLAudioElement cannot reliably play
+  file:///android_asset/ media (v1.1 clips silent on user's phone while
+  WebAudio pop worked); HTMLAudio relative/absolute URLs remain only as
+  browser fallback, and clip failure shows a parent hint + TTS fallback.
+- Why-card narration (v1.3+): pre-generated clips bundled in
+  `assets/www/audio/why-<i>-<en|zh>.mp3` (48 cards x EN+ZH = 96 clips,
+  question + answer + think prompt; same voices/settings as book
+  narration; regenerate with `tools/gen-audio.py`, card texts in
+  `tools/why-cards.json` exported from why.js). No device TTS dependence.
+- App-wide language mode (v1.3+): 中文 / English / 中英对照 selector on home
+  and every section header, persisted in localStorage (`ktv-lang`, default
+  both). UI, prompts and feedback render per mode; bundled narration
+  follows mode; online book text remains English (source content).
+- Other narration (online GDL books EN, explore, maths/thinking prompts):
+  device system
+  TTS (en-GB + zh-CN) via native bridge, with pre-init queueing, locale
+  fallbacks, parent hint when a voice pack is missing (re-checked after
+  engine init), an in-reader warning for online books when English TTS is
+  unavailable, and a parent-area status/sound-test (v1.1+).
+
+## Code
+- Original HTML/CSS/JS + single Java WebView shell. No third-party libraries.
+- Build: Temurin JDK 17 + Android SDK build-tools 34 (aapt2/d8/zipalign/
+  apksigner), hand-rolled `build.sh`. Signing keystore: `kids-tv.keystore`
+  in project root — keep it; updates must use the same key.
