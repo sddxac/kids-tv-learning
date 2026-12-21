@@ -155,6 +155,29 @@ function updateStarBadges(){$$(".star-count").forEach(function(e){e.textContent=
 var langModeValue=store.get("ktv-lang","both");
 if(["zh","en","both"].indexOf(langModeValue)<0)langModeValue="both";
 function langMode(){return langModeValue;}
+/* Speech rate (v1.5): parent setting 慢/正常/快, persisted, applies to
+   bundled clips + online TTS (native PlaybackParams) and device fallback. */
+var SPEECH_RATES={slow:0.8,normal:1.0,fast:1.25};
+var speechRateMode=store.get("ktv-rate","normal");
+if(!SPEECH_RATES[speechRateMode])speechRateMode="normal";
+function speechRate(){return SPEECH_RATES[speechRateMode];}
+function setSpeechRateMode(m){
+ if(!SPEECH_RATES[m])return;
+ speechRateMode=m;store.set("ktv-rate",m);sndPop();
+ if(currentScreen&&currentBuilder)showScreen(currentScreen,currentBuilder);
+}
+function rateSelector(){
+ var wrap=el("div","lang-switch");
+ [["slow","🐢 "+L("慢","Slow")],["normal","🔊 "+L("正常","Normal")],
+  ["fast","🐇 "+L("快","Fast")]].forEach(function(o){
+  var b=el("button","lang-btn rate-btn focusable"+(speechRateMode===o[0]?" selected":""),o[1]);
+  b.dataset.rate=o[0];
+  b.setAttribute("aria-pressed",speechRateMode===o[0]?"true":"false");
+  b.addEventListener("click",function(){setSpeechRateMode(o[0]);});
+  wrap.appendChild(b);
+ });
+ return wrap;
+}
 function L(zh,en){
  if(langModeValue==="zh")return zh;
  if(langModeValue==="en")return en;
@@ -188,11 +211,14 @@ function langSelector(){
    via native bridge flush would cancel, so sequence with a delay based on
    rough length; bundled clips are preferred where they exist). */
 function speakMode(zh,en){
- if(langModeValue==="zh"){speak(zh,"zh");return;}
- if(langModeValue==="en"){speak(en,"en");return;}
- speak(en,"en");
- var words=String(en||"").split(/\s+/).length;
- setTimeout(function(){speakRaw(zh,"zh");},Math.max(1400,words*420));
+ if(langModeValue==="zh"){return speak(zh,"zh");}
+ if(langModeValue==="en"){return speak(en,"en");}
+ /* both: EN then ZH, sequenced by actual narration end (v1.5 online TTS
+    reports completion), not a length estimate. */
+ return speak(en,"en").then(function(){
+  var token=speechToken;
+  return speakRaw(zh,"zh",token);
+ });
 }
 
 /* ============ sound (WebAudio synth) ============ */
@@ -259,21 +285,111 @@ function ttsLangOk(lang){
  if(!st.initDone)return null; /* unknown yet */
  return !!(st.ready&&((lang==="zh")?st.zhAvailable:st.enAvailable));
 }
-function speakRaw(text,lang){
- if(!text)return;
- lang=lang||"en";
+/* Online TTS (v1.5): dynamic narration (online books, explore, leftover
+   dynamic text) streams from translate.google.com via the native bridge,
+   so it no longer depends on device voice packs (user's phone TTS engine
+   was silent in-app and has no Chinese voice). Text is chunked here into
+   <=180-char sentence pieces; native downloads/caches/plays them in order
+   and reports via __onlineTtsDone. Failure -> device TTS -> parent hint,
+   never silent. Bundled clips (phonics/offline books/why/maths) unchanged. */
+function chunkText(text,maxLen){
+ maxLen=maxLen||180;
+ text=String(text||"").replace(/\s+/g," ").trim();
+ if(!text)return [];
+ var sentences=text.match(/[^.!?。！？；;…]+(?:[.!?。！？；;…]+["'”’」』)]*)?/g)||[text];
+ var chunks=[],cur="";
+ function push(t){t=String(t||"").trim();if(t)chunks.push(t);}
+ function flush(){push(cur);cur="";}
+ sentences.forEach(function(sent){
+  var rest=String(sent||"").trim();
+  while(rest.length>maxLen){
+   flush();
+   var part=rest.slice(0,maxLen),cut=-1;
+   [",","，","、","：",":"," "].forEach(function(sep){
+    var i=part.lastIndexOf(sep);
+    if(i>cut)cut=i;
+   });
+   if(cut<maxLen*0.4){ /* no clause break (e.g. long CJK): hard split */
+    push(rest.slice(0,maxLen));
+    rest=rest.slice(maxLen).trim();
+   }else{
+    push(rest.slice(0,rest.charAt(cut)===" "?cut:cut+1));
+    rest=rest.slice(cut+1).trim();
+   }
+  }
+  if(!rest)return;
+  if(cur&&cur.length+1+rest.length>maxLen){flush();cur=rest;}
+  else cur=cur?cur+" "+rest:rest;
+ });
+ flush();
+ return chunks;
+}
+var speechToken=0,onlinePending={};
+window.__onlineTtsDone=function(id,ok){
+ var fn=onlinePending[id];delete onlinePending[id];if(fn)fn(!!ok);
+};
+function deviceSpeak(text,lang){
+ /* Fallback only (online TTS failed / no bridge online support). */
  if(nativeBridge&&nativeBridge.speak){
-  try{nativeBridge.speak(text,lang);maybeTtsHint(lang);return;}catch(e){}
+  try{nativeBridge.speak(text,lang,speechRate());}catch(e){}
+  if(ttsLangOk(lang)===false)maybeTtsHint(lang);
+  return Promise.resolve(ttsLangOk(lang)!==false);
  }
- try{
-  var u=new SpeechSynthesisUtterance(text);
-  u.lang=(lang==="zh")?"zh-CN":"en-GB";u.rate=0.92;
-  speechSynthesis.cancel();speechSynthesis.speak(u);
- }catch(e){}
+ return new Promise(function(resolve){
+  try{
+   var u=new SpeechSynthesisUtterance(text);
+   u.lang=(lang==="zh")?"zh-CN":"en-GB";u.rate=0.92*speechRate();
+   var settled=false;
+   u.onend=function(){if(!settled){settled=true;resolve(true);}};
+   u.onerror=function(){if(!settled){settled=true;resolve(false);}};
+   speechSynthesis.cancel();speechSynthesis.speak(u);
+   setTimeout(function(){if(!settled){settled=true;resolve(true);}},60000);
+  }catch(e){resolve(false);}
+ });
+}
+function speakRaw(text,lang,keepToken){
+ if(!text)return Promise.resolve(false);
+ lang=(lang==="zh")?"zh":"en";
+ var token=(typeof keepToken==="number")?keepToken:++speechToken;
+ /* Any previous online narration is superseded: resolve it as cancelled
+    (false) without triggering its device-TTS fallback. */
+ Object.keys(onlinePending).forEach(function(id){
+  if(Number(id)!==token){var fn=onlinePending[id];delete onlinePending[id];fn(false);}
+ });
+ if(nativeBridge&&nativeBridge.speakOnline){
+  var chunks=chunkText(text,180);
+  if(!chunks.length)return Promise.resolve(false);
+  return new Promise(function(resolve){
+   onlinePending[token]=function(ok){
+    if(token!==speechToken){resolve(false);return;} /* cancelled */
+    if(ok){resolve(true);return;}
+    /* Online TTS failed (offline/endpoint error): device TTS, then hint. */
+    deviceSpeak(text,lang).then(function(devOk){
+     if(!devOk&&token===speechToken){
+      showToast(L("👨‍👩‍👧 家长提示：在线朗读连不上（可能没网），这台设备也没有"+(lang==="zh"?"中文":"英文")+"语音包，所以这部分暂时无声。联网后重试，或到家长区点「声音测试」。",
+       "👨‍👩‍👧 Parent hint: online narration cannot connect (maybe no internet) and this device has no "+(lang==="zh"?"Chinese":"English")+" voice pack, so this part is silent for now. Reconnect and retry, or run Sound Test in the parent area."),9000);
+     }
+     resolve(devOk);
+    });
+   };
+   try{
+    nativeBridge.speakOnline(JSON.stringify(chunks),lang,token,speechRate());
+    setTimeout(function(){
+     if(onlinePending[token]){delete onlinePending[token];
+      if(token===speechToken)deviceSpeak(text,lang).then(resolve);
+      else resolve(false);}
+    },30000+chunks.length*30000); /* never hang a sequence */
+   }catch(e){
+    delete onlinePending[token];
+    deviceSpeak(text,lang).then(resolve);
+   }
+  });
+ }
+ return deviceSpeak(text,lang);
 }
 function speak(text,lang){
- stopClips(); /* TTS and bundled clips must not overlap */
- speakRaw(text,lang);
+ stopClips(); /* narration and bundled clips must not overlap */
+ return speakRaw(text,lang);
 }
 /* Bundled pre-generated clips (assets/www/audio/*.mp3): Phonics + offline
    picture-book narration must not depend on device TTS voice packs.
@@ -322,7 +438,7 @@ function playClipSeq(names,fallback){
   if(nativeBridge&&nativeBridge.playClips){
    clipPending[token]=done;
    try{
-    nativeBridge.playClips(JSON.stringify(names),token);
+    nativeBridge.playClips(JSON.stringify(names),token,speechRate());
     setTimeout(function(){
      if(clipPending[token]){delete clipPending[token];done(false);}
     },20000+names.length*20000); /* never hang a sequence */
@@ -342,6 +458,7 @@ function playClipSeq(names,fallback){
     if(u>=urls.length){done(false);return;}
     var a=new Audio();
     a.preload="auto";
+    try{a.playbackRate=speechRate();}catch(e){}
     a.src=urls[u++];
     clipAudio=a;
     var settled=false;
@@ -360,6 +477,10 @@ function playClipSeq(names,fallback){
  });
 }
 function stopSpeak(){
+ speechToken++; /* cancel pending online narration + its fallback */
+ Object.keys(onlinePending).forEach(function(id){
+  var fn=onlinePending[id];delete onlinePending[id];fn(false);
+ });
  stopClips();
  if(nativeBridge&&nativeBridge.stopSpeak){try{nativeBridge.stopSpeak();return;}catch(e){}}
  try{speechSynthesis.cancel();}catch(e){}

@@ -104,9 +104,9 @@ function buildOfflineReader(scr,bookIdx,page,zhOn){
   if(mode!=="zh")names.push("book-"+bookIdx+"-"+page+"-en");
   if(mode!=="en")names.push("book-"+bookIdx+"-"+page+"-zh");
   playClipSeq(names,function(){
-   if(mode!=="zh")speakRaw(p[1],"en");
-   if(mode==="both")setTimeout(function(){speakRaw(p[2],"zh");},2600);
-   else if(mode==="zh")speakRaw(p[2],"zh");
+   if(mode==="zh")speakRaw(p[2],"zh");
+   else if(mode==="en")speakRaw(p[1],"en");
+   else speakRaw(p[1],"en").then(function(){speakRaw(p[2],"zh",speechToken);});
   });
  }
  var autoToken=++readerAutoToken;
@@ -252,27 +252,17 @@ function buildOnlineReader(scr,book,page){
    },
    read:function(){
     if(!p.text)return;
-    if(typeof ttsLangOk==="function"&&ttsLangOk("en")===false){
-     showToast(L("👨‍👩‍👧 家长提示：这台设备没有英文语音包，在线绘本朗读无声。离线小绘本有内置朗读，或去系统设置→文字转语音(TTS)安装英文语音包。",
-      "👨‍👩‍👧 Parent hint: no English voice pack on this device, so online-book narration is silent. Offline books have built-in narration, or install an English voice in Settings → Text-to-speech."),9000);
-    }
-    speak(p.text,"en");
+    speak(p.text,"en"); /* v1.5: online TTS first, device TTS fallback */
    }
   }));
   body.appendChild(el("div","footer-note",
    "《"+esc(book.title)+"》· "+esc(book.publisher)+" · "+esc(book.license)+
    " · via Global Digital Library / StoryWeaver"));
-  var ttsNote=el("div","footer-note","");ttsNote.id="online-tts-note";
+  var ttsNote=el("div","footer-note",
+   L("🔊 在线朗读需要联网（无网时自动改用设备语音）。",
+     "🔊 Online narration needs internet (falls back to device voice offline)."));
+  ttsNote.id="online-tts-note";
   body.appendChild(ttsNote);
-  (function checkOnlineTts(tries){
-   var ok=(typeof ttsLangOk==="function")?ttsLangOk("en"):true;
-   if(ok===false){
-    ttsNote.textContent=L("👨‍👩‍👧 家长提示：这台设备没有英文语音包，在线绘本朗读会无声。离线小绘本有内置中英朗读；或在系统设置→文字转语音(TTS)里安装英文语音包。",
-     "👨‍👩‍👧 Parent hint: no English voice pack, so online-book narration will be silent. Offline books have built-in narration, or install an English voice in Settings → Text-to-speech.");
-   }else if(ok===null&&(tries||0)<6){
-    setTimeout(function(){checkOnlineTts((tries||0)+1);},2000);
-   }
-  })(0);
   var nextBtn=$$(".focusable",body)[2]||$(".focusable",body);
   if(nextBtn)setFocus(nextBtn);
   if(p.text){

@@ -86,8 +86,8 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v1.3</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v1.3</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v1.5</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v1.5</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -97,27 +97,36 @@ function buildCredits(scr){
    "· Phonics order: classic Letters and Sounds; decodable words (Dyslexia Steps CC BY 4.0 / Dolch public domain). No commercial scheme copied."],
   ["· 离线绘本与十万个为什么问答（中英）：本应用原创，事实经核对、表述保守。图标为 emoji 与自绘 SVG；音效由 WebAudio 合成。",
    "· Offline books and Why? Q&A (Chinese + English): original to this app, facts checked. Icons are emoji and hand-drawn SVG; effects are WebAudio."],
-  ["· <b>内置朗读</b>：Phonics 发音、离线绘本、十万个为什么问答均为预生成音频（中英双语），离线可用，不依赖设备语音包。在线绘本、探索世界与数学/思维讲解仍用设备系统 TTS，缺语音包时会提示家长。",
-   "· <b>Bundled narration</b>: Phonics, offline books and Why? cards use pre-generated audio (Chinese + English), offline, no voice pack needed. Online books, Explore and maths/thinking prompts use device TTS, with a parent hint if a voice pack is missing."],
+  ["· <b>内置朗读</b>：Phonics 发音、离线绘本、十万个为什么问答均为预生成音频（中英双语），离线可用，不依赖设备语音包。在线绘本与探索世界用在线朗读（需联网，失败自动改用设备语音）；数学/思维讲解为内置音频。",
+   "· <b>Bundled narration</b>: Phonics, offline books and Why? cards use pre-generated audio (Chinese + English), offline, no voice pack needed. Online books and Explore use online narration (needs internet, falls back to device voice); maths/thinking prompts are bundled audio."],
   ["<b>使用提示</b>","<b>Tips</b>"],
   ["· 电视：方向键移动，确认键选择，返回键后退。手机：横屏触摸也可玩（电视优先，手机基本可用）。",
    "· TV: arrow keys move, OK selects, Back returns. Phone: landscape touch works too (TV-first design)."],
   ["· 在线绘本与探索世界需要联网；离线内容无网也能用。书目缓存 24 小时。",
    "· Online books and Explore need internet; offline content works without. Catalog cached 24 hours."],
-  ["· 若朗读无声，请在设置里检查系统 TTS 语音包；点下方「声音测试」查看状态。",
-   "· If narration is silent, check system TTS voice packs in Settings; use Sound Test below."],
+  ["· 若在线朗读无声，先确认已联网；点下方「声音测试」可测内置+在线朗读。",
+   "· If online narration is silent, check the internet connection; Sound Test below tests bundled + online narration."],
   ["· <span id=\"tts-status\">…</span>","· <span id=\"tts-status\">…</span>"],
   ["· 更新：直接安装新版 APK 覆盖即可（同一签名），进度与语言选择保留。",
    "· Updates: install the new APK over the old one (same signature); progress and language choice are kept."]
  ];
  card.innerHTML=lines.map(function(l){return LB(l[0],l[1]);}).join("<br>");
  scr.appendChild(card);
+ var rateRow=el("div","row");
+ rateRow.style.justifyContent="center";rateRow.style.alignItems="center";
+ rateRow.style.marginTop="1.2vh";rateRow.style.gap="1.5vw";
+ rateRow.appendChild(el("div","",LB("朗读语速","Speech rate")));
+ rateRow.appendChild(rateSelector());
+ scr.appendChild(rateRow);
  var row=el("div","row");row.style.justifyContent="center";row.style.marginTop="1.6vh";
  row.appendChild(makeBtn("🔊 "+L("声音测试","Sound Test"),"green small",function(){
   updateTtsStatus();
   playClip("sound-s","Sss. Sss, sun.").then(function(){
-   speak("你好，这是中文朗读测试。","zh");updateTtsStatus();
-   setTimeout(function(){speak("Hello, this is the English voice test.","en");updateTtsStatus();},3600);
+   updateTtsStatus();
+   return speak("你好，这是中文朗读测试。","zh");
+  }).then(function(){
+   updateTtsStatus();
+   speak("Hello, this is the English voice test.","en");
   });
  }));
  row.appendChild(makeBtn("🗑️ "+L("清除进度（星星清零）","Clear progress"),"pink small",function(){

@@ -117,11 +117,11 @@ function whyClips(idx){
 function readWhyCard(idx){
  var card=WHY_CARDS[idx];
  playClipSeq(whyClips(idx),function(){
-  /* fallback only if bundled clip fails: device TTS per mode */
+  /* fallback only if bundled clip fails: online/device TTS per mode */
   if(langMode()==="zh")speakRaw(card[2]+" "+card[3],"zh");
   else if(langMode()==="en")speakRaw(card[5]+" "+card[6],"en");
-  else{speakRaw(card[5]+" "+card[6],"en");
-   setTimeout(function(){speakRaw(card[2]+" "+card[3],"zh");},9000);}
+  else speakRaw(card[5]+" "+card[6],"en").then(function(){
+   speakRaw(card[2]+" "+card[3],"zh",speechToken);});
  });
 }
 var whyAutoToken=0;
@@ -287,12 +287,12 @@ function buildExploreTopic(scr,title){
    var seq=langs.filter(function(l){return texts[l];});
    if(!seq.length)return;
    var first=seq[0];
-   speak((first==="en"?(EXPLORE_EN[title]||title):title)+". "+texts[first],first);
+   var firstPromise=speak((first==="en"?(EXPLORE_EN[title]||title):title)+". "+texts[first],first);
    if(seq.length>1){
-    var words=texts[first].split(/\s+/).length;
-    setTimeout(function(){
-     if(currentScreen==="explore-topic")speakRaw(title+"。"+texts[seq[1]],seq[1]);
-    },Math.max(6000,words*430));
+    firstPromise.then(function(){
+     if(currentScreen==="explore-topic")
+      speakRaw(title+"。"+texts[seq[1]],seq[1],speechToken);
+    });
    }
   }
   var row=el("div","row");row.style.justifyContent="center";row.style.marginTop="2vh";

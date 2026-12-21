@@ -4,6 +4,7 @@ import android.app.Activity;
 import android.content.res.AssetFileDescriptor;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
+import android.media.PlaybackParams;
 import android.os.Build;
 import android.os.Bundle;
 import android.speech.tts.TextToSpeech;
@@ -27,6 +28,8 @@ import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
 import java.net.URL;
+import java.net.URLEncoder;
+import java.security.MessageDigest;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -50,8 +53,23 @@ public class MainActivity extends Activity {
     // clips were silent on the user's phone), so clips play via MediaPlayer
     // reading the APK asset directly (mp3 entries are stored uncompressed).
     private MediaPlayer clipPlayer = null;
+    private float clipRate = 1.0f;   // parent speech-rate setting (v1.5)
+    private float onlineRate = 1.0f;
     private final List<String> clipQueue = new ArrayList<>();
     private int clipSeqId = -1;
+    // Online TTS streaming (v1.5): dynamic narration (online books, explore)
+    // must not depend on device TTS voice packs (user's phone: engine present
+    // but silent in-app, no Chinese voice). JS chunks text to <=180 chars;
+    // native downloads each chunk mp3 from translate.google.com (unofficial
+    // free endpoint, allowlisted host only), caches by content hash, plays
+    // sequentially via MediaPlayer, prefetches the next chunk while playing.
+    // Any failure reports back to JS, which falls back to device TTS + hint.
+    private volatile int onlineGen = 0;
+    private MediaPlayer onlinePlayer = null;
+    private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
+    private static final String TTS_UA =
+            "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 "
+            + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
     private static final String[] ALLOWED_HOSTS = {
             "content.digitallibrary.io",
@@ -107,7 +125,7 @@ public class MainActivity extends Activity {
                     pendingText = null; pendingLang = null;
                     if (text != null) {
                         runOnUiThread(new Runnable() {
-                            @Override public void run() { doSpeak(text, lang); }
+                            @Override public void run() { doSpeak(text, lang, 1.0); }
                         });
                     }
                 }
@@ -147,6 +165,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        stopOnlineTts();
         stopClipPlayer();
         if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {} }
         if (webView != null) { webView.destroy(); }
@@ -173,7 +192,7 @@ public class MainActivity extends Activity {
         return false;
     }
 
-    private void doSpeak(String text, String lang) {
+    private void doSpeak(String text, String lang, double rate) {
         if (tts == null || !ttsReady) return;
         boolean set = false;
         for (Locale loc : localeCandidates(lang)) {
@@ -187,10 +206,25 @@ public class MainActivity extends Activity {
         if (!set) {
             try { tts.setLanguage(Locale.getDefault()); } catch (Exception ignored) {}
         }
-        try { tts.setSpeechRate(0.92f); } catch (Exception ignored) {}
+        try { tts.setSpeechRate(0.92f * clampRate(rate)); } catch (Exception ignored) {}
         tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "kids-tv");
     }
 
+
+    private static float clampRate(double r) {
+        if (r < 0.5 || r > 2.0 || Double.isNaN(r)) return 1.0f;
+        return (float) r;
+    }
+
+    private static void applyRate(MediaPlayer mp, float rate) {
+        // PlaybackParams: API 23+ (minSdk 24). Pitch correction keeps the
+        // voice natural at 0.8x / 1.25x.
+        try {
+            mp.setPlaybackParams(new PlaybackParams()
+                    .setSpeed(rate).setPitch(1.0f)
+                    .setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_DEFAULT));
+        } catch (Exception ignored) {}
+    }
 
     private void stopClipPlayer() {
         clipQueue.clear();
@@ -249,11 +283,184 @@ public class MainActivity extends Activity {
                 }
             });
             clipPlayer.prepare();
+            applyRate(clipPlayer, clipRate);
             clipPlayer.start();
         } catch (Exception e) {
             clipQueue.clear();
             if (seqId == clipSeqId) { clipSeqId = -1; clipSeqDone(seqId, false); }
         }
+    }
+
+
+    private void stopOnlineTts() {
+        onlineGen++;
+        if (onlinePlayer != null) {
+            try { onlinePlayer.stop(); } catch (Exception ignored) {}
+            try { onlinePlayer.release(); } catch (Exception ignored) {}
+            onlinePlayer = null;
+        }
+    }
+
+    private void onlineTtsDone(final int seqId, final boolean ok) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (webView != null) {
+                    webView.evaluateJavascript(
+                            "window.__onlineTtsDone && window.__onlineTtsDone("
+                                    + seqId + "," + ok + ")", null);
+                }
+            }
+        });
+    }
+
+    private File ttsCacheFile(String chunk, String lang) throws Exception {
+        MessageDigest md = MessageDigest.getInstance("SHA-256");
+        byte[] hash = md.digest((lang + "\n" + chunk).getBytes(StandardCharsets.UTF_8));
+        StringBuilder hex = new StringBuilder();
+        for (byte b : hash) hex.append(String.format("%02x", b));
+        File dir = new File(getCacheDir(), "tts");
+        if (!dir.exists()) dir.mkdirs();
+        return new File(dir, hex.toString() + ".mp3");
+    }
+
+    private void trimTtsCache(File keep) {
+        try {
+            File dir = new File(getCacheDir(), "tts");
+            File[] files = dir.listFiles();
+            if (files == null) return;
+            long total = 0;
+            for (File f : files) total += f.length();
+            if (total <= TTS_CACHE_CAP) return;
+            List<File> sorted = new ArrayList<>();
+            Collections.addAll(sorted, files);
+            Collections.sort(sorted, new Comparator<File>() {
+                @Override public int compare(File a, File b) {
+                    return Long.compare(a.lastModified(), b.lastModified());
+                }
+            });
+            for (File f : sorted) {
+                if (total <= TTS_CACHE_CAP * 5 / 6) break;
+                if (keep != null && f.getAbsolutePath().equals(keep.getAbsolutePath())) continue;
+                long len = f.length();
+                if (f.delete()) total -= len;
+            }
+        } catch (Exception ignored) {}
+    }
+
+    // Download (or reuse cached) mp3 for one chunk. Returns null on failure.
+    private File ensureTtsChunk(String chunk, String lang, int gen) {
+        try {
+            File f = ttsCacheFile(chunk, lang);
+            if (f.exists() && f.length() > 1000) {
+                f.setLastModified(System.currentTimeMillis());
+                return f;
+            }
+            String tl = "zh".equals(lang) ? "zh-CN" : "en-GB";
+            String url = "https://translate.google.com/translate_tts?ie=UTF-8"
+                    + "&client=tw-ob&tl=" + tl
+                    + "&q=" + URLEncoder.encode(chunk, "UTF-8");
+            // Allowlist: this exact host only, never JS-supplied URLs.
+            if (!"translate.google.com".equals(new URL(url).getHost())) return null;
+            for (int attempt = 0; attempt < 2; attempt++) {
+                if (gen != onlineGen) return null;
+                HttpURLConnection c = null;
+                try {
+                    c = (HttpURLConnection) new URL(url).openConnection();
+                    c.setConnectTimeout(10000);
+                    c.setReadTimeout(20000);
+                    c.setInstanceFollowRedirects(true);
+                    c.setRequestProperty("User-Agent", TTS_UA);
+                    c.setRequestProperty("Accept", "audio/mpeg, */*");
+                    if (c.getResponseCode() != 200) continue;
+                    String ct = c.getContentType();
+                    if (ct != null && !ct.contains("audio") && !ct.contains("octet")) continue;
+                    File tmp = new File(f.getAbsolutePath() + ".tmp");
+                    InputStream in = c.getInputStream();
+                    FileOutputStream fos = new FileOutputStream(tmp);
+                    byte[] buf = new byte[16384];
+                    int n;
+                    long total = 0;
+                    while ((n = in.read(buf)) > 0) {
+                        total += n;
+                        if (total > 2L * 1024 * 1024) break;
+                        fos.write(buf, 0, n);
+                    }
+                    fos.close();
+                    in.close();
+                    if (total > 1000 && tmp.renameTo(f)) {
+                        trimTtsCache(f);
+                        return f;
+                    }
+                    tmp.delete();
+                } catch (Exception e) {
+                    // retry once, then give up -> JS device-TTS fallback
+                } finally {
+                    if (c != null) c.disconnect();
+                }
+            }
+            return null;
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private boolean playTtsFile(File f, int gen) {
+        MediaPlayer mp = null;
+        try {
+            mp = new MediaPlayer();
+            onlinePlayer = mp;
+            try {
+                mp.setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build());
+            } catch (Exception ignored) {}
+            mp.setDataSource(f.getAbsolutePath());
+            mp.prepare();
+            applyRate(mp, onlineRate);
+            int duration = mp.getDuration();
+            mp.start();
+            long deadline = System.currentTimeMillis()
+                    + (duration > 0 ? (long) (duration / Math.max(0.5f, onlineRate)) + 5000 : 60000);
+            while (gen == onlineGen && System.currentTimeMillis() < deadline) {
+                boolean playing;
+                try { playing = mp.isPlaying(); } catch (Exception e) { break; }
+                if (!playing) break;
+                Thread.sleep(120);
+            }
+            return gen == onlineGen;
+        } catch (Exception e) {
+            return false;
+        } finally {
+            if (mp != null) {
+                try { mp.release(); } catch (Exception ignored) {}
+                if (onlinePlayer == mp) onlinePlayer = null;
+            }
+        }
+    }
+
+    private void runOnlineTts(final List<String> chunks, final String lang,
+                              final int seqId, final int gen) {
+        int played = 0;
+        for (int i = 0; i < chunks.size(); i++) {
+            if (gen != onlineGen) return; // cancelled: JS token handles it
+            File f = ensureTtsChunk(chunks.get(i), lang, gen);
+            if (gen != onlineGen) return;
+            if (f == null) break;
+            // Prefetch next chunk while this one plays.
+            if (i + 1 < chunks.size()) {
+                final String next = chunks.get(i + 1);
+                new Thread(new Runnable() {
+                    @Override public void run() { ensureTtsChunk(next, lang, gen); }
+                }).start();
+            }
+            if (!playTtsFile(f, gen)) break;
+            played++;
+        }
+        if (gen != onlineGen) return;
+        // ok if anything was actually heard; JS falls back only on total
+        // failure, avoiding double-reading after a mid-sequence error.
+        onlineTtsDone(seqId, played > 0);
     }
 
     private boolean hostAllowed(String urlStr) {
@@ -292,17 +499,18 @@ public class MainActivity extends Activity {
 
     public class Bridge {
         @JavascriptInterface
-        public void speak(final String text, final String lang) {
+        public void speak(final String text, final String lang, final double rate) {
             if (text == null || text.trim().isEmpty()) return;
             runOnUiThread(new Runnable() {
                 @Override public void run() {
+                    stopOnlineTts();
                     if (!ttsInitDone) {
                         // TTS engine still initialising: queue latest utterance
                         // instead of dropping it (v1 bug: silent first taps).
                         pendingText = text; pendingLang = lang;
                         return;
                     }
-                    doSpeak(text, lang);
+                    doSpeak(text, lang, rate);
                 }
             });
         }
@@ -330,17 +538,53 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void stopSpeak() {
             runOnUiThread(new Runnable() {
-                @Override public void run() { pendingText = null; pendingLang = null; if (tts != null) try { tts.stop(); } catch (Exception ignored) {} }
+                @Override public void run() {
+                    stopOnlineTts();
+                    pendingText = null; pendingLang = null;
+                    if (tts != null) try { tts.stop(); } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        // Online TTS (v1.5): jsonChunks = JSON array of <=180-char strings
+        // (chunked in JS), lang = "en"|"zh". Cancels any previous online
+        // narration, clips and device TTS. Result via __onlineTtsDone.
+        @JavascriptInterface
+        public void speakOnline(final String jsonChunks, final String lang, final int seqId, final double rate) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    stopOnlineTts();
+                    onlineRate = clampRate(rate);
+                    stopClipPlayer();
+                    pendingText = null; pendingLang = null;
+                    if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} }
+                    final List<String> chunks = new ArrayList<>();
+                    try {
+                        JSONArray arr = new JSONArray(jsonChunks);
+                        for (int i = 0; i < arr.length() && chunks.size() < 200; i++) {
+                            String c = arr.optString(i, "").trim();
+                            if (!c.isEmpty()) chunks.add(c.length() > 200 ? c.substring(0, 200) : c);
+                        }
+                    } catch (Exception ignored) {}
+                    if (chunks.isEmpty()) { onlineTtsDone(seqId, false); return; }
+                    final int gen = onlineGen;
+                    final String l = "zh".equals(lang) ? "zh" : "en";
+                    new Thread(new Runnable() {
+                        @Override public void run() { runOnlineTts(chunks, l, seqId, gen); }
+                    }).start();
+                }
             });
         }
 
 
         @JavascriptInterface
-        public void playClips(final String jsonNames, final int seqId) {
+        public void playClips(final String jsonNames, final int seqId, final double rate) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
                     // Clips and TTS must not overlap; stopping TTS here does
                     // NOT stop clips (separate stopClips), and vice versa.
+                    stopOnlineTts();
+                    clipRate = clampRate(rate);
                     pendingText = null; pendingLang = null;
                     if (tts != null) { try { tts.stop(); } catch (Exception ignored) {} }
                     stopClipPlayer();

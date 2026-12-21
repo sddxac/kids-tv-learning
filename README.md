@@ -11,7 +11,14 @@ EN/ZH question/answer/explanation narration assembled from phrase+number clips, 
 Library / StoryWeaver catalog), and 十万个为什么 (48 bilingual Q&A cards
 with bundled narration + online Wikipedia exploration, 139 topics).
 
+Online/dynamic narration (online books, exploration) streams via online TTS
+(translate.google.com, unofficial free endpoint) with device-TTS fallback, so
+it does not depend on device voice packs. Parent area has a speech-rate
+setting (slow / normal / fast) applying to bundled and online narration.
+
 No ads, no login, no analytics. Progress (stars/stickers) stays on device.
+
+Latest APK: `releases/kids-tv-learning-v1.5.apk`
 
 ## Build
 

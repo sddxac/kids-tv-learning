@@ -224,7 +224,7 @@ setTimeout(async () => {
     for (const [id, open, sel] of modeScreens) {
       open();
       assert(mode + ' ' + id + ' renders + selector', d.querySelectorAll(sel).length > 0 &&
-        d.querySelectorAll('.lang-btn').length === 3 &&
+        d.querySelectorAll('.lang-btn:not(.rate-btn)').length === 3 &&
         d.querySelector('.lang-btn.selected').dataset.lang === mode);
     }
     w.showScreen('why-card', s => w.buildWhyCard(s, 0));
@@ -273,6 +273,136 @@ setTimeout(async () => {
   assert('zh TTS hint shows when zh pack missing',
     d.querySelector('#toast').textContent.includes('缺少中文语音包'));
   assert('ttsLangOk en false when pack missing', w.ttsLangOk('en') === false);
+  // ---- v1.5 online TTS: chunker ----
+  const longEn = ('The little kite flew over the hill. '.repeat(12)).trim();
+  const enChunks = w.chunkText(longEn, 180);
+  assert('chunker long EN all <=180', enChunks.length > 1 &&
+    enChunks.every(c => c.length <= 180));
+  assert('chunker keeps sentence punctuation',
+    enChunks.every(c => c.endsWith('.')));
+  const longZh = '大熊猫喜欢吃竹子。'.repeat(40);
+  const zhChunks = w.chunkText(longZh, 180);
+  assert('chunker long ZH all <=180', zhChunks.length > 1 &&
+    zhChunks.every(c => c.length <= 180));
+  const noPunctZh = '探索世界真有趣'.repeat(60); // 420 chars, no punctuation
+  const hardChunks = w.chunkText(noPunctZh, 180);
+  assert('chunker hard-splits unpunctuated CJK',
+    hardChunks.length === 3 && hardChunks.every(c => c.length <= 180) &&
+    hardChunks.join('') === noPunctZh);
+  const commaEn = 'one, two, three, four, five, six, seven, eight, nine, ten, '.repeat(8);
+  assert('chunker comma-split <=180',
+    w.chunkText(commaEn, 180).every(c => c.length <= 180));
+  assert('chunker empty', w.chunkText('', 180).length === 0 &&
+    w.chunkText(null, 180).length === 0);
+  assert('chunker short single', JSON.stringify(w.chunkText('Hello world.', 180)) ===
+    JSON.stringify(['Hello world.']));
+  // ---- v1.5 routing audit: dynamic narration = online TTS primary,
+  // device TTS only as fallback after online failure ----
+  const ocalls = [];
+  w.nativeBridge = {
+    playClips: (json, id, rate) => ocalls.push(['playClips', json, id, rate]),
+    stopClips: () => ocalls.push(['stopClips']),
+    stopSpeak: () => ocalls.push(['stopSpeak']),
+    speak: (t, l, rate) => ocalls.push(['deviceSpeak', t, l, rate]),
+    speakOnline: (json, l, id, rate) => ocalls.push(['speakOnline', json, l, id, rate]),
+    ttsStatus: () => JSON.stringify({ready:true, initDone:true, engine:'mock',
+      enAvailable:false, zhAvailable:false})
+  };
+  // speech rate: default normal, persists, passed to both native paths
+  assert('rate default normal 1.0', w.speechRate() === 1.0);
+  w.setSpeechRateMode('slow');
+  assert('rate slow persists', w.speechRate() === 0.8 &&
+    w.store.get('ktv-rate', null) === 'slow');
+  ocalls.length = 0;
+  const clipRatePromise = w.playClipSeq(['sound-s'], 'Sss.');
+  const clipCall = ocalls.find(c => c[0] === 'playClips');
+  assert('rate passed to playClips', !!clipCall && clipCall[3] === 0.8);
+  w.__clipSeqDone(clipCall[2], true);
+  await clipRatePromise;
+  ocalls.length = 0;
+  const onlinePromise = w.speak(longEn, 'en');
+  const onlineCall = ocalls.find(c => c[0] === 'speakOnline');
+  assert('dynamic narration uses speakOnline primary', !!onlineCall &&
+    onlineCall[2] === 'en' && onlineCall[4] === 0.8 &&
+    JSON.parse(onlineCall[1]).every(c => c.length <= 180));
+  assert('no device TTS before online result',
+    !ocalls.some(c => c[0] === 'deviceSpeak'));
+  w.__onlineTtsDone(onlineCall[3], true);
+  await onlinePromise.then(ok => assert('online narration resolves ok', ok === true));
+  assert('no device TTS after online success',
+    !ocalls.some(c => c[0] === 'deviceSpeak'));
+  // online failure -> device fallback + parent hint (never silent)
+  ocalls.length = 0;
+  const failOnline = w.speak('A short story page.', 'en');
+  const failCall2 = ocalls.find(c => c[0] === 'speakOnline');
+  w.__onlineTtsDone(failCall2[3], false);
+  await failOnline;
+  assert('online failure falls back to device TTS with rate',
+    ocalls.some(c => c[0] === 'deviceSpeak' && c[1] === 'A short story page.' && c[3] === 0.8));
+  assert('online+device failure shows parent hint',
+    d.querySelector('#toast').textContent.includes('在线朗读连不上'));
+  w.setSpeechRateMode('fast');
+  assert('rate fast 1.25 persists', w.speechRate() === 1.25 &&
+    w.store.get('ktv-rate', null) === 'fast');
+  w.setSpeechRateMode('normal');
+  // online book auto-read routes to speakOnline (en)
+  ocalls.length = 0;
+  w.epubCache['test://book'] = [{text: 'Mia saw a red kite. It flew high!', img: ''}];
+  w.showScreen('reader-online', scr => w.buildOnlineReader(scr,
+    {title: 'Test Book', zhTitle: '测试书', publisher: 'P', license: 'CC BY',
+     epub: 'test://book', h5p: []}, 0));
+  await new Promise(r => setTimeout(r, 900));
+  const bookCall = ocalls.find(c => c[0] === 'speakOnline');
+  assert('online book auto-read via speakOnline en', !!bookCall &&
+    bookCall[2] === 'en' &&
+    JSON.parse(bookCall[1]).join(' ').includes('Mia saw a red kite'));
+  assert('online book no device-TTS primary',
+    !ocalls.some(c => c[0] === 'deviceSpeak'));
+  if (bookCall) w.__onlineTtsDone(bookCall[3], true);
+  // explore (both mode): EN summary via speakOnline, then ZH chained
+  ocalls.length = 0;
+  w.setLangMode('both');
+  w.wikiCache['en:大熊猫'] = {extract: 'The giant panda is a bear from China. It eats bamboo.'};
+  w.wikiCache['zh:大熊猫'] = {extract: '大熊猫是来自中国的熊。它喜欢吃竹子。'};
+  w.showScreen('explore-topic', scr => w.buildExploreTopic(scr, '大熊猫'));
+  await new Promise(r => setTimeout(r, 300));
+  const readBtn = [...d.querySelectorAll('.btn')]
+    .find(b => b.textContent.includes('读给我听'));
+  assert('explore read button exists', !!readBtn);
+  ocalls.length = 0;
+  readBtn.click();
+  const expEn = ocalls.find(c => c[0] === 'speakOnline');
+  assert('explore EN via speakOnline', !!expEn && expEn[2] === 'en');
+  w.__onlineTtsDone(expEn[3], true);
+  await new Promise(r => setTimeout(r, 100));
+  const expZh = ocalls.filter(c => c[0] === 'speakOnline')[1];
+  assert('explore ZH chained via speakOnline', !!expZh && expZh[2] === 'zh');
+  if (expZh) w.__onlineTtsDone(expZh[3], true);
+  assert('explore no device-TTS primary',
+    !ocalls.some(c => c[0] === 'deviceSpeak'));
+  // parent area rate selector renders 3 focusable options, selected=normal
+  w.go('credits', w.buildCredits);
+  const rateBtns = d.querySelectorAll('[data-rate]');
+  assert('parent rate selector 3 focusable', rateBtns.length === 3 &&
+    [...rateBtns].every(b => b.classList.contains('focusable')));
+  assert('parent rate selected normal',
+    d.querySelector('[data-rate="normal"]').classList.contains('selected'));
+  // static audit: device TTS entry points only inside deviceSpeak fallback
+  const indexSrc = fs.readFileSync(www + 'index.html', 'utf8');
+  const deviceSpeakBody = indexSrc.slice(indexSrc.indexOf('function deviceSpeak'),
+    indexSrc.indexOf('function speakRaw'));
+  const outsideDevice = indexSrc.replace(deviceSpeakBody, '');
+  assert('audit: nativeBridge.speak only in deviceSpeak fallback',
+    !outsideDevice.includes('nativeBridge.speak(') &&
+    deviceSpeakBody.includes('nativeBridge.speak('));
+  assert('audit: speechSynthesis only in deviceSpeak/stopSpeak',
+    (outsideDevice.match(/speechSynthesis\.speak/g) || []).length === 0);
+  for (const f of ['phonics.js', 'maths.js', 'thinking.js', 'books.js',
+                   'why.js', 'home.js', 'narration.js']) {
+    const src = fs.readFileSync(www + f, 'utf8');
+    assert('audit: ' + f + ' no direct device TTS',
+      !src.includes('nativeBridge.speak') && !src.includes('speechSynthesis'));
+  }
   w.nativeBridge = null;
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

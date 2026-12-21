@@ -72,11 +72,24 @@
   screens; same voices/settings, regenerate with `tools/gen-audio.py`
   (phrase list canonical in `narration.js` MATHS_PHRASES). No device TTS
   dependence; TTS is fallback only.
-- Other narration (online GDL books EN, explore): device system
-  TTS (en-GB + zh-CN) via native bridge, with pre-init queueing, locale
-  fallbacks, parent hint when a voice pack is missing (re-checked after
-  engine init), an in-reader warning for online books when English TTS is
-  unavailable, and a parent-area status/sound-test (v1.1+).
+- Dynamic narration (v1.5+): online GDL books (EN), explore summaries
+  (ZH/EN), sticker feedback and clip-failure fallbacks stream via online
+  TTS (`https://translate.google.com/translate_tts`, tl=en-GB/zh-CN,
+  client=tw-ob) through the native bridge: JS chunks text to <=180 chars,
+  native downloads/caches (SHA-256 filename, 30MB cap) and plays mp3s
+  sequentially with next-chunk prefetch. This is an unofficial free Google
+  endpoint; it may change or rate-limit, so failure falls back to device
+  system TTS, then a parent hint — never silent. Rationale: the user's
+  phone TTS engine was silent in-app and has no Chinese voice, so online
+  books were mute in v1.4. Verified live 2026-12-21 (en-GB + zh-CN samples
+  returned audio/mpeg). No text is sent anywhere except this endpoint, and
+  only the narration text itself.
+- Speech rate (v1.5+): parent-area 慢/正常/快 (0.8x/1.0x/1.25x), persisted
+  (`ktv-rate`, default normal), applied to bundled clips and online TTS
+  via MediaPlayer PlaybackParams (pitch-corrected) and to the device-TTS
+  fallback via setSpeechRate.
+- Device TTS (fallback only, v1.1+): pre-init queueing, locale fallbacks,
+  parent hint when a voice pack is missing, parent-area status/sound-test.
 
 ## Code
 - Original HTML/CSS/JS + single Java WebView shell. No third-party libraries.
