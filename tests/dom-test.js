@@ -3,7 +3,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const www = path.join(__dirname, '..', 'app/src/main/assets/www') + '/';
 let html = fs.readFileSync(www + 'index.html', 'utf8');
-for (const f of ['phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'home.js']) {
+for (const f of ['phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'adventure.js', 'home.js']) {
   html = html.replace('<script src="' + f + '"></script>',
     '<script>' + fs.readFileSync(www + f, 'utf8') + '</script>');
 }
@@ -224,7 +224,7 @@ setTimeout(async () => {
     for (const [id, open, sel] of modeScreens) {
       open();
       assert(mode + ' ' + id + ' renders + selector', d.querySelectorAll(sel).length > 0 &&
-        d.querySelectorAll('.lang-btn:not(.rate-btn)').length === 3 &&
+        d.querySelectorAll('.lang-btn:not(.rate-btn):not(.break-btn)').length === 3 &&
         d.querySelector('.lang-btn.selected').dataset.lang === mode);
     }
     w.showScreen('why-card', s => w.buildWhyCard(s, 0));
@@ -759,6 +759,110 @@ setTimeout(async () => {
   await wait(100);
   assert('why different card earns its star',
     w.progress.stars === starsBefore + 2);
+
+  // ---- v1.9: progress, adaptive, adventure, mascot, break, 5 rounds ----
+  w.progress.played = { items: {}, diff: {}, booksRead: 0, week: {key:'',stars:0} };
+  w.recordResult('sound:th', false); w.recordResult('sound:th', false);
+  w.recordResult('sound:th', true);
+  for (let i=0;i<4;i++) w.recordResult('sound:s', true);
+  assert('v1.9 recordResult attempts/first-try',
+    w.itemStats('sound:th').a===3 && w.itemStats('sound:th').c===1 &&
+    w.isMastered('sound:s') && !w.isMastered('sound:th'));
+  assert('v1.9 weakness weighting weak>unseen>mastered',
+    w.weaknessWeight('sound:th') > w.weaknessWeight('sound:zz') &&
+    w.weaknessWeight('sound:zz') > w.weaknessWeight('sound:s') &&
+    w.weaknessWeight('sound:s') > 0);
+  let weakPicks=0;
+  for(let i=0;i<400;i++){
+    const pk=w.weightedPick([{k:'sound:th'},{k:'sound:s'}],x=>x.k);
+    if(pk.k==='sound:th')weakPicks++;
+  }
+  assert('v1.9 weightedPick favours weak ('+weakPicks+'/400)', weakPicks>280);
+  const sum=w.progressSummary();
+  assert('v1.9 summary mastered+tricky',
+    sum.mastered.includes('s') && sum.tricky.some(t=>t.key==='sound:th'));
+  // maths difficulty step up/down
+  w.progress.played.diff={}; w.mathsStreak={};
+  assert('v1.9 maths level default 1', w.mathsLevel('count')===1);
+  w.mathsResult('count',true); w.mathsResult('count',true);
+  assert('v1.9 maths level up after 3 correct',
+    w.mathsResult('count',true)===2 && w.mathsLevel('count')===2);
+  w.mathsResult('count',false);
+  assert('v1.9 maths level down after 2 misses',
+    w.mathsResult('count',false)===1);
+  let rangeOk=true;
+  for(let i=0;i<200;i++){
+    const q0=w.mathsQuestion('count',0);
+    if(q0.ans>10)rangeOk=false;
+    const q2=w.mathsQuestion('mix20',2);
+    if(q2.ans>20)rangeOk=false;
+  }
+  assert('v1.9 maths ranges respect level bounds', rangeOk);
+  // 5-question rounds
+  w.showScreen('blend', s2 => w.buildBlendGame(s2, 4, 4));
+  assert('v1.9 blend round 5 of 5 dots',
+    (d.querySelector('.progress-dots').textContent.match(/[⭐☆]/g)||[]).length===5);
+  w.showScreen('blend', s2 => w.buildBlendGame(s2, 5, 5));
+  assert('v1.9 blend finishes at 5', d.body.textContent.includes('5 / 5'));
+  w.showScreen('m', s2 => w.buildMathsGame(s2, 'count', 5, 5));
+  assert('v1.9 maths finishes at 5', d.body.textContent.includes('5 / 5'));
+  w.showScreen('t', s2 => w.buildThinkGame(s2, 'pattern', 5, 5));
+  assert('v1.9 thinking finishes at 5', d.body.textContent.includes('5 / 5'));
+  // mascot reactions
+  w.mascotReact('cheer');
+  assert('v1.9 mascot cheer pop visible',
+    d.querySelector('#mascot-pop').style.display==='block' &&
+    d.querySelector('#mascot-pop').innerHTML.includes('⭐'));
+  w.mascotReact('think');
+  assert('v1.9 mascot think mood', w.mascotMood==='think');
+  // adventure end-to-end (mock clicks: try options until correct)
+  w.goHome();
+  assert('v1.9 home adventure button', !!d.querySelector('#adventure-btn'));
+  d.querySelector('#adventure-btn').click();
+  assert('v1.9 adventure starts 9 steps',
+    !!w.adventureState && w.adventureState.steps.length===9 &&
+    w.adventureState.steps[8]==='why');
+  for(let step=0; step<9; step++){
+    await wait(120);
+    const doneBtn=d.querySelector('#adventure-why-done');
+    if(doneBtn){ doneBtn.click(); continue; }
+    const opts=[...d.querySelectorAll('#adventure-body .option')];
+    assert('v1.9 adventure step '+(step+1)+' has options', opts.length>=2);
+    for(const o of opts){ o.click(); await wait(60);
+      if(o.classList.contains('correct')) break; }
+    await wait(1750);
+  }
+  await wait(200);
+  assert('v1.9 adventure treasure finish',
+    d.body.textContent.includes('宝箱') || d.body.textContent.includes('treasure'));
+  // break reminder trigger + parent gate reset
+  w.goHome();
+  w.breakMinutes=10; w.breakElapsedMs=10*60000; w.breakLastTick=Date.now();
+  w.breakTick();
+  assert('v1.9 break screen shows at limit', !!d.querySelector('#break-screen'));
+  d.querySelector('#break-continue').click();
+  await wait(100);
+  const gateBtns=[...d.querySelectorAll('#modal-btns .btn')];
+  assert('v1.9 break parent gate options', gateBtns.length===3);
+  // click each until modal closes and break screen gone
+  for(const b of gateBtns){
+    if(!d.querySelector('#break-screen')) break;
+    b.click(); await wait(150);
+    if(d.querySelector('#break-screen') &&
+       d.querySelector('#modal').classList.contains('show')){
+      const ok=[...d.querySelectorAll('#modal-btns .btn')][0];
+      if(ok) ok.click(); await wait(100);
+      const cont=d.querySelector('#break-continue');
+      if(cont){ cont.click(); await wait(100); }
+    }
+  }
+  assert('v1.9 break confirmed resets timer',
+    !d.querySelector('#break-screen') && w.breakElapsedMs===0 &&
+    w.breakShowing===false);
+  assert('v1.9 break clips exist',
+    ['break-en','break-zh','adventure-done-en','adventure-done-zh']
+      .every(n=>fs.existsSync(audioDir+n+'.mp3') &&
+        fs.statSync(audioDir+n+'.mp3').size>1000));
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {
     runScripts: 'dangerously', url: 'https://kids.local/index.html',
@@ -774,7 +878,8 @@ setTimeout(async () => {
   assert('migration keeps stars + adds starDays',
     dom2.window.progress.stars === 42 &&
     !!dom2.window.progress.starDays &&
-    typeof dom2.window.progress.starDays.counts === 'object');
+    typeof dom2.window.progress.starDays.counts === 'object' &&
+    !!dom2.window.progress.played.items);
   assert('migration keeps language + rate',
     dom2.window.langMode() === 'en' &&
     dom2.window.speechRate() === 0.8);

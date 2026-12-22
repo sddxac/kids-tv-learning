@@ -2,7 +2,7 @@
 /* Home screen, stickers, credits (parent gate). */
 function buildHome(scr){
  var head=el("div","row");head.style.alignItems="center";head.style.gap="2vw";
- var mascot=el("div","");mascot.id="mascot";mascot.innerHTML=MASCOT_SVG;
+ var mascot=el("div","");mascot.id="mascot";mascot.innerHTML=mascotSvg(mascotMood);
  head.appendChild(mascot);
  var titleWrap=el("div","grow");
  titleWrap.appendChild(el("h1","title","🌈 "+L("儿童学习乐园","Kids Learning Park")));
@@ -19,6 +19,14 @@ function buildHome(scr){
  head.appendChild(headRight);
  scr.appendChild(head);
 
+ var advRow=el("div","row");advRow.style.justifyContent="center";
+ advRow.style.marginBottom="1vh";
+ var advBtn=makeBtn("🗺️ "+L("今日冒险","Today's Adventure")+" 🧰","pink",
+  function(){adventureState=null;go("adventure",buildAdventure);});
+ advBtn.id="adventure-btn";advBtn.style.fontSize="2.3vw";
+ advBtn.style.padding="1.8vh 4vw";
+ advRow.appendChild(advBtn);
+ scr.appendChild(advRow);
  var grid=el("div","");grid.id="home-grid";
  var tiles=[
   ["🔤","自然拼读","Phonics","听音 · 拼读游戏","Sounds · Blending games","linear-gradient(160deg,#ff8c42,#f45d22)",function(){go("phonics",buildPhonicsMenu);}],
@@ -67,7 +75,7 @@ function buildHome(scr){
  foot.appendChild(makeBtn("👨‍👩‍👧 "+L("家长区 / 关于","Parents / About"),"ghost small",parentGate));
  foot.appendChild(makeBtn("🚪 "+L("退出","Exit"),"ghost small",showExitConfirm));
  scr.appendChild(foot);
- var first=$(".home-tile",grid);if(first)setFocus(first);
+ setFocus(advBtn);
 }
 /* STICKERS + nextSticker() live in index.html (addStars needs them). */
 function buildStickers(scr){
@@ -107,8 +115,8 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v1.8</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v1.8</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v1.9</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v1.9</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -131,8 +139,15 @@ function buildCredits(scr){
   ["· 更新：直接安装新版 APK 覆盖即可（同一签名），进度与语言选择保留。",
    "· Updates: install the new APK over the old one (same signature); progress and language choice are kept."]
  ];
- card.innerHTML=lines.map(function(l){return LB(l[0],l[1]);}).join("<br>");
+ card.innerHTML=lines.map(function(l){return LB(l[0],l[1]);}).join("<br>")+
+  "<br>"+parentSummaryHtml();
  scr.appendChild(card);
+ var breakRow=el("div","row");
+ breakRow.style.justifyContent="center";breakRow.style.alignItems="center";
+ breakRow.style.marginTop="1.2vh";breakRow.style.gap="1.5vw";
+ breakRow.appendChild(el("div","",LB("休息提醒（护眼）","Break reminder (eyes)")));
+ breakRow.appendChild(breakSelector());
+ scr.appendChild(breakRow);
  var rateRow=el("div","row");
  rateRow.style.justifyContent="center";rateRow.style.alignItems="center";
  rateRow.style.marginTop="1.2vh";rateRow.style.gap="1.5vw";
@@ -154,7 +169,7 @@ function buildCredits(scr){
   showModal(L("确定要清除星星和进度吗？","Clear all stars and progress?"),[
    {label:L("取消","Cancel"),"cls":"green",fn:function(){}},
    {label:L("确定清除","Clear"),"cls":"pink",fn:function(){
-     progress={stars:0,played:{},starDays:{date:"",counts:{}},whyDays:{date:"",cards:[]}};stickerQueue=[];starCapNoted={};saveProgress();updateStarBadges();
+     progress={stars:0,played:{items:{},diff:{},booksRead:0,week:{key:"",stars:0}},starDays:{date:"",counts:{}},whyDays:{date:"",cards:[]}};stickerQueue=[];starCapNoted={};saveProgress();updateStarBadges();
      showModal(L("已清除，重新开始集星星吧！⭐","Cleared. Start collecting stars again! ⭐"),
       [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
    }}]);

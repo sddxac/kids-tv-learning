@@ -214,7 +214,7 @@ function gameHeader(scr,title,round,total,score){
  scr.appendChild(p);
 }
 function buildBlendGame(scr,round,score){
- var total=8;
+ var total=5;
  if(round>=total){
   topBar(scr,"🧩 "+L("拼读游戏","Blending Game"));
   var c=el("div","center grow");
@@ -228,7 +228,7 @@ function buildBlendGame(scr,round,score){
   return;
  }
  gameHeader(scr,"🧩 "+L("拼读游戏","Blending Game"),round,total,score);
- var target=pick(CVC_WORDS);
+ var target=weightedPick(CVC_WORDS,function(w){return "word:"+w[0];});
  var others=sample(CVC_WORDS.filter(function(w){return w[0]!==target[0];}),2);
  var options=shuffle([target].concat(others));
  var units=blendUnits(target[0]);
@@ -248,20 +248,21 @@ function buildBlendGame(scr,round,score){
  scr.appendChild(hear);
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
- var answered=false;
+ var answered=false,tried=false;
  options.forEach(function(o){
   var b=el("button","option focusable");
   b.innerHTML='<span style="font-size:4vw">'+o[1]+'</span><span>'+esc(o[0])+"</span>";
   b.addEventListener("click",function(){
    if(answered)return;
+   if(!tried){tried=true;recordResult("word:"+target[0],o[0]===target[0]);}
    if(o[0]===target[0]){
-    answered=true;blendPlayToken++;
+    answered=true;blendPlayToken++;mascotReact("cheer");
     b.classList.add("correct");sndCorrect();addStars(1,"phonics-blend");
     fb.textContent="🎉 "+L("太棒了！","Yes!")+" "+target[0]+"!";
     playClipSeq(["yes","word-"+target[0]],"Yes! "+target[0]);
     setTimeout(function(){showScreen("blend",function(s){buildBlendGame(s,round+1,score+1);});},1500);
    }else{
-    b.classList.add("wrong");sndWrong();
+    b.classList.add("wrong");sndWrong();mascotReact("think");
     fb.textContent=L("再试一次 💪","Try again! 💪");
     playClip("try-again","Try again");
    }
@@ -274,7 +275,7 @@ function buildBlendGame(scr,round,score){
  },450);
 }
 function buildListenGame(scr,round,score){
- var total=8;
+ var total=5;
  if(round>=total){
   topBar(scr,"👂 "+L("听音选图","Listen & Choose"));
   var c=el("div","center grow");
@@ -288,7 +289,7 @@ function buildListenGame(scr,round,score){
   return;
  }
  gameHeader(scr,"👂 "+L("听音选图","Listen & Choose"),round,total,score);
- var target=pick(ALL_SOUNDS);
+ var target=weightedPick(ALL_SOUNDS,function(x){return "sound:"+x[0];});
  var options=listenOptions(target);
  scr.appendChild(el("div","question",LB("哪个单词里有这个声音？","Which word has this sound?")));
  var hear=el("div","row");hear.style.justifyContent="center";hear.style.marginBottom="2vh";
@@ -298,20 +299,21 @@ function buildListenGame(scr,round,score){
  scr.appendChild(hear);
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
- var answered=false;
+ var answered=false,tried=false;
  options.forEach(function(o){
   var b=el("button","option focusable");
   b.innerHTML='<span style="font-size:4.4vw">'+o[3]+'</span><span class="sub">'+esc(o[2])+"</span>";
   b.addEventListener("click",function(){
    if(answered)return;
+   if(!tried){tried=true;recordResult("sound:"+target[0],o[0]===target[0]);}
    if(o[0]===target[0]){
-    answered=true;
+    answered=true;mascotReact("cheer");
     b.classList.add("correct");sndCorrect();addStars(1,"phonics-listen");
     fb.textContent="🎉 Yes! "+target[2]+" has "+target[0]+"!";
     playClipSeq(["yes","sound-"+target[0]],"Yes! "+target[0]+" is for "+target[2]);
     setTimeout(function(){showScreen("listen",function(s){buildListenGame(s,round+1,score+1);});},1700);
    }else{
-    b.classList.add("wrong");sndWrong();
+    b.classList.add("wrong");sndWrong();mascotReact("think");
     fb.textContent=L("再听一听 👂","Listen again! 👂");
     playClip("pure-"+target[0],target[1]+". "+target[1]);
    }

@@ -161,6 +161,15 @@ for i, (zh, en) in enumerate(STICKER_NAMES):
                                    "avocado_v2:paloma", "en_GB")
     jobs[f"sticker-{i}-zh.mp3"] = (f"你得到了{zh}贴纸！", ZH_VOICE, "zh")
 
+# --- v1.9: break reminder + adventure complete ---
+jobs["break-en.mp3"] = ("Time to rest your eyes! Look far away.",
+                        "avocado_v2:paloma", "en_GB")
+jobs["break-zh.mp3"] = ("眼睛休息一下吧！看看远处。", ZH_VOICE, "zh")
+jobs["adventure-done-en.mp3"] = (
+    "The treasure chest is open! Adventure complete!",
+    "avocado_v2:paloma", "en_GB")
+jobs["adventure-done-zh.mp3"] = ("宝箱打开啦！你完成了今日冒险！", ZH_VOICE, "zh")
+
 assert len(SOUNDS) == 49 and len(CVC) == 60 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
 print(f"{len(jobs)} clips to generate")
 

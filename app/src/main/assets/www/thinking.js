@@ -573,7 +573,7 @@ function thinkQuestion(kind,round){
 }
 
 function buildThinkGame(scr,kind,round,score){
- var total=8;
+ var total=5;
  var game=THINK_GAMES.filter(function(g){return g[6]===kind;})[0];
  var title=game[0]+" "+thinkL(game[1],game[2]);
  if(round>=total){
@@ -605,7 +605,7 @@ function buildThinkGame(scr,kind,round,score){
  }
  scr.appendChild(replayRow(sayQuestion));
  var row2=el("div","row");row2.style.justifyContent="center";
- var fb=el("div","feedback","");var answered=false;
+ var fb=el("div","feedback","");var answered=false,tried=false;
  q.options.forEach(function(o){
   var isObj=(typeof o==="object");
   var label=isObj?o.label:o;
@@ -615,8 +615,9 @@ function buildThinkGame(scr,kind,round,score){
   var value=isObj?o.value:o;
   b.addEventListener("click",function(){
    if(answered)return;
+   if(!tried){tried=true;recordResult("think:"+kind,String(value)===String(q.ans));}
    if(String(value)===String(q.ans)){
-    answered=true;b.classList.add("correct");sndCorrect();addStars(1,"think-"+kind);
+    answered=true;b.classList.add("correct");sndCorrect();mascotReact("cheer");addStars(1,"think-"+kind);
     fb.innerHTML="🎉 "+thinkLB("答对啦！"+(q.explain||""),
      "Well done! "+(q.explainEn||""));
     var eZh=["correct"].concat(q.explainNarrZh||q.explainNarr||[]);
@@ -630,7 +631,7 @@ function buildThinkGame(scr,kind,round,score){
      });
     },delay);
    }else{
-    b.classList.add("wrong");sndWrong();
+    b.classList.add("wrong");sndWrong();mascotReact("think");
     fb.textContent=thinkL("再仔细看看 👀","Look carefully 👀");
     thinkSpeak("再仔细看看","Look carefully",["look-carefully"]);
    }

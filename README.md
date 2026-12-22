@@ -23,7 +23,7 @@ and books that do not read as English are refused with a friendly message.
 
 No ads, no login, no analytics. Progress (stars/stickers) stays on device.
 
-Latest APK: `releases/kids-tv-learning-v1.8.apk`
+Latest APK: `releases/kids-tv-learning-v1.9.apk`
 
 ## Build
 
