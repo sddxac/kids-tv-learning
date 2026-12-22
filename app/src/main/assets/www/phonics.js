@@ -30,27 +30,131 @@ var CVC_WORDS=[
  ["win","🏆"],["yam","🍠"],["zip","🤐"],["zoo","🦁"]
 ];
 var TRICKY_WORDS=["the","to","I","no","go","into","he","she","we","me","be","was"];
-/* v1.7 Listen & Choose fairness: two graphemes conflict if they make the
-   same sound (c/k/ck, f/ff, l/ll, s/ss, z/zz via the pronunciation field),
-   if one sound contains the other (x=/ks/, qu=/kw/, er~ur), or if either
-   example word contains the other's grapheme (target t vs "cat").
-   Distractors that conflict with the target are never offered, so only
-   one option can contain the target sound. */
-var SOUND_EXTRA_CONFLICTS=[["x","s"],["x","ss"],["x","c"],["x","k"],["x","ck"],
- ["qu","c"],["qu","k"],["qu","ck"],["qu","w"],["er","ur"]];
+/* Listen & Choose fairness (v1.7 spelling filter replaced v1.8):
+   distractors are filtered by SOUND, not spelling. SOUND_TOKEN maps
+   each grapheme to its phoneme; WORD_SOUNDS is a hand-written list of
+   the phonemes in every example word (British pronunciation), e.g.
+   kite contains the igh sound /aI/ and nose/yo-yo the oa sound /@U/,
+   so they are never offered as wrong answers for igh/oa. */
+var SOUND_TOKEN={
+ s:"s",a:"ae",t:"t",p:"p",i:"ih",n:"n",m:"m",d:"d",g:"g",o:"o",c:"k",k:"k",
+ ck:"k",e:"eh",u:"uh",r:"r",h:"h",b:"b",f:"f",ff:"f",l:"l",ll:"l",ss:"s",
+ j:"j",v:"v",w:"w",x:"ks",y:"y",z:"z",zz:"z",qu:"kw",ch:"ch",sh:"sh",
+ th:"th",ng:"ng",ai:"ai",ee:"ee",igh:"igh",oa:"oa",oo:"oo",ar:"ar",or:"or",
+ ur:"ur",ow:"ow",oi:"oi",ear:"ear",air:"air",ure:"ure",er:"er"
+};
+var WORD_SOUNDS={
+ "sun":["s","uh","n"],
+ "apple":["ae","p","er","l"],
+ "tiger":["t","igh","g","er"],
+ "pig":["p","ih","g"],
+ "insect":["ih","n","s","eh","k","t"],
+ "nose":["n","oa","z"],
+ "moon":["m","oo","n"],
+ "dog":["d","o","g"],
+ "goat":["g","oa","t"],
+ "orange":["o","r","ih","n","j"],
+ "cat":["k","ae","t"],
+ "kite":["k","igh","t"],
+ "duck":["d","uh","k"],
+ "egg":["eh","g"],
+ "umbrella":["uh","m","b","r","eh","l","er"],
+ "rabbit":["r","ae","b","ih","t"],
+ "hat":["h","ae","t"],
+ "bear":["b","air"],
+ "fish":["f","ih","sh"],
+ "puff":["p","uh","f"],
+ "leg":["l","eh","g"],
+ "bell":["b","eh","l"],
+ "dress":["d","r","eh","s"],
+ "jam":["j","ae","m"],
+ "van":["v","ae","n"],
+ "web":["w","eh","b"],
+ "fox":["f","o","k","s","ks"],
+ "yo-yo":["y","oa","y","oa"],
+ "zebra":["z","eh","b","r","er"],
+ "buzz":["b","uh","z"],
+ "queen":["k","w","kw","ee","n"],
+ "chip":["ch","ih","p"],
+ "ship":["sh","ih","p"],
+ "thumb":["th","uh","m"],
+ "ring":["r","ih","ng"],
+ "rain":["r","ai","n"],
+ "bee":["b","ee"],
+ "night":["n","igh","t"],
+ "boat":["b","oa","t"],
+ "car":["k","ar"],
+ "fork":["f","or","k"],
+ "fur":["f","ur"],
+ "cow":["k","ow"],
+ "coin":["k","oi","n"],
+ "ear":["ear"],
+ "hair":["h","air"],
+ "cure":["k","y","ure"],
+ "sister":["s","ih","s","t","er"]
+};
+/* Near-sound guard kept from v1.7: stressed ur (fur) vs unstressed
+   er (sister) are distinct phonemes but too alike for this game. */
+var SOUND_EXTRA_CONFLICTS=[["er","ur"]];
+function wordHasSound(word,grapheme){
+ var list=WORD_SOUNDS[word];
+ return !!list&&list.indexOf(SOUND_TOKEN[grapheme])>=0;
+}
 function soundsConflict(a,b){
  if(a[0]===b[0])return true;
- if(a[1]===b[1])return true;
+ if(SOUND_TOKEN[a[0]]===SOUND_TOKEN[b[0]])return true;
  for(var i=0;i<SOUND_EXTRA_CONFLICTS.length;i++){
-  var p=SOUND_EXTRA_CONFLICTS[i];
-  if((p[0]===a[0]&&p[1]===b[0])||(p[0]===b[0]&&p[1]===a[0]))return true;
+  var pr=SOUND_EXTRA_CONFLICTS[i];
+  if((pr[0]===a[0]&&pr[1]===b[0])||(pr[0]===b[0]&&pr[1]===a[0]))return true;
  }
- if(b[2].indexOf(a[0])>=0||a[2].indexOf(b[0])>=0)return true;
+ /* either example word actually contains the other's sound */
+ if(wordHasSound(b[2],a[0])||wordHasSound(a[2],b[0]))return true;
  return false;
 }
 function listenOptions(target){
  var pool=ALL_SOUNDS.filter(function(s){return !soundsConflict(target,s);});
  return shuffle([target].concat(sample(pool,2)));
+}
+/* Blending sound units (v1.8): words are split into grapheme units,
+   never letter-by-letter through a digraph (zoo = z + oo, not z-o-o
+   with the short o of orange; egg = e + gg). Units join back to the
+   word; every unit has a pure-<unit> clip. */
+var BLEND_DIGRAPHS=["igh","sh","ch","th","ck","ng","oo","ee","ai","oa",
+ "gg","ll","ss","ff","zz"];
+function blendUnits(word){
+ var units=[],i=0;
+ while(i<word.length){
+  var matched=null;
+  for(var d=0;d<BLEND_DIGRAPHS.length;d++){
+   var dg=BLEND_DIGRAPHS[d];
+   if(word.substr(i,dg.length)===dg){matched=dg;break;}
+  }
+  if(matched){units.push(matched);i+=matched.length;}
+  else{units.push(word.charAt(i));i++;}
+ }
+ return units;
+}
+var blendPlayToken=0;
+function playBlendUnits(units,word,chips){
+ var token=++blendPlayToken;
+ function clearChips(){
+  (chips||[]).forEach(function(c){c.style.background="#fff";});
+ }
+ var seq=Promise.resolve(true);
+ units.forEach(function(u,i){
+  seq=seq.then(function(){
+   if(token!==blendPlayToken)return false;
+   clearChips();
+   if(chips&&chips[i])chips[i].style.background="#ffd166";
+   return playClip("pure-"+u,u+".");
+  });
+ });
+ return seq.then(function(){
+  if(token!==blendPlayToken)return false;
+  clearChips();
+  if(word)return playClip("word-"+word,word+".");
+  return true;
+ });
 }
 
 function buildPhonicsMenu(scr){
@@ -127,14 +231,19 @@ function buildBlendGame(scr,round,score){
  var target=pick(CVC_WORDS);
  var others=sample(CVC_WORDS.filter(function(w){return w[0]!==target[0];}),2);
  var options=shuffle([target].concat(others));
- var letters=target[0].split("");
- var q=el("div","question",LB("把声音拼起来：","Blend the sounds!")+"<br>"+
-  letters.map(function(l){return '<span style="display:inline-block;background:#fff;color:#27408f;border-radius:1vw;padding:.4vh 1.6vw;margin:0 .4vw">'+l+"</span>";}).join(""));
+ var units=blendUnits(target[0]);
+ var q=el("div","question",LB("把声音拼起来：","Blend the sounds!")+"<br>");
+ var chips=units.map(function(u){
+  var chip=el("span","blend-unit",u);
+  chip.style.cssText="display:inline-block;background:#fff;color:#27408f;"+
+   "border-radius:1vw;padding:.4vh 1.6vw;margin:0 .4vw";
+  q.appendChild(chip);
+  return chip;
+ });
  scr.appendChild(q);
  var hear=el("div","row");hear.style.justifyContent="center";hear.style.marginBottom="2vh";
  hear.appendChild(makeBtn("🔊 "+L("听发音","Hear the sounds"),"purple",function(){
-  playClipSeq(letters.map(function(l){return "pure-"+l;}).concat(["word-"+target[0]]),
-   letters.join(". ")+". "+target[0]);
+  playBlendUnits(units,target[0],chips);
  }));
  scr.appendChild(hear);
  var row=el("div","row");row.style.justifyContent="center";
@@ -146,7 +255,7 @@ function buildBlendGame(scr,round,score){
   b.addEventListener("click",function(){
    if(answered)return;
    if(o[0]===target[0]){
-    answered=true;
+    answered=true;blendPlayToken++;
     b.classList.add("correct");sndCorrect();addStars(1,"phonics-blend");
     fb.textContent="🎉 "+L("太棒了！","Yes!")+" "+target[0]+"!";
     playClipSeq(["yes","word-"+target[0]],"Yes! "+target[0]);
@@ -161,7 +270,7 @@ function buildBlendGame(scr,round,score){
  });
  scr.appendChild(row);scr.appendChild(fb);
  setTimeout(function(){
-  playClipSeq(letters.map(function(l){return "pure-"+l;}),letters.join(". "));
+  if(currentScreen==="blend")playBlendUnits(units,null,chips);
  },450);
 }
 function buildListenGame(scr,round,score){

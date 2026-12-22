@@ -464,29 +464,40 @@ setTimeout(async () => {
   // ---- v1.6 auto page-turn (default ON) ----
   w.localStorage.removeItem('ktv-autoturn');
   assert('autoturn default ON first run', w.autoTurnOn() === true);
-  // fallback timer unit: narration never finishes -> 8s timer advances;
-  // narration failure keeps fallback; toggle-off cancels
+  // v1.8 timer unit: NO timer while narration is playing (long pages
+  // must finish); 1.5s after narration ends; 8s fallback only after
+  // narration failure / no narration; toggle-off cancels.
   {
     const realST = w.setTimeout, realCT = w.clearTimeout;
     let timers = [];
     w.setTimeout = (fn, ms) => { timers.push({fn, ms, cleared: false}); return timers.length; };
     w.clearTimeout = id => { if (timers[id - 1]) timers[id - 1].cleared = true; };
-    let advanced = 0;
-    w.armAutoTurn(new Promise(() => {}), () => advanced++);
-    assert('autoturn fallback timer is 8s',
-      timers.length === 1 && timers[0].ms === 8000);
+    let advanced = 0, resolveNar;
+    w.armAutoTurn(new Promise(r => { resolveNar = r; }), () => advanced++);
+    assert('autoturn no timer while narration pending', timers.length === 0);
+    resolveNar(true);
+    await Promise.resolve(); await Promise.resolve();
+    assert('autoturn 1.5s timer after narration ends',
+      timers.length === 1 && timers[0].ms === 1500);
     timers[0].fn();
-    assert('autoturn fallback advances', advanced === 1);
+    assert('autoturn advances after narration + pause', advanced === 1);
     timers = []; advanced = 0;
     w.armAutoTurn(Promise.resolve(false), () => advanced++);
+    assert('autoturn no timer before narration failure known', timers.length === 0);
     await Promise.resolve(); await Promise.resolve();
-    assert('autoturn narration failure keeps fallback',
-      timers.length === 1 && !timers[0].cleared);
+    assert('autoturn 8s fallback starts after narration failure',
+      timers.length === 1 && timers[0].ms === 8000 && !timers[0].cleared);
     w.setAutoTurn(false);
     timers[0].fn();
     assert('autoturn toggle off cancels pending turn', advanced === 0);
     assert('autoturn off persists', w.store.get('ktv-autoturn', null) === false);
     w.setAutoTurn(true);
+    timers = []; advanced = 0;
+    w.armAutoTurn(null, () => advanced++);
+    assert('autoturn no-narration 8s fallback',
+      timers.length === 1 && timers[0].ms === 8000);
+    timers[0].fn();
+    assert('autoturn fallback advances', advanced === 1);
     w.setTimeout = realST; w.clearTimeout = realCT;
   }
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -544,17 +555,31 @@ setTimeout(async () => {
   w.saveProgress();
   assert('every example word contains its grapheme',
     w.ALL_SOUNDS.every(s => s[2].includes(s[0])));
+  const byG = g => w.ALL_SOUNDS.find(s => s[0] === g);
+  // v1.8 ground truth: hand-written WORD_SOUNDS phoneme lists, NOT the
+  // filter function checking itself.
+  assert('WORD_SOUNDS covers all 49 example words',
+    w.ALL_SOUNDS.every(snd => Array.isArray(w.WORD_SOUNDS[snd[2]]) &&
+      w.WORD_SOUNDS[snd[2]].includes(w.SOUND_TOKEN[snd[0]])));
   let listenFair = true;
   for (const target of w.ALL_SOUNDS) {
     for (let i = 0; i < 200; i++) {
       const opts = w.listenOptions(target);
       if (opts.length !== 3) listenFair = false;
-      if (opts.filter(o => o !== target)
-          .some(o => w.soundsConflict(target, o))) listenFair = false;
+      if (opts.filter(o => o !== target).some(o =>
+        (w.WORD_SOUNDS[o[2]] || []).includes(w.SOUND_TOKEN[target[0]])))
+        listenFair = false;
     }
   }
-  assert('listen distractors never share target sound x9800', listenFair);
-  const byG = g => w.ALL_SOUNDS.find(s => s[0] === g);
+  assert('listen distractors never contain target sound x9800', listenFair);
+  assert('kite excluded for igh (same sound, different spelling)',
+    w.soundsConflict(byG('igh'), byG('k')));
+  assert('nose + yo-yo excluded for oa',
+    w.soundsConflict(byG('oa'), byG('n')) &&
+    w.soundsConflict(byG('oa'), byG('y')));
+  assert('tiger excluded for igh, apple excluded for er',
+    w.soundsConflict(byG('igh'), byG('t')) &&
+    w.soundsConflict(byG('er'), byG('a')));
   assert('c excludes k/ck/x/qu', ['k','ck','x','qu']
     .every(g => w.soundsConflict(byG('c'), byG(g))));
   assert('s excludes ss/x', ['ss','x']
@@ -576,8 +601,8 @@ setTimeout(async () => {
     d.body.textContent.includes('得分：1') || /Score. 1/.test(d.body.textContent));
   // double-tap blend
   w.showScreen('blend', s => w.buildBlendGame(s, 0, 0));
-  const letters = [...d.querySelectorAll('.question span')]
-    .map(e => e.textContent.trim()).filter(s => /^[a-z]$/.test(s)).join('');
+  const letters = [...d.querySelectorAll('.blend-unit')]
+    .map(e => e.textContent.trim()).join('');
   const blendOpts = [...d.querySelectorAll('.option')];
   const correctBtn = blendOpts.find(b => b.textContent.includes(letters));
   starsBefore = w.progress.stars;
@@ -585,18 +610,155 @@ setTimeout(async () => {
   blendOpts.forEach(b => b.click());
   assert('blend double-tap = 1 star only', w.progress.stars === starsBefore + 1);
   await wait(1700);
-  // star cap: 16/day/game, partial award, other games unaffected, note shown
+  // star cap v1.8: 32/day/game, partial award, redirect note (no guilt)
+  w.progress.stars = 1000; w.saveProgress(); /* past all stickers: no reveal */
   starsBefore = w.progress.stars;
-  assert('cap awards at most 16', w.addStars(20, 'test-game') === 16);
+  assert('cap awards at most 32', w.addStars(40, 'test-game') === 32);
   assert('cap blocks further stars same game/day',
     w.addStars(5, 'test-game') === 0 &&
-    w.progress.stars === starsBefore + 16);
-  assert('cap note shown', !!d.querySelector('#star-cap-note'));
+    w.progress.stars === starsBefore + 32);
+  const capNote = d.querySelector('#star-cap-note');
+  assert('cap note shown with redirect button', !!capNote &&
+    !!d.querySelector('#star-cap-go'));
+  assert('cap note has no come-back-tomorrow wording',
+    !capNote.textContent.includes('明天再来') &&
+    !/come back tomorrow/i.test(capNote.textContent));
+  assert('cap note points to another game',
+    capNote.textContent.includes('拼读游戏') ||
+    capNote.textContent.includes('Blending'));
   assert('other game still earns', w.addStars(1, 'other-game') === 1);
+  d.querySelector('#star-cap-go').click();
+  assert('cap redirect button opens suggested game',
+    w.currentScreen === 'blend' && !d.querySelector('#star-cap-note'));
   // next day reset (stored date in the past)
   w.progress.starDays.date = '2000-1-1'; w.saveProgress();
   assert('cap resets next day', w.addStars(3, 'test-game') === 3 &&
     w.progress.starDays.date === w.starToday());
+  /* ---- v1.8: blend units, sticker reveal, progress bar, why stars ---- */
+  assert('blendUnits zoo = z+oo', JSON.stringify(w.blendUnits('zoo')) ===
+    JSON.stringify(['z', 'oo']));
+  assert('blendUnits egg = e+gg', JSON.stringify(w.blendUnits('egg')) ===
+    JSON.stringify(['e', 'gg']));
+  assert('blendUnits ship = sh+i+p', JSON.stringify(w.blendUnits('ship')) ===
+    JSON.stringify(['sh', 'i', 'p']));
+  assert('blendUnits cat = c+a+t', JSON.stringify(w.blendUnits('cat')) ===
+    JSON.stringify(['c', 'a', 't']));
+  let blendClipMissing = [];
+  for (const wd of w.CVC_WORDS) {
+    const units = w.blendUnits(wd[0]);
+    if (units.join('') !== wd[0]) blendClipMissing.push(wd[0] + ' units');
+    for (const u of units) {
+      const f = audioDir + 'pure-' + u + '.mp3';
+      if (!fs.existsSync(f) || fs.statSync(f).size < 1000)
+        blendClipMissing.push(f);
+    }
+  }
+  assert('all blend words split into units with clips',
+    blendClipMissing.length === 0);
+  if (blendClipMissing.length) console.log('blend missing:', blendClipMissing);
+  // unit playback sequence + chip highlight, in order
+  w.showScreen('blend', s => w.buildBlendGame(s, 0, 0));
+  const chips = [...d.querySelectorAll('.blend-unit')];
+  assert('blend chips join to a CVC word',
+    w.CVC_WORDS.some(wd => wd[0] === chips.map(c => c.textContent).join('')));
+  ocalls.length = 0;
+  const unitPromise = w.playBlendUnits(['z', 'oo'], 'zoo', chips);
+  await wait(60);
+  let unitCall = ocalls.filter(c => c[0] === 'playClips').pop();
+  assert('blend plays pure-z first + highlights chip 0',
+    !!unitCall && unitCall[1] === '["pure-z"]' &&
+    chips[0].style.background !== '');
+  w.__clipSeqDone(unitCall[2], true);
+  await wait(60);
+  unitCall = ocalls.filter(c => c[0] === 'playClips').pop();
+  assert('blend plays pure-oo second (not short o)',
+    !!unitCall && unitCall[1] === '["pure-oo"]');
+  w.__clipSeqDone(unitCall[2], true);
+  await wait(60);
+  unitCall = ocalls.filter(c => c[0] === 'playClips').pop();
+  assert('blend plays whole word last',
+    !!unitCall && unitCall[1] === '["word-zoo"]');
+  w.__clipSeqDone(unitCall[2], true);
+  assert('blend unit sequence resolves ok', (await unitPromise) === true);
+  // sticker reveal on threshold cross + queue for multiple
+  w.progress.stars = 4; w.progress.starDays = { date: '', counts: {} };
+  w.saveProgress(); ocalls.length = 0;
+  w.addStars(1, 'sticker-test');
+  await wait(1500);
+  const reveal = d.querySelector('#sticker-reveal');
+  assert('sticker reveal shows on crossing 5', !!reveal &&
+    reveal.textContent.includes('Little Seed'));
+  assert('sticker reveal speaks via bundled clip',
+    ocalls.some(c => c[0] === 'playClips' &&
+      c[1].includes('sticker-0-')));
+  assert('sticker reveal OK focusable',
+    d.querySelector('#sticker-reveal-ok').classList.contains('focusable'));
+  d.querySelector('#sticker-reveal-ok').click();
+  assert('sticker reveal dismisses', !d.querySelector('#sticker-reveal'));
+  w.progress.stars = 14; w.saveProgress();
+  w.addStars(20, 'sticker-test-2'); /* crosses 15 and 30 */
+  await wait(1500);
+  assert('sticker queue first = Chick',
+    d.querySelector('#sticker-reveal').textContent.includes('Chick'));
+  d.querySelector('#sticker-reveal-ok').click();
+  await wait(800);
+  assert('sticker queue second = Butterfly',
+    d.querySelector('#sticker-reveal').textContent.includes('Butterfly'));
+  d.querySelector('#sticker-reveal-ok').click();
+  await wait(100);
+  assert('sticker queue drained', !d.querySelector('#sticker-reveal'));
+  let stickerClipMissing = [];
+  for (let i = 0; i < 10; i++) for (const lang of ['en', 'zh']) {
+    const f = audioDir + 'sticker-' + i + '-' + lang + '.mp3';
+    if (!fs.existsSync(f) || fs.statSync(f).size < 1000)
+      stickerClipMissing.push(f);
+  }
+  assert('all sticker clips exist', stickerClipMissing.length === 0);
+  // home progress bar math + completion
+  w.progress.stars = 12; w.saveProgress(); w.goHome();
+  assert('progress bar text: 3 more stars to Chick',
+    d.querySelector('#next-sticker-text').textContent.includes('3 more stars') &&
+    d.querySelector('#next-sticker-text').textContent.includes('Chick'));
+  assert('progress bar width 70% (12 between 5 and 15)',
+    d.querySelector('#next-sticker-bar').style.width === '70%');
+  w.progress.stars = 13; w.updateStarBadges();
+  assert('progress bar updates live',
+    d.querySelector('#next-sticker-text').textContent.includes('2 more stars') &&
+    d.querySelector('#next-sticker-bar').style.width === '80%');
+  w.progress.stars = 600; w.saveProgress(); w.goHome();
+  assert('progress bar completion message',
+    d.querySelector('#next-sticker-text').textContent.includes('All stickers') &&
+    d.querySelector('#next-sticker-bar').style.width === '100%');
+  // why stars: 1 per card per day on narration complete
+  w.progress.whyDays = { date: '', cards: [] }; w.saveProgress();
+  starsBefore = w.progress.stars;
+  ocalls.length = 0;
+  w.showScreen('why-card', s => w.buildWhyCard(s, 0));
+  await wait(800);
+  let whyCall = ocalls.filter(c => c[0] === 'playClips').pop();
+  assert('why auto-read plays bundled clips',
+    !!whyCall && whyCall[1].includes('why-0-'));
+  w.__clipSeqDone(whyCall[2], true);
+  await wait(100);
+  assert('why star awarded on narration complete',
+    w.progress.stars === starsBefore + 1 &&
+    d.querySelector('#why-star-note').textContent.includes('+1'));
+  ocalls.length = 0;
+  [...d.querySelectorAll('.btn')]
+    .find(b => b.textContent.includes('读给我听')).click();
+  whyCall = ocalls.filter(c => c[0] === 'playClips').pop();
+  w.__clipSeqDone(whyCall[2], true);
+  await wait(100);
+  assert('why same card no second star same day',
+    w.progress.stars === starsBefore + 1);
+  ocalls.length = 0;
+  w.showScreen('why-card', s => w.buildWhyCard(s, 1));
+  await wait(800);
+  whyCall = ocalls.filter(c => c[0] === 'playClips').pop();
+  w.__clipSeqDone(whyCall[2], true);
+  await wait(100);
+  assert('why different card earns its star',
+    w.progress.stars === starsBefore + 2);
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {
     runScripts: 'dangerously', url: 'https://kids.local/index.html',

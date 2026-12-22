@@ -37,6 +37,23 @@ function buildHome(scr){
  });
  scr.appendChild(grid);
 
+ /* Next-sticker progress bar (v1.8), updated live by updateStarBadges. */
+ var stickerRow=el("div","");
+ stickerRow.style.cssText="width:62vw;margin:0 auto 1.2vh;text-align:center";
+ var stickerTxt=el("div","");stickerTxt.id="next-sticker-text";
+ stickerTxt.style.cssText="font-size:1.6vw;font-weight:bold;margin-bottom:.7vh";
+ stickerRow.appendChild(stickerTxt);
+ var track=el("div","");
+ track.style.cssText="height:2.2vh;background:rgba(255,255,255,.22);"+
+  "border:.25vw solid rgba(255,255,255,.4);border-radius:2vw;overflow:hidden";
+ var bar=el("div","");bar.id="next-sticker-bar";
+ bar.style.cssText="height:100%;width:0%;border-radius:2vw;"+
+  "background:linear-gradient(90deg,#ffd166,#ff8c42);transition:width .5s";
+ track.appendChild(bar);
+ stickerRow.appendChild(track);
+ scr.appendChild(stickerRow);
+ updateStarBadges();
+
  /* Speech-rate selector on HOME too (v1.7: parent area was too hard to
     find); synced with the parent-area one via ktv-rate. */
  var rateRow=el("div","row");
@@ -52,11 +69,7 @@ function buildHome(scr){
  scr.appendChild(foot);
  var first=$(".home-tile",grid);if(first)setFocus(first);
 }
-var STICKERS=[
- [5,"🌱","小种子","Little Seed"],[15,"🐥","小鸡","Chick"],[30,"🦋","蝴蝶","Butterfly"],[50,"🐰","小兔子","Bunny"],
- [80,"🦁","小狮子","Lion"],[120,"🚀","小火箭","Rocket"],[180,"🌈","彩虹","Rainbow"],[260,"🏆","冠军杯","Champion Cup"],
- [380,"🦄","独角兽","Unicorn"],[550,"👑","学习小国王","Learning King"]
-];
+/* STICKERS + nextSticker() live in index.html (addStars needs them). */
 function buildStickers(scr){
  topBar(scr,"🏆 "+L("我的贴纸","My Stickers"));
  scr.appendChild(el("p","subtitle",LB("你已经集了 ⭐ "+progress.stars+" 颗星星！答对题目就能得星星，星星越多贴纸越多。","You have ⭐ "+progress.stars+" stars! Answer questions to earn more stars and stickers.")));
@@ -94,8 +107,8 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v1.7</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v1.7</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v1.8</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v1.8</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -141,7 +154,7 @@ function buildCredits(scr){
   showModal(L("确定要清除星星和进度吗？","Clear all stars and progress?"),[
    {label:L("取消","Cancel"),"cls":"green",fn:function(){}},
    {label:L("确定清除","Clear"),"cls":"pink",fn:function(){
-     progress={stars:0,played:{}};saveProgress();updateStarBadges();
+     progress={stars:0,played:{},starDays:{date:"",counts:{}},whyDays:{date:"",cards:[]}};stickerQueue=[];starCapNoted={};saveProgress();updateStarBadges();
      showModal(L("已清除，重新开始集星星吧！⭐","Cleared. Start collecting stars again! ⭐"),
       [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
    }}]);

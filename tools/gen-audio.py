@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Generate bundled audio clips (v1.1 phonics + v1.2 offline-book EN/ZH narration + v1.3 why-card EN/ZH narration + v1.4 maths/thinking phrase+number clips) with /opt/hatch/bin/tts,
+"""Generate bundled audio clips (v1.1 phonics + v1.2 offline-book EN/ZH narration + v1.3 why-card EN/ZH narration + v1.4 maths/thinking phrase+number clips + v1.8 gg/sticker clips) with /opt/hatch/bin/tts,
 British friendly voice avocado_v2:paloma, en_GB, speed 90, then transcode
 with ffmpeg to small mono mp3 (32kbps, silence-trimmed, loudness-normalised)
 into app/src/main/assets/www/audio/.
@@ -150,6 +150,16 @@ for n, w in [(20,"二十"),(30,"三十"),(40,"四十"),(50,"五十"),(60,"六十
              (70,"七十"),(80,"八十"),(90,"九十")]:
     jobs[f"num-zh-{n}.mp3"] = (w + "。", ZH_VOICE, "zh")
 jobs["num-zh-bai.mp3"] = ("百。", ZH_VOICE, "zh")
+
+# --- v1.8: blending unit gg (egg = e + gg) + sticker unlock lines ---
+jobs["pure-gg.mp3"] = ("Guh. Guh.", "avocado_v2:paloma", "en_GB")
+STICKER_NAMES = [("小种子","Little Seed"),("小鸡","Chick"),("蝴蝶","Butterfly"),
+ ("小兔子","Bunny"),("小狮子","Lion"),("小火箭","Rocket"),("彩虹","Rainbow"),
+ ("冠军杯","Champion Cup"),("独角兽","Unicorn"),("学习小国王","Learning King")]
+for i, (zh, en) in enumerate(STICKER_NAMES):
+    jobs[f"sticker-{i}-en.mp3"] = (f"You got the {en} sticker!",
+                                   "avocado_v2:paloma", "en_GB")
+    jobs[f"sticker-{i}-zh.mp3"] = (f"你得到了{zh}贴纸！", ZH_VOICE, "zh")
 
 assert len(SOUNDS) == 49 and len(CVC) == 60 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
 print(f"{len(jobs)} clips to generate")

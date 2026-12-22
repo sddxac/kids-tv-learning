@@ -154,28 +154,140 @@ if(!progress.played||typeof progress.played!=="object")progress.played={};
 if(!progress.starDays||typeof progress.starDays!=="object"||
    typeof progress.starDays.counts!=="object"||!progress.starDays.counts)
   progress.starDays={date:"",counts:{}};
+/* v1.8 migration: why-card stars claimed today (1 per card per day). */
+if(!progress.whyDays||typeof progress.whyDays!=="object"||
+   !Array.isArray(progress.whyDays.cards))
+  progress.whyDays={date:"",cards:[]};
 function saveProgress(){store.set("ktv-progress",progress);}
-/* Anti-farming (v1.7): max 16 stars per game per day (two full rounds).
-   Playing on is always allowed; only star awards pause until tomorrow. */
-var STAR_CAP_PER_GAME_DAY=16;
+/* Anti-farming (v1.7, cap raised v1.8): max 32 stars per game per day
+   (about two full rounds incl. celebration stars). Playing on is always
+   allowed; when capped, point the child at another game for more stars
+   (positive redirect, never "come back tomorrow"). */
+var STAR_CAP_PER_GAME_DAY=32;
+var STICKERS=[
+ [5,"🌱","小种子","Little Seed"],[15,"🐥","小鸡","Chick"],[30,"🦋","蝴蝶","Butterfly"],[50,"🐰","小兔子","Bunny"],
+ [80,"🦁","小狮子","Lion"],[120,"🚀","小火箭","Rocket"],[180,"🌈","彩虹","Rainbow"],[260,"🏆","冠军杯","Champion Cup"],
+ [380,"🦄","独角兽","Unicorn"],[550,"👑","学习小国王","Learning King"]
+];
+function nextSticker(){
+ var prev=0;
+ for(var i=0;i<STICKERS.length;i++){
+  if(progress.stars<STICKERS[i][0])
+   return {index:i,sticker:STICKERS[i],prev:prev,
+           need:STICKERS[i][0]-progress.stars};
+  prev=STICKERS[i][0];
+ }
+ return null;
+}
 function starToday(){
  var d=new Date();
  return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+}
+function starsUsedToday(gameId){
+ if(progress.starDays.date!==starToday())return 0;
+ return progress.starDays.counts[gameId]||0;
+}
+/* Games the cap note can redirect to: a different, uncapped game. */
+var GAME_SUGGESTIONS=[
+ {id:"phonics-blend",zh:"拼读游戏",en:"Blending Game",icon:"🧩",
+  open:function(){go("blend",function(s){buildBlendGame(s,0,0);});}},
+ {id:"phonics-listen",zh:"听音选图",en:"Listen & Choose",icon:"👂",
+  open:function(){go("listen",function(s){buildListenGame(s,0,0);});}},
+ {id:"maths-count",zh:"小学数学",en:"Maths",icon:"🔢",
+  open:function(){go("maths",buildMathsMenu);}},
+ {id:"think-pattern",zh:"数学思维",en:"Thinking",icon:"🧠",
+  open:function(){go("thinking",buildThinkingMenu);}},
+ {id:"book-online",zh:"绘本阅读",en:"Picture Books",icon:"📚",
+  open:function(){go("books",buildBooksMenu);}},
+ {id:"why",zh:"十万个为什么",en:"Why?",icon:"❓",
+  open:function(){go("why",buildWhyMenu);}}
+];
+function suggestGame(cappedId){
+ for(var i=0;i<GAME_SUGGESTIONS.length;i++){
+  var g=GAME_SUGGESTIONS[i];
+  if(g.id!==cappedId&&starsUsedToday(g.id)<STAR_CAP_PER_GAME_DAY)return g;
+ }
+ return null;
 }
 var starCapNoted={};
 function showStarCapNote(gameId){
  if(starCapNoted[gameId])return;
  starCapNoted[gameId]=true;
  var old=document.getElementById("star-cap-note");if(old)old.remove();
- var note=el("div","",LB("这个游戏今天的星星集满啦，明天再来集！还可以继续玩哦 🌈",
-  "You've collected all today's stars for this game. Come back tomorrow — you can keep playing! 🌈"));
+ var sug=suggestGame(gameId);
+ var note=el("div","");
  note.id="star-cap-note";
  note.style.cssText="position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);"+
   "background:#fff;color:#27408f;border-radius:1.2vw;padding:1.4vh 2.4vw;"+
-  "font-size:1.7vw;font-weight:bold;text-align:center;z-index:60;"+
-  "box-shadow:0 .6vh 2vh rgba(0,0,0,.35);max-width:80vw";
+  "font-size:1.7vw;font-weight:bold;text-align:center;z-index:65;"+
+  "box-shadow:0 .6vh 2vh rgba(0,0,0,.35);max-width:84vw";
+ note.appendChild(el("div","",LB("🦁 这个游戏的星星集满啦！",
+  "🦁 Stars for this game are full!")));
+ if(sug){
+  note.appendChild(el("div","",LB("去试试「"+sug.zh+"」，那里还有星星哦！",
+   "Try "+sug.en+" for more stars!")));
+  var goBtn=makeBtn(sug.icon+" "+L("去玩"+sug.zh,"Play "+sug.en),"green small",
+   function(){note.remove();sug.open();});
+  goBtn.id="star-cap-go";
+  note.appendChild(goBtn);
+  var keepBtn=makeBtn(L("继续玩这个","Keep playing here"),"ghost small",
+   function(){note.remove();});
+  note.appendChild(keepBtn);
+ }else{
+  note.appendChild(el("div","",LB("你今天集了好多星星，太厉害啦！还可以继续玩哦 🌈",
+   "You collected so many stars today. Amazing! You can keep playing 🌈")));
+ }
  document.body.appendChild(note);
- setTimeout(function(){if(note.parentNode)note.remove();},4200);
+ var first=$(".focusable",note);if(first)setFocus(first);
+ setTimeout(function(){if(note.parentNode)note.remove();},12000);
+}
+/* Sticker unlock reveal (v1.8): full-screen moment when addStars crosses
+   a threshold; queued if several cross at once, OK/tap to dismiss. */
+var stickerQueue=[],stickerShowing=false,stickerTimer=null;
+function queueStickerReveals(before,after){
+ STICKERS.forEach(function(st,i){
+  if(before<st[0]&&after>=st[0])stickerQueue.push(i);
+ });
+ if(stickerQueue.length&&!stickerShowing&&!stickerTimer){
+  /* brief delay so the answer feedback clip is not cut off */
+  stickerTimer=setTimeout(function(){stickerTimer=null;showNextStickerReveal();},1200);
+ }
+}
+function showNextStickerReveal(){
+ if(stickerShowing||!stickerQueue.length)return;
+ stickerShowing=true;
+ var idx=stickerQueue.shift(),st=STICKERS[idx];
+ var old=document.getElementById("sticker-reveal");if(old)old.remove();
+ var ov=el("div","");
+ ov.id="sticker-reveal";
+ ov.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;z-index:80;"+
+  "background:rgba(10,16,48,.78);display:flex;align-items:center;justify-content:center";
+ var box=el("div","");
+ box.style.cssText="background:#fff;color:#223;border-radius:2.2vw;padding:4vh 5vw;"+
+  "text-align:center;box-shadow:0 2vh 5vh rgba(0,0,0,.5);max-width:70vw";
+ box.appendChild(el("div","",'<span style="font-size:9vw;line-height:1.15">'+st[1]+"</span>"));
+ box.appendChild(el("div","question",LB("你得到了「"+st[2]+"」贴纸！",
+  "You got the "+st[3]+" sticker!")));
+ box.appendChild(el("div","subtitle","🦁 "+L("太棒啦，继续加油！","Well done! Keep going!")));
+ var okBtn=makeBtn(L("太棒了！","Hooray!")+" 🎉","green",function(){
+  ov.remove();stickerShowing=false;
+  var items=focusables();if(items.length)setFocus(items[0]);
+  if(stickerQueue.length)
+   stickerTimer=setTimeout(function(){stickerTimer=null;showNextStickerReveal();},400);
+ });
+ okBtn.id="sticker-reveal-ok";
+ box.appendChild(okBtn);
+ ov.appendChild(box);
+ document.body.appendChild(ov);
+ confetti(46);sndCelebrate();
+ setFocus(okBtn);
+ var mode=langMode();
+ var names=mode==="zh"?["sticker-"+idx+"-zh"]:
+           mode==="en"?["sticker-"+idx+"-en"]:
+           ["sticker-"+idx+"-en","sticker-"+idx+"-zh"];
+ playClipSeq(names,function(){
+  speakMode("你得到了"+st[2]+"贴纸！","You got the "+st[3]+" sticker!");
+ });
 }
 function addStars(n,gameId){
  n=Math.max(0,Math.floor(n||0));
@@ -190,10 +302,31 @@ function addStars(n,gameId){
   progress.starDays.counts[gameId]=used+awarded;
   if(awarded<n)showStarCapNote(gameId);
  }
+ var before=progress.stars;
  progress.stars+=awarded;saveProgress();updateStarBadges();
+ if(awarded>0)queueStickerReveals(before,progress.stars);
  return awarded;
 }
-function updateStarBadges(){$$(".star-count").forEach(function(e){e.textContent="⭐ "+progress.stars;});}
+function updateStarBadges(){
+ $$(".star-count").forEach(function(e){e.textContent="⭐ "+progress.stars;});
+ var bar=document.getElementById("next-sticker-bar");
+ var txt=document.getElementById("next-sticker-text");
+ if(bar||txt){
+  var nx=nextSticker();
+  if(nx){
+   var span=nx.sticker[0]-nx.prev;
+   var pct=span>0?Math.round((progress.stars-nx.prev)/span*100):100;
+   if(bar)bar.style.width=pct+"%";
+   if(txt)txt.innerHTML=nx.sticker[1]+" "+
+    LB("再集 "+nx.need+" 颗星星，就能得到「"+nx.sticker[2]+"」贴纸！",
+       nx.need+" more star"+(nx.need===1?"":"s")+" to get the "+nx.sticker[3]+" sticker!");
+  }else{
+   if(bar)bar.style.width="100%";
+   if(txt)txt.innerHTML="👑 "+LB("贴纸全集齐啦，你是学习小国王！",
+    "All stickers collected. You are the Learning King!");
+  }
+ }
+}
 
 /* ============ app-wide language mode: zh / en / both (default both) ============ */
 var langModeValue=store.get("ktv-lang","both");
@@ -585,6 +718,8 @@ function showScreen(id,builder){
 function go(id,builder){navStack.push({id:id,builder:builder});showScreen(id,builder);}
 function goHome(){navStack=[];showScreen("home",buildHome);}
 function goBack(){
+ var revealOk=document.getElementById("sticker-reveal-ok");
+ if(revealOk){revealOk.click();return true;}
  if($("#modal").classList.contains("show")){closeModal();return true;}
  if(navStack.length>0){navStack.pop();}
  if(navStack.length>0){var top=navStack[navStack.length-1];showScreen(top.id,top.builder);}
@@ -602,10 +737,15 @@ function setFocus(e){
 }
 function focusables(){
  var modal=$("#modal");
- var root=modal.classList.contains("show")?modal:$("#app");
- return $$(".focusable",root).filter(function(e){
+ var reveal=document.getElementById("sticker-reveal");
+ var root=reveal||(modal.classList.contains("show")?modal:$("#app"));
+ var items=$$(".focusable",root).filter(function(e){
   return e.offsetParent!==null||e===document.activeElement;
  });
+ var note=document.getElementById("star-cap-note");
+ if(note&&root===$("#app"))
+  items=items.concat($$(".focusable",note));
+ return items;
 }
 function moveFocus(dir){
  var items=focusables();if(!items.length)return;

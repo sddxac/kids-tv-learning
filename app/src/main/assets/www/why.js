@@ -116,13 +116,33 @@ function whyClips(idx){
 }
 function readWhyCard(idx){
  var card=WHY_CARDS[idx];
- playClipSeq(whyClips(idx),function(){
+ return playClipSeq(whyClips(idx),function(){
   /* fallback only if bundled clip fails: online/device TTS per mode */
-  if(langMode()==="zh")speakRaw(card[2]+" "+card[3],"zh");
-  else if(langMode()==="en")speakRaw(card[5]+" "+card[6],"en");
-  else speakRaw(card[5]+" "+card[6],"en").then(function(){
-   speakRaw(card[2]+" "+card[3],"zh",speechToken);});
+  if(langMode()==="zh")return speakRaw(card[2]+" "+card[3],"zh");
+  if(langMode()==="en")return speakRaw(card[5]+" "+card[6],"en");
+  return speakRaw(card[5]+" "+card[6],"en").then(function(){
+   return speakRaw(card[2]+" "+card[3],"zh",speechToken);});
+ }).then(function(ok){
+  /* v1.8: listening to the end earns 1 star per card per day. */
+  if(ok)awardWhyStar(idx);
+  return ok;
  });
+}
+function awardWhyStar(idx){
+ var today=starToday();
+ if(progress.whyDays.date!==today)
+  progress.whyDays={date:today,cards:[]};
+ if(progress.whyDays.cards.indexOf(idx)>=0)return 0;
+ progress.whyDays.cards.push(idx);
+ var awarded=addStars(1,"why");
+ saveProgress();
+ if(awarded>0){
+  sndCorrect();
+  var note=document.getElementById("why-star-note");
+  if(note)note.textContent="⭐ +1 "+L("听完啦，得一颗星星！",
+   "You listened to the end. One star!");
+ }
+ return awarded;
 }
 var whyAutoToken=0;
 function buildWhyCard(scr,idx){
@@ -142,6 +162,8 @@ function buildWhyCard(scr,idx){
  right.appendChild(think);
  wrap.appendChild(left);wrap.appendChild(right);
  scr.appendChild(wrap);
+ var starNote=el("div","feedback","");starNote.id="why-star-note";
+ scr.appendChild(starNote);
  var row=el("div","row");row.style.justifyContent="center";
  row.appendChild(makeBtn("🔊 "+L("读给我听","Read to me"),"purple",function(){readWhyCard(idx);}));
  row.appendChild(makeBtn("🎲 "+L("下一个问题","Next question"),"green",function(){

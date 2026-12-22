@@ -63,10 +63,11 @@ function buildBooksMenu(scr){
  scr.appendChild(grid);
  scr.appendChild(el("div","footer-note",L("在线绘本来自 Global Digital Library / StoryWeaver（CC BY 开放许可），每本书都标注来源。","Online books from Global Digital Library / StoryWeaver (CC BY), each credited.")));
 }
-/* Auto page-turn (v1.6): DEFAULT ON (first run), persisted ktv-autoturn.
-   After narration finishes +1.5s pause, advance; if narration fails or
-   there is no text, fall back to ~8s/page. Manual prev/next/back or
-   toggling off cancels the pending turn; last page shows the finish. */
+/* Auto page-turn (v1.6, timer fixed v1.8): DEFAULT ON (first run),
+   persisted ktv-autoturn. Advance 1.5s after narration finishes; the
+   8s fallback runs only if narration fails/never starts, never while
+   it is playing. Manual prev/next/back or toggling off cancels the
+   pending turn; last page shows the finish. */
 function autoTurnOn(){return store.get("ktv-autoturn",true)!==false;}
 var autoTurnTimer=null,autoTurnSeq=0;
 var readerAdvanceFn=null,readerNarrationPromise=null;
@@ -84,16 +85,24 @@ function armAutoTurn(narrationPromise,advanceFn){
   if(fired||seq!==autoTurnSeq||!autoTurnOn())return;
   fired=true;advanceFn();
  }
- autoTurnTimer=setTimeout(fire,8000); /* fallback if narration never ends */
+ function fallback(){
+  /* v1.8: the 8s fallback starts ONLY when narration has failed or
+     there is none. While narration is still playing (long online-TTS
+     pages, bilingual slow offline pages) no timer runs, so the page
+     can never turn mid-sentence. */
+  if(seq!==autoTurnSeq||fired||!autoTurnOn())return;
+  if(autoTurnTimer)clearTimeout(autoTurnTimer);
+  autoTurnTimer=setTimeout(fire,8000);
+ }
  if(narrationPromise&&narrationPromise.then){
   narrationPromise.then(function(ok){
    if(seq!==autoTurnSeq||fired||!autoTurnOn())return;
    if(ok){ /* narration done: short pause, then turn */
     if(autoTurnTimer)clearTimeout(autoTurnTimer);
     autoTurnTimer=setTimeout(fire,1500);
-   } /* ok=false: keep the 8s fallback so it still turns */
-  });
- }
+   }else fallback(); /* narration failed: 8s fallback still turns */
+  },function(){fallback();});
+ }else fallback(); /* no narration at all */
 }
 function setAutoTurn(on){
  store.set("ktv-autoturn",!!on);sndPop();
