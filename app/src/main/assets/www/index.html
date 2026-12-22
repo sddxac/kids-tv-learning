@@ -1024,6 +1024,7 @@ function setFocus(e,userMove){
 function focusables(){
  var root=overlayRoot()||$("#app");
  return $$(".focusable",root).filter(function(e){
+  if(e.disabled||e.getAttribute("aria-disabled")==="true")return false;
   return e.offsetParent!==null||e===document.activeElement;
  });
 }
@@ -1070,6 +1071,7 @@ document.addEventListener("click",function(ev){
  if(ovRoot&&!ovRoot.contains(ev.target)){ev.preventDefault();ev.stopPropagation();return;}
  var t=ev.target;
  while(t&&!(t.classList&&t.classList.contains("focusable")))t=t.parentNode;
+ if(t&&t.disabled){ev.preventDefault();ev.stopPropagation();return;}
  if(t)setFocus(t,true); /* touch movement */
 },true);
 function makeBtn(label,cls,onClick){

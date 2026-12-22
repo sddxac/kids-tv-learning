@@ -273,13 +273,13 @@ function unlockedSetCount(){
   migrated=highest+1; /* sets already attempted stay open */
   store.set("ktv-phonics-migrated",migrated);
  }
- var count=Math.max(1,migrated||0);
+ /* Permanent unlocks (v2.3/v2.4): persist the highest island ever
+    opened and start the mastery loop FROM there. Accuracy dropping
+    on an earlier set only weights revision (weightedPick) -- it never
+    re-locks an earned island and never blocks later unlocks. */
+ var earned=Math.min(store.get("ktv-unlocked-sets",0)||0,SOUND_SETS.length);
+ var count=Math.max(1,migrated||0,earned);
  while(count<SOUND_SETS.length&&setMastered(count-1))count++;
- /* Permanent unlocks (v2.3): persist the highest island ever opened.
-    Accuracy dropping later only weights revision (weightedPick) --
-    earned islands are never taken away / re-locked. */
- var earned=store.get("ktv-unlocked-sets",0)||0;
- count=Math.max(count,Math.min(earned,SOUND_SETS.length));
  if(count>earned)store.set("ktv-unlocked-sets",count);
  return Math.min(count,SOUND_SETS.length);
 }

@@ -188,6 +188,12 @@ var MATHS_PHRASES = {
 "hint-clock-hands": ["短针指着几，就是几点", "The short hand tells the hour"],
 "hint-look-diff": ["仔细看，找一找不一样的地方", "Look carefully. What is different?"],
 "hint-card-fact": ["想一想刚才卡片里说的话", "Think about what the card told us"],
+"hint-take-away": ["把拿走的划掉，再数一数剩下的", "Cross out the ones you take away, then count what is left"],
+"hint-shop-total": ["把两个价格加起来", "Add the two prices together"],
+"hint-shop-change": ["从价格开始，往上数到你付的钱", "Count up from the price to the money you paid"],
+"hint-coins-big": ["从最大的硬币开始，一个一个加", "Start with the biggest coin and add them one by one"],
+"hint-shape-sides": ["数一数它有几条边", "Count how many sides it has"],
+"hint-listen-tens": ["听一听有几个十、几个一", "Listen for the tens and the ones"],
 "hint-one-gone": ["帮你去掉一个不对的", "I took away one that is not right"]
 };
 /*MATHS_PHRASES_END*/
@@ -274,7 +280,17 @@ function eliminateOneWrong(buttons,isCorrectFn,clickedBtn){
      b.classList.contains("eliminated"))continue;
   if(isCorrectFn(b))continue;
   b.disabled=true;
+  b.setAttribute("aria-disabled","true");
   b.classList.add("eliminated");
+  /* v2.4: disabled options leave D-pad navigation; if the eliminated
+     button held focus, move focus to the next enabled option. */
+  if(typeof focusedEl!=="undefined"&&focusedEl===b&&
+     typeof setFocus==="function"){
+   var next=null;
+   for(var j=0;j<buttons.length;j++)
+    if(!buttons[j].disabled){next=buttons[j];break;}
+   if(next)setFocus(next);
+  }
   b.style.opacity="0.25";
   b.style.textDecoration="line-through";
   return true;

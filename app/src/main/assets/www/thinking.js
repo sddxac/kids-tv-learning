@@ -702,6 +702,7 @@ function buildThinkGame(scr,kind,round,score){
     if(misses>=2)eliminateOneWrong(optBtns,function(x){
      return x.dataset.value===String(q.ans);},b);
     qDiv.style.outline=".5vw solid #ffd166";
+    qDiv.classList.add("hint-demo");
     hintSpeak(fb,"hint-look-diff","仔细看，找一找不一样的地方",
      "Look carefully. What is different?");
    }

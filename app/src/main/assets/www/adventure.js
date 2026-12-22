@@ -460,7 +460,7 @@ function adventureListen(body){
 }
 function adventureMaths(body,kind){
  var q=mathsQuestion(kind,mathsLevel(kind));
- body.appendChild(el("div","question",q.html));
+ var qd=el("div","question",q.html);body.appendChild(qd);
  function sayQ(){narrate(q.narrZh||q.narr,q.narrEn||q.narr,q.sayZh,q.sayEn);}
  body.appendChild(replayRow(sayQ));
  adventureOptions(body,q.options,q.ans,function(correct){
@@ -470,8 +470,9 @@ function adventureMaths(body,kind){
   var aEn=["correct","answer-is"].concat(q.ansNarrEn||q.ansNarr||[]);
   narrate(aZh,aEn,"答对啦！","Yes! "+(q.ansSay||""));
  },function(v){return mathsOptNarr(kind,v);},null,function(misses,fb){
-  var hint=mathsHint(kind);
+  var hint=mathsHint(kind,q);
   hintSpeak(fb,hint[0],hint[1],hint[2]);
+  if(typeof mathsDemo==="function")fb.innerHTML+=mathsDemo(kind,q,qd);
  });
  setTimeout(sayQ,450);
 }

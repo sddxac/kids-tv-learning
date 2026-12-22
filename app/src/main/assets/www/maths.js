@@ -104,6 +104,7 @@ function mathsOptNarr(kind,value){
 function mathsQuestion(kind,level){
  level=(typeof level==="number")?level:1;
  var a,b,ans,html,sayZh,sayEn,options,narr,ansNarr;
+ var meta={kind:kind}; /* v2.4: operation data for correct hints/demos */
  if(kind==="count"){
   ans=2+rand([9,14,19][level]); /* up to 10/15/20 by level */
   var e=pick(COUNT_EMOJI);var objs="";
@@ -113,26 +114,27 @@ function mathsQuestion(kind,level){
   narr=["how-many-count"];ansNarr=[{n:ans}];
  }else if(kind==="add10"||kind==="add20"){
   var max=kind==="add10"?[5,10,10][level]:20;
-  a=rand(max);b=rand(max-a);ans=a+b;
+  a=rand(max);b=rand(max-a);ans=a+b;meta.op="add";meta.a=a;meta.b=b;
   html=visualSum(a,b,"➕");
   sayZh=a+" 加 "+b+" 等于几？";sayEn=numEn(a)+" plus "+numEn(b)+" equals?";narr=[{n:a},"plus",{n:b},"equals-what"];ansNarr=[{n:ans}];
  }else if(kind==="sub10"){
-  a=1+rand([5,10,10][level]);b=rand(a+1);ans=a-b;
+  a=1+rand([5,10,10][level]);b=rand(a+1);ans=a-b;meta.op="sub";meta.a=a;meta.b=b;
   html=visualSum(a,b,"➖");
   sayZh=a+" 减 "+b+" 等于几？";sayEn=numEn(a)+" take away "+numEn(b)+" equals?";narr=[{n:a},"minus",{n:b},"equals-what"];ansNarr=[{n:ans}];
  }else if(kind==="mix20"){
   var mx=[10,15,20][level];
-  if(Math.random()<0.5){a=rand(mx+1);b=rand(mx+1-a);ans=a+b;html=visualSum(a,b,"➕");
+  if(Math.random()<0.5){a=rand(mx+1);b=rand(mx+1-a);ans=a+b;meta.op="add";meta.a=a;meta.b=b;html=visualSum(a,b,"➕");
    sayZh=a+" 加 "+b+" 等于几？";sayEn=numEn(a)+" plus "+numEn(b)+" equals?";narr=[{n:a},"plus",{n:b},"equals-what"];ansNarr=[{n:ans}];}
-  else{a=1+rand(mx);b=rand(a+1);ans=a-b;html=visualSum(a,b,"➖");
+  else{a=1+rand(mx);b=rand(a+1);ans=a-b;meta.op="sub";meta.a=a;meta.b=b;html=visualSum(a,b,"➖");
    sayZh=a+" 减 "+b+" 等于几？";sayEn=numEn(a)+" take away "+numEn(b)+" equals?";narr=[{n:a},"minus",{n:b},"equals-what"];ansNarr=[{n:ans}];}
  }else if(kind==="compare"){
   var cmx=[21,36,51][level];a=rand(cmx);do{b=rand(cmx);}while(b===a);
   ans=Math.max(a,b);
-  html='<div style="font-size:5vw">'+a+' &nbsp;🆚&nbsp; '+b+'</div><div>'+LB('哪个数更大？','Which number is bigger?')+'</div>';
+  meta.a=a;meta.b=b;
+  html='<div style="font-size:5vw"><span class="demo-cmp">'+a+'</span> &nbsp;🆚&nbsp; <span class="demo-cmp">'+b+'</span></div><div>'+LB('哪个数更大？','Which number is bigger?')+'</div>';
   sayZh="哪个数更大？"+a+" 还是 "+b+"？";sayEn="Which number is bigger? "+a+" or "+b+"?";
   options=shuffle([a,b]);
-  return {html:html,ans:ans,options:options,sayZh:sayZh,sayEn:sayEn,
+  return {meta:meta,html:html,ans:ans,options:options,sayZh:sayZh,sayEn:sayEn,
    narr:["which-bigger",{n:a},"or",{n:b}],ansNarr:[{n:ans}]};
  }else if(kind==="shapes"){
   var shapes=[["圆形","circle","🔴","shape-circle"],["正方形","square","🟦","shape-square"],["三角形","triangle","🔺","shape-triangle"],
@@ -142,7 +144,7 @@ function mathsQuestion(kind,level){
   sayZh="这是什么图形？";sayEn="What shape is this?";
   var others=sample(shapes.filter(function(s){return s[0]!==t[0];}),2);
   options=shuffle([t].concat(others)).map(function(s){return {label:L(s[0],s[1]),value:s[0]};});
-  return {html:html,ans:t[0],options:options,sayZh:sayZh,sayEn:sayEn,ansSay:t[1],
+  return {meta:meta,html:html,ans:t[0],options:options,sayZh:sayZh,sayEn:sayEn,ansSay:t[1],
    narr:["what-shape"],ansNarr:[t[3]]};
  }else if(kind==="clock"){
   var hour=1+rand(12);
@@ -158,7 +160,7 @@ function mathsQuestion(kind,level){
    var h=1+rand(12),m=pick(allowedMin),v=h+":"+m;
    if(opts.indexOf(v)<0)opts.push(v);
   }
-  return {html:html,ans:ans,options:shuffle(opts),sayZh:sayZh,sayEn:sayEn,
+  return {meta:meta,html:html,ans:ans,options:shuffle(opts),sayZh:sayZh,sayEn:sayEn,
    ansSay:clockSayEn(hour,minute),
    narr:["what-time"],
    ansNarrZh:[{n:hour},minute===30?"half-past":minute===15?"quarter-past":
@@ -173,12 +175,12 @@ function mathsQuestion(kind,level){
   var n=2+rand(level+1);var chosen=[];ans=0;
   for(var i=0;i<n;i++){var c=pick(coins.slice(0,6));chosen.push(c);ans+=c[0];}
   html='<div>'+chosen.map(function(c){
-    return '<span style="display:inline-flex;align-items:center;justify-content:center;width:7vw;height:7vw;border-radius:50%;background:'+c[2]+';color:#333;font-size:2vw;font-weight:bold;margin:0 .6vw;border:.35vw solid rgba(0,0,0,.25)">'+c[1]+"</span>";
+    return '<span class="demo-coin" data-v="'+c[0]+'" style="display:inline-flex;align-items:center;justify-content:center;width:7vw;height:7vw;border-radius:50%;background:'+c[2]+';color:#333;font-size:2vw;font-weight:bold;margin:0 .6vw;border:.35vw solid rgba(0,0,0,.25)">'+c[1]+"</span>";
    }).join("")+'</div><div>'+LB('一共多少钱？','How many pence altogether?')+'</div>';
   sayZh="这些硬币一共多少钱？";sayEn="How many pence altogether?";
   var opts2=[ans];
   while(opts2.length<3){var v=Math.max(1,ans+pick([-10,-5,-2,-1,1,2,5,10]));if(opts2.indexOf(v)<0)opts2.push(v);}
-  return {html:html,ans:ans,options:shuffle(opts2).map(function(v){return {label:v+"p",value:v};}),
+  return {meta:meta,html:html,ans:ans,options:shuffle(opts2).map(function(v){return {label:v+"p",value:v};}),
    sayZh:sayZh,sayEn:sayEn,ansSay:ans+" pence",
    narr:["how-many-pence"],ansNarr:[{n:ans},"pence"]};
  }else if(kind==="num100"){
@@ -194,16 +196,16 @@ function mathsQuestion(kind,level){
    var nv=ans+pick([-10,-2,-1,1,2,10]);
    if(nv>=1&&nv<=100&&nopts.indexOf(nv)<0)nopts.push(nv);
   }
-  return {html:html,ans:ans,options:shuffle(nopts),sayZh:sayZh,sayEn:sayEn,
+  return {meta:meta,html:html,ans:ans,options:shuffle(nopts),sayZh:sayZh,sayEn:sayEn,
    ansSay:numEn(ans),narr:["which-number",{n:ans}],ansNarr:[{n:ans}]};
  }else if(kind==="place"){
   var pmax=[50,80,99][level];
   ans=11+rand(pmax-10);
-  var tens=Math.floor(ans/10),ones=ans%10;
+  var tens=Math.floor(ans/10),ones=ans%10;meta.tens=tens;meta.ones=ones;meta.a=ans;
   var rods="";for(var ri=0;ri<tens;ri++)rods+="🟦";
   var dots="";for(var di=0;di<ones;di++)dots+="🟠";
   html='<div style="font-size:5vw">'+ans+'</div>'+
-   '<div style="font-size:2.2vw">'+rods+" "+dots+'</div><div>'+
+   '<div style="font-size:2.2vw"><span class="demo-tens">'+rods+'</span> <span class="demo-ones">'+dots+'</span></div><div>'+
    LB(ans+" 有几个十和几个一？","How many tens and ones in "+ans+"?")+"</div>";
   sayZh=ans+"有几个十和几个一？";
   sayEn="How many tens and ones in "+numEn(ans)+"?";
@@ -213,7 +215,7 @@ function mathsQuestion(kind,level){
       !pairs.some(function(x){return x[0]===pr[0]&&x[1]===pr[1];}))
     pairs.push(pr);
   });
-  return {html:html,ans:tens+"-"+ones,
+  return {meta:meta,html:html,ans:tens+"-"+ones,
    options:shuffle(pairs).map(function(pr){
     return {label:L(pr[0]+" 个十和 "+pr[1]+" 个一",
                     pr[0]+" tens and "+pr[1]+" ones"),
@@ -227,14 +229,14 @@ function mathsQuestion(kind,level){
   var amax=[50,80,100][level];
   if(kind==="add100"){
    do{a=11+rand(amax-11);b=5+rand(45);}while(a+b>amax||(a%10)+(b%10)>9);
-   ans=a+b;
+   ans=a+b;meta.op="add";meta.a=a;meta.b=b;
    html='<div style="font-size:5vw;font-weight:bold">'+a+" ➕ "+b+" = ?</div>";
    sayZh=a+" 加 "+b+" 等于几？";
    sayEn=numEn(a)+" plus "+numEn(b)+" equals?";
    narr=[{n:a},"plus",{n:b},"equals-what"];
   }else{
    do{a=21+rand(amax-20);b=5+rand(45);}while(b>=a||(a%10)<(b%10));
-   ans=a-b;
+   ans=a-b;meta.op="sub";meta.a=a;meta.b=b;
    html='<div style="font-size:5vw;font-weight:bold">'+a+" ➖ "+b+" = ?</div>";
    sayZh=a+" 减 "+b+" 等于几？";
    sayEn=numEn(a)+" take away "+numEn(b)+" equals?";
@@ -252,7 +254,7 @@ function mathsQuestion(kind,level){
    var qh=1+rand(12),qm=pick(["00","15","30","45"]),qv=qh+":"+qm;
    if(qopts.indexOf(qv)<0)qopts.push(qv);
   }
-  return {html:html,ans:ans,options:shuffle(qopts),sayZh:sayZh,sayEn:sayEn,
+  return {meta:meta,html:html,ans:ans,options:shuffle(qopts),sayZh:sayZh,sayEn:sayEn,
    ansSay:clockSayEn(qhour,qminute),narr:["what-time"],
    ansNarrZh:[{n:qhour},qminute===15?"quarter-past":"quarter-to"],
    ansNarrEn:qminute===15?["quarter-past",{n:qhour}]:
@@ -266,6 +268,8 @@ function mathsQuestion(kind,level){
   var changeMode=level===2&&total<100&&Math.random()<0.5;
   var pay=total<50?50:100;
   ans=changeMode?pay-total:total;
+  meta.op=changeMode?"shop-change":"shop-total";
+  meta.p1=p1;meta.p2=p2;meta.total=total;meta.pay=pay;
   html='<div style="font-size:3.4vw">'+items[0][0]+" "+p1+"p &nbsp;+&nbsp; "+
    items[1][0]+" "+p2+"p</div><div>"+
    LB("买一个"+items[0][2]+"和一个"+items[1][2]+
@@ -282,7 +286,7 @@ function mathsQuestion(kind,level){
    {n:p2},"pence"];
   if(changeMode)shopNarr=shopNarr.concat(["shop-pay",{n:pay},"pence","shop-change"]);
   else shopNarr.push("shop-total");
-  return {html:html,ans:ans,options:penceOptions(ans),
+  return {meta:meta,html:html,ans:ans,options:penceOptions(ans),
    sayZh:sayZh,sayEn:sayEn,ansSay:ans+" pence",
    narr:shopNarr,ansNarr:[{n:ans},"pence"]};
  }
@@ -292,7 +296,7 @@ function mathsQuestion(kind,level){
   var d=ans+pick([-3,-2,-1,1,2,3,5]);
   if(d>=0&&set.indexOf(d)<0)set.push(d);
  }
- return {html:html,ans:ans,options:shuffle(set),sayZh:sayZh,sayEn:sayEn,ansSay:numEn(ans),
+ return {meta:meta,html:html,ans:ans,options:shuffle(set),sayZh:sayZh,sayEn:sayEn,ansSay:numEn(ans),
   narr:narr,ansNarr:ansNarr};
 }
 function visualSum(a,b,op){
@@ -311,8 +315,8 @@ function clockSvg(hour,minute){
  }
  return '<svg viewBox="0 0 200 200" style="width:26vh;height:26vh">'+
   '<circle cx="100" cy="100" r="96" fill="#fff" stroke="#27408f" stroke-width="7"/>'+nums+
-  '<line x1="100" y1="100" x2="100" y2="52" stroke="#223" stroke-width="9" stroke-linecap="round" transform="rotate('+ha+' 100 100)"/>'+
-  '<line x1="100" y1="100" x2="100" y2="30" stroke="#ef5da8" stroke-width="6" stroke-linecap="round" transform="rotate('+ma+' 100 100)"/>'+
+  '<line class="clock-hour-hand" x1="100" y1="100" x2="100" y2="52" stroke="#223" stroke-width="9" stroke-linecap="round" transform="rotate('+ha+' 100 100)"/>'+
+  '<line class="clock-minute-hand" x1="100" y1="100" x2="100" y2="30" stroke="#ef5da8" stroke-width="6" stroke-linecap="round" transform="rotate('+ma+' 100 100)"/>'+
   '<circle cx="100" cy="100" r="8" fill="#223"/></svg>';
 }
 function buildMathsGame(scr,kind,round,score){
@@ -363,10 +367,9 @@ function buildMathsGame(scr,kind,round,score){
     misses++;
     if(misses>=2)eliminateOneWrong(optBtns,function(x){
      return x.dataset.value===String(q.ans);},b);
-    var hint=mathsHint(kind);
+    var hint=mathsHint(kind,q);
     hintSpeak(fb,hint[0],hint[1],hint[2]);
-    if(kind==="count"||kind.indexOf("add")===0||kind.indexOf("sub")===0)
-     qd.style.outline=".5vw solid #ffd166";
+    fb.innerHTML+=mathsDemo(kind,q,qd);
    }
   });
   row.appendChild(b);
@@ -375,16 +378,96 @@ function buildMathsGame(scr,kind,round,score){
  setTimeout(sayQuestion,450);
 }
 
-/* Concrete maths hint per game kind (v2.3): [phraseKey, zh, en]. */
-function mathsHint(kind){
+/* Concrete maths hint per OPERATION (v2.4): subtraction must never
+   get the addition count-on advice. [phraseKey, zh, en]. */
+function mathsHint(kind,q){
+ var op=q&&q.meta?q.meta.op:null;
+ if(op==="sub"||kind==="sub10"||kind==="sub100")return ["hint-take-away",
+  "把拿走的划掉，再数一数剩下的",
+  "Cross out the ones you take away, then count what is left"];
+ if(op==="shop-change")return ["hint-shop-change",
+  "从价格开始，往上数到你付的钱",
+  "Count up from the price to the money you paid"];
+ if(op==="shop-total"||kind==="shop")return ["hint-shop-total",
+  "把两个价格加起来","Add the two prices together"];
  if(kind==="count")return ["hint-count-slow",
   "用手指一个一个慢慢数","Count them slowly, one by one"];
  if(kind==="place")return ["hint-tens-first",
   "先看几个十，再看几个一","Look at the tens first, then the ones"];
  if(kind==="clock"||kind==="clockq")return ["hint-clock-hands",
   "短针指着几，就是几点","The short hand tells the hour"];
- if(kind==="compare"||kind==="num100")return ["hint-tens-first",
+ if(kind==="compare")return ["hint-tens-first",
   "先看十位，十位大的数更大","Look at the tens first. More tens means bigger"];
+ if(kind==="num100")return ["hint-listen-tens",
+  "听一听有几个十、几个一","Listen for the tens and the ones"];
+ if(kind==="coins")return ["hint-coins-big",
+  "从最大的硬币开始，一个一个加",
+  "Start with the biggest coin and add them one by one"];
+ if(kind==="shapes")return ["hint-shape-sides",
+  "数一数它有几条边","Count how many sides it has"];
  return ["hint-count-on",
   "从大数开始，往后数","Start with the bigger number and count on"];
+}
+/* Question-specific visual demonstration shown on first miss (v2.4).
+   Returns HTML to append under the hint and/or highlights parts of
+   the question element qd. */
+function mathsDemo(kind,q,qd){
+ var m=(q&&q.meta)||{},html="";
+ function dots(n,e,cross){
+  var s2="";for(var i=0;i<n;i++)
+   s2+='<span style="'+(cross&&i>=n-cross?
+    "opacity:.3;text-decoration:line-through":"")+'">'+e+"</span>";
+  return s2;
+ }
+ if(m.op==="sub"&&typeof m.a==="number"){
+  if(m.a<=20){
+   html='<div class="hint-demo" style="font-size:2.6vw">'+
+    dots(m.a,"🍎",m.b)+"</div>";
+  }else{
+   var rods="",ones="";
+   for(var i=0;i<Math.floor(m.a/10);i++)
+    rods+='<span style="'+(i>=Math.floor(m.a/10)-Math.floor(m.b/10)?
+     "opacity:.3;text-decoration:line-through":"")+'">🟦</span>';
+   for(var j=0;j<m.a%10;j++)
+    ones+='<span style="'+(j>=m.a%10-(m.b%10)?
+     "opacity:.3;text-decoration:line-through":"")+'">🟠</span>';
+   html='<div class="hint-demo" style="font-size:2.4vw">'+rods+" "+ones+"</div>";
+  }
+ }else if(m.op==="add"&&typeof m.a==="number"&&m.a+m.b<=30){
+  var big=Math.max(m.a,m.b),small=Math.min(m.a,m.b);
+  html='<div class="hint-demo" style="font-size:2.6vw">'+
+   '<span style="outline:.4vw solid #ffd166;border-radius:1vw;padding:0 .6vw">'+
+   dots(big,"⭐",0)+"</span> ➕ "+dots(small,"⭐",0)+"</div>";
+ }else if(m.op==="shop-change"){
+  var steps=[],v=m.total;
+  while(v<m.pay){v=Math.min(m.pay,v+10);steps.push(v);}
+  html='<div class="hint-demo" style="font-size:2.6vw">🪙 '+m.total+"p"+
+   steps.map(function(x){return " ➡️ "+x+"p";}).join("")+"</div>";
+ }else if(m.op==="shop-total"){
+  html='<div class="hint-demo" style="font-size:2.6vw">🪙 '+m.p1+"p ➕ "+
+   m.p2+"p = ❓</div>";
+ }
+ if(qd){
+  if(kind==="place"){
+   var t=qd.querySelector(".demo-tens"),o=qd.querySelector(".demo-ones");
+   if(t)t.style.outline=".45vw solid #3d8bfd";
+   if(o)o.style.outline=".45vw solid #ff8c42";
+  }else if(kind==="clock"||kind==="clockq"){
+   var hh=qd.querySelector(".clock-hour-hand");
+   var mm=qd.querySelector(".clock-minute-hand");
+   if(hh){hh.setAttribute("stroke","#e63946");hh.setAttribute("stroke-width","13");}
+   if(mm)mm.setAttribute("stroke-width","9");
+  }else if(kind==="compare"){
+   qd.querySelectorAll(".demo-cmp").forEach(function(e2){
+    e2.style.outline=".45vw solid #ffd166";e2.style.borderRadius="1vw";});
+  }else if(kind==="coins"){
+   var coins=qd.querySelectorAll(".demo-coin"),best=null;
+   coins.forEach(function(c){
+    if(!best||+c.dataset.v>+best.dataset.v)best=c;});
+   if(best)best.style.outline=".5vw solid #ffd166";
+  }else{
+   qd.style.outline=".5vw solid #ffd166";
+  }
+ }
+ return html;
 }

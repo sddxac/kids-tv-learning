@@ -1416,6 +1416,89 @@ setTimeout(async () => {
       return fs.existsSync(f)&&fs.statSync(f).size>1000;
     })));
 
+
+  /* ---- v2.4 fixes ---- */
+  // 1. progression regression: master set1 -> set2 opens -> set1
+  //    accuracy tanks -> master set2 -> set3 still opens
+  w.store.set('ktv-unlock-all', false);
+  w.store.set('ktv-unlocked-sets', 0);
+  w.store.set('ktv-phonics-migrated', 0);
+  w.progress.played.items = {};
+  w.SOUND_SETS[0].sounds.slice(0,3).forEach(x=>{
+    w.recordResult('sound:'+x[0], true);
+    w.recordResult('sound:'+x[0], true);
+  });
+  assert('v2.4 regression: mastering set1 opens set2',
+    w.unlockedSetCount()===2);
+  for(let i=0;i<30;i++) w.SOUND_SETS[0].sounds.forEach(x=>
+    w.recordResult('sound:'+x[0], false));
+  assert('v2.4 regression: set1 accuracy drop keeps set2 open',
+    w.unlockedSetCount()>=2 && !w.setMastered(0));
+  w.SOUND_SETS[1].sounds.slice(0,3).forEach(x=>{
+    w.recordResult('sound:'+x[0], true);
+    w.recordResult('sound:'+x[0], true);
+  });
+  assert('v2.4 regression: mastering set2 opens set3 despite set1 drop',
+    w.unlockedSetCount()===3);
+  // 2. maths hints per operation: subtraction never count-on
+  let subHintOk=true, shopHintOk=true, demoOk=true;
+  for(let i=0;i<60;i++){
+    for(const k of ['sub10','sub100','mix20']){
+      const q=w.mathsQuestion(k,2), h=w.mathsHint(k,q);
+      if(q.meta.op==='sub' && (h[0]==='hint-count-on' ||
+         /count on|往后数/.test(h[1]+h[2]))) subHintOk=false;
+      if(q.meta.op==='add' && h[0]!=='hint-count-on') subHintOk=false;
+    }
+    const sq=w.mathsQuestion('shop',2), sh=w.mathsHint('shop',sq);
+    if(sq.meta.op==='shop-change' && sh[0]!=='hint-shop-change') shopHintOk=false;
+    if(sq.meta.op==='shop-total' && sh[0]!=='hint-shop-total') shopHintOk=false;
+    const dq=w.mathsQuestion('sub10',1);
+    const demo=w.mathsDemo('sub10',dq,null);
+    if(!demo.includes('hint-demo') || (dq.meta.b>0 && !demo.includes('line-through'))) demoOk=false;
+    const cq=w.mathsQuestion('shop',2);
+    if(cq.meta.op==='shop-change' &&
+       !w.mathsDemo('shop',cq,null).includes('➡️')) demoOk=false;
+  }
+  assert('v2.4 subtraction hint is take-away, never count-on', subHintOk);
+  assert('v2.4 shop total/change hints distinguished', shopHintOk);
+  assert('v2.4 visual demos: crossed-out objects / change steps', demoOk);
+  // place/clock/compare demo highlights
+  w.showScreen('maths-place', s2=>w.buildMathsGame(s2,'place',0,0));
+  const pq=w.mathsQuestion('place',1);
+  const pqd=d.createElement('div'); pqd.innerHTML=pq.html; d.body.appendChild(pqd);
+  w.mathsDemo('place',pq,pqd);
+  assert('v2.4 place demo highlights tens and ones separately',
+    pqd.querySelector('.demo-tens').style.outline.includes('solid') &&
+    pqd.querySelector('.demo-ones').style.outline.includes('solid'));
+  pqd.remove();
+  const ckq=w.mathsQuestion('clock',1);
+  const ckd=d.createElement('div'); ckd.innerHTML=ckq.html; d.body.appendChild(ckd);
+  w.mathsDemo('clock',ckq,ckd);
+  assert('v2.4 clock demo highlights hour hand',
+    ckd.querySelector('.clock-hour-hand').getAttribute('stroke')==='#e63946');
+  ckd.remove();
+  // new hint clips bundled
+  const newHints=['hint-take-away','hint-shop-total','hint-shop-change',
+    'hint-coins-big','hint-shape-sides','hint-listen-tens'];
+  assert('v2.4 new hint clips bundled zh+en', newHints.every(k=>
+    ['zh','en'].every(lang=>{
+      const f=audioDir+'m-'+k+'-'+lang+'.mp3';
+      return fs.existsSync(f)&&fs.statSync(f).size>1000;
+    })));
+  // 3. disabled options excluded from focus; focus moves off eliminated
+  w.showScreen('maths-add10', s2=>w.buildMathsGame(s2,'add10',0,0));
+  let fOpts=[...d.querySelectorAll('.option')];
+  const wrongBtn24=fOpts[0];
+  wrongBtn24.classList.add('wrong');
+  const elimTarget=fOpts[1];
+  w.setFocus(elimTarget);
+  const didElim2=w.eliminateOneWrong(fOpts, x=>x===fOpts[2], wrongBtn24);
+  assert('v2.4 eliminated option disabled + out of focusables',
+    didElim2 && elimTarget.disabled &&
+    !w.focusables().includes(elimTarget));
+  assert('v2.4 focus moved off eliminated option',
+    w.focusedEl!==elimTarget && !w.focusedEl.disabled);
+
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {
     runScripts: 'dangerously', url: 'https://kids.local/index.html',
