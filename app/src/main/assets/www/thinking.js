@@ -588,7 +588,7 @@ function buildThinkGame(scr,kind,round,score){
   row.appendChild(makeBtn(thinkL("换个游戏","Another game"),"blue",
    function(){goBack();}));
   c.appendChild(row);scr.appendChild(c);
-  celebrate(Math.max(1,score),"");
+  celebrate(Math.max(1,score),"","think-"+kind);
   thinkSpeak("小脑筋转得真快！你答对了"+score+"题",
    "Great thinking! You got "+score+" right!",
    ["great-thinking","you-got",{n:score},"right-answers"]);
@@ -616,7 +616,7 @@ function buildThinkGame(scr,kind,round,score){
   b.addEventListener("click",function(){
    if(answered)return;
    if(String(value)===String(q.ans)){
-    answered=true;b.classList.add("correct");sndCorrect();addStars(1);
+    answered=true;b.classList.add("correct");sndCorrect();addStars(1,"think-"+kind);
     fb.innerHTML="🎉 "+thinkLB("答对啦！"+(q.explain||""),
      "Well done! "+(q.explainEn||""));
     var eZh=["correct"].concat(q.explainNarrZh||q.explainNarr||[]);
@@ -679,12 +679,12 @@ function buildMemory(scr,pairs){
     if(open[0].dataset.icon===open[1].dataset.icon){
      setTimeout(function(){
       open.forEach(function(x){x.classList.add("done");});
-      open=[];matched++;lock=false;sndCorrect();addStars(1);
+      open=[];matched++;lock=false;sndCorrect();addStars(1,"think-memory");
       status.textContent="🎉 "+thinkL(
        "找到 "+matched+" / "+pairs+" 对",
        "Found "+matched+" / "+pairs+" pairs");
       if(matched===pairs){
-       celebrate(3,"");
+       celebrate(3,"","think-memory");
        status.textContent="🏆 "+thinkL(
         "全部找到啦！你用了 "+moves+" 次，太厉害了！",
         "You found them all in "+moves+" moves. Amazing!");
@@ -743,7 +743,7 @@ function buildMaze(scr,level){
  }
  var walls={};
  wallList.forEach(function(w){walls[w[0]+","+w[1]]=true;});
- var px=0,py=0,gx=W-1,gy=H-1,steps=0;
+ var px=0,py=0,gx=W-1,gy=H-1,steps=0,done=false;
  var grid=el("div","");grid.id="maze";
  grid.style.gridTemplateColumns="repeat("+W+","+cellW+"vw)";
  var cells={};
@@ -765,6 +765,7 @@ function buildMaze(scr,level){
   });
  }
  function tryMove(dx,dy){
+  if(done)return;
   var nx=px+dx,ny=py+dy;
   if(nx<0||ny<0||nx>=W||ny>=H||walls[nx+","+ny]){
    sndWrong();
@@ -775,7 +776,8 @@ function buildMaze(scr,level){
   }
   px=nx;py=ny;steps++;sndMove();draw();
   if(px===gx&&py===gy){
-   celebrate(3,"");
+   done=true;
+   celebrate(3,"","think-maze");
    status.textContent="🏆 "+thinkL(
     "小兔子吃到胡萝卜啦！你走了 "+steps+" 步",
     "The rabbit got the carrot in "+steps+" steps!");
@@ -806,7 +808,7 @@ function buildMaze(scr,level){
  pad.appendChild(makeBtn("➡","blue small",function(){tryMove(1,0);}));
  pad.appendChild(makeBtn(thinkL("重新开始","Start again"),"ghost small",
   function(){
-   px=0;py=0;steps=0;draw();registerKey();
+   px=0;py=0;steps=0;done=false;draw();registerKey();
    status.textContent=thinkL("小兔子出发啦！","Off goes the rabbit!");
   }));
  scr.appendChild(grid);scr.appendChild(status);scr.appendChild(pad);

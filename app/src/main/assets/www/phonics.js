@@ -30,6 +30,28 @@ var CVC_WORDS=[
  ["win","🏆"],["yam","🍠"],["zip","🤐"],["zoo","🦁"]
 ];
 var TRICKY_WORDS=["the","to","I","no","go","into","he","she","we","me","be","was"];
+/* v1.7 Listen & Choose fairness: two graphemes conflict if they make the
+   same sound (c/k/ck, f/ff, l/ll, s/ss, z/zz via the pronunciation field),
+   if one sound contains the other (x=/ks/, qu=/kw/, er~ur), or if either
+   example word contains the other's grapheme (target t vs "cat").
+   Distractors that conflict with the target are never offered, so only
+   one option can contain the target sound. */
+var SOUND_EXTRA_CONFLICTS=[["x","s"],["x","ss"],["x","c"],["x","k"],["x","ck"],
+ ["qu","c"],["qu","k"],["qu","ck"],["qu","w"],["er","ur"]];
+function soundsConflict(a,b){
+ if(a[0]===b[0])return true;
+ if(a[1]===b[1])return true;
+ for(var i=0;i<SOUND_EXTRA_CONFLICTS.length;i++){
+  var p=SOUND_EXTRA_CONFLICTS[i];
+  if((p[0]===a[0]&&p[1]===b[0])||(p[0]===b[0]&&p[1]===a[0]))return true;
+ }
+ if(b[2].indexOf(a[0])>=0||a[2].indexOf(b[0])>=0)return true;
+ return false;
+}
+function listenOptions(target){
+ var pool=ALL_SOUNDS.filter(function(s){return !soundsConflict(target,s);});
+ return shuffle([target].concat(sample(pool,2)));
+}
 
 function buildPhonicsMenu(scr){
  topBar(scr,"🔤 "+L("自然拼读","Phonics"));
@@ -97,7 +119,7 @@ function buildBlendGame(scr,round,score){
   row.appendChild(makeBtn(L("再玩一次","Play again"),"green",function(){showScreen("blend",function(s){buildBlendGame(s,0,0);});}));
   row.appendChild(makeBtn(L("返回","Back"),"ghost",function(){goBack();}));
   c.appendChild(row);scr.appendChild(c);
-  celebrate(Math.max(1,score),"");
+  celebrate(Math.max(1,score),"","phonics-blend");
   playClip("great-blending","Great blending!");
   return;
  }
@@ -117,12 +139,15 @@ function buildBlendGame(scr,round,score){
  scr.appendChild(hear);
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
+ var answered=false;
  options.forEach(function(o){
   var b=el("button","option focusable");
   b.innerHTML='<span style="font-size:4vw">'+o[1]+'</span><span>'+esc(o[0])+"</span>";
   b.addEventListener("click",function(){
+   if(answered)return;
    if(o[0]===target[0]){
-    b.classList.add("correct");sndCorrect();addStars(1);
+    answered=true;
+    b.classList.add("correct");sndCorrect();addStars(1,"phonics-blend");
     fb.textContent="🎉 "+L("太棒了！","Yes!")+" "+target[0]+"!";
     playClipSeq(["yes","word-"+target[0]],"Yes! "+target[0]);
     setTimeout(function(){showScreen("blend",function(s){buildBlendGame(s,round+1,score+1);});},1500);
@@ -149,15 +174,14 @@ function buildListenGame(scr,round,score){
   row.appendChild(makeBtn(L("再玩一次","Play again"),"green",function(){showScreen("listen",function(s){buildListenGame(s,0,0);});}));
   row.appendChild(makeBtn(L("返回","Back"),"ghost",function(){goBack();}));
   c.appendChild(row);scr.appendChild(c);
-  celebrate(Math.max(1,score),"");
+  celebrate(Math.max(1,score),"","phonics-listen");
   playClip("super-listening","Super listening!");
   return;
  }
  gameHeader(scr,"👂 "+L("听音选图","Listen & Choose"),round,total,score);
  var target=pick(ALL_SOUNDS);
- var others=sample(ALL_SOUNDS.filter(function(s){return s[0]!==target[0];}),2);
- var options=shuffle([target].concat(others));
- scr.appendChild(el("div","question",LB("哪个图片是这个声音开头的？","Which picture starts with this sound?")));
+ var options=listenOptions(target);
+ scr.appendChild(el("div","question",LB("哪个单词里有这个声音？","Which word has this sound?")));
  var hear=el("div","row");hear.style.justifyContent="center";hear.style.marginBottom="2vh";
  hear.appendChild(makeBtn("🔊 "+L("再听一次","Hear it again"),"purple",function(){
   playClip("pure-"+target[0],target[1]+". "+target[1]);
@@ -165,13 +189,16 @@ function buildListenGame(scr,round,score){
  scr.appendChild(hear);
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
+ var answered=false;
  options.forEach(function(o){
   var b=el("button","option focusable");
   b.innerHTML='<span style="font-size:4.4vw">'+o[3]+'</span><span class="sub">'+esc(o[2])+"</span>";
   b.addEventListener("click",function(){
+   if(answered)return;
    if(o[0]===target[0]){
-    b.classList.add("correct");sndCorrect();addStars(1);
-    fb.textContent="🎉 Yes! "+target[0]+" is for "+target[2]+"!";
+    answered=true;
+    b.classList.add("correct");sndCorrect();addStars(1,"phonics-listen");
+    fb.textContent="🎉 Yes! "+target[2]+" has "+target[0]+"!";
     playClipSeq(["yes","sound-"+target[0]],"Yes! "+target[0]+" is for "+target[2]);
     setTimeout(function(){showScreen("listen",function(s){buildListenGame(s,round+1,score+1);});},1700);
    }else{

@@ -141,7 +141,7 @@ function buildMathsGame(scr,kind,round,score){
   row.appendChild(makeBtn(L("再玩一次","Play again"),"green",function(){showScreen("maths-"+kind,function(s){buildMathsGame(s,kind,0,0);});}));
   row.appendChild(makeBtn(L("换个游戏","Another game"),"blue",function(){goBack();}));
   c.appendChild(row);scr.appendChild(c);
-  celebrate(Math.max(1,score),"");
+  celebrate(Math.max(1,score),"","maths-"+kind);
   narrate(["great-job","you-got",{n:score},"right-answers"],["great-job","you-got",{n:score},"right-answers"],
    "太棒了！你答对了"+score+"题","Great job! You got "+score+" right!");
   return;
@@ -162,7 +162,7 @@ function buildMathsGame(scr,kind,round,score){
   b.addEventListener("click",function(){
    if(answered)return;
    if(String(value)===String(q.ans)){
-    answered=true;b.classList.add("correct");sndCorrect();addStars(1);
+    answered=true;b.classList.add("correct");sndCorrect();addStars(1,"maths-"+kind);
     fb.textContent="🎉 "+L("答对啦！","Correct!")+" "+(q.ansSay||"");
     var aZh=["correct","answer-is"].concat(q.ansNarrZh||q.ansNarr||[]);
     var aEn=["correct","answer-is"].concat(q.ansNarrEn||q.ansNarr||[]);

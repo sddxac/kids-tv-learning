@@ -134,8 +134,10 @@ function buildOfflineReader(scr,bookIdx,page,zhOn){
  wrap.appendChild(left);wrap.appendChild(right);
  scr.appendChild(wrap);
  function goPage(n){sndFlip();showScreen("reader-offline",function(s){buildOfflineReader(s,bookIdx,n,zhOn);});}
+ var finished=false;
  function finishBook(){
-  celebrate(2,"");
+  if(finished)return;finished=true;
+  celebrate(2,"","book-offline-"+bookIdx);
   showModal("📖 "+L("读完啦！你真棒！","The End! Well done!"),[
    {label:L("再读一次","Read again"),"cls":"green",fn:function(){showScreen("reader-offline",function(s){buildOfflineReader(s,bookIdx,0,zhOn);});}},
    {label:L("选别的书","Choose another"),"cls":"blue",fn:function(){goBack();}}]);
@@ -399,8 +401,10 @@ function buildOnlineReader(scr,book,page){
   wrap.appendChild(right);
   body.appendChild(wrap);
   function goPage(n){sndFlip();showScreen("reader-online",function(s){buildOnlineReader(s,book,n);});}
+  var finished=false;
   function finishBook(){
-   celebrate(2,"");
+   if(finished)return;finished=true;
+   celebrate(2,"","book-online");
    showModal("📖 "+L("读完啦！","The End!")+"\n《"+book.title+"》",[
     {label:L("再读一次","Read again"),"cls":"green",fn:function(){showScreen("reader-online",function(s){buildOnlineReader(s,book,0);});}},
     {label:L("选别的书","Choose another"),"cls":"blue",fn:function(){goBack();}}]);

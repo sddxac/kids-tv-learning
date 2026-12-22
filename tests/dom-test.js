@@ -539,6 +539,84 @@ setTimeout(async () => {
     d.querySelector('#modal').classList.contains('show') &&
     d.querySelector('#reader-text').textContent.includes('Mia smiles'));
   w.closeModal(); w.cancelAutoTurn(); w.stopSpeak();
+  /* ---- v1.7: listen prompt, distractor fairness, double-tap, star cap ---- */
+  w.progress.stars = 0; w.progress.starDays = { date: '', counts: {} };
+  w.saveProgress();
+  assert('every example word contains its grapheme',
+    w.ALL_SOUNDS.every(s => s[2].includes(s[0])));
+  let listenFair = true;
+  for (const target of w.ALL_SOUNDS) {
+    for (let i = 0; i < 200; i++) {
+      const opts = w.listenOptions(target);
+      if (opts.length !== 3) listenFair = false;
+      if (opts.filter(o => o !== target)
+          .some(o => w.soundsConflict(target, o))) listenFair = false;
+    }
+  }
+  assert('listen distractors never share target sound x9800', listenFair);
+  const byG = g => w.ALL_SOUNDS.find(s => s[0] === g);
+  assert('c excludes k/ck/x/qu', ['k','ck','x','qu']
+    .every(g => w.soundsConflict(byG('c'), byG(g))));
+  assert('s excludes ss/x', ['ss','x']
+    .every(g => w.soundsConflict(byG('s'), byG(g))));
+  w.showScreen('listen', s => w.buildListenGame(s, 0, 0));
+  assert('listen prompt asks which word has this sound',
+    d.body.textContent.includes('Which word has this sound?') &&
+    d.body.textContent.includes('哪个单词里有这个声音') &&
+    !d.body.textContent.includes('starts with this sound'));
+  // double-tap listen: click until correct, then hammer all options
+  let starsBefore = w.progress.stars;
+  const listenOpts = [...d.querySelectorAll('.option')];
+  for (const b of listenOpts) { b.click(); if (w.progress.stars > starsBefore) break; }
+  listenOpts.forEach(b => { b.click(); b.click(); });
+  assert('listen double-tap = 1 star only', w.progress.stars === starsBefore + 1);
+  await wait(1900); /* let the single advance happen */
+  assert('listen advanced exactly one round',
+    d.body.textContent.includes('Score: 1') || d.body.textContent.includes('得分: 1') ||
+    d.body.textContent.includes('得分：1') || /Score. 1/.test(d.body.textContent));
+  // double-tap blend
+  w.showScreen('blend', s => w.buildBlendGame(s, 0, 0));
+  const letters = [...d.querySelectorAll('.question span')]
+    .map(e => e.textContent.trim()).filter(s => /^[a-z]$/.test(s)).join('');
+  const blendOpts = [...d.querySelectorAll('.option')];
+  const correctBtn = blendOpts.find(b => b.textContent.includes(letters));
+  starsBefore = w.progress.stars;
+  correctBtn.click(); correctBtn.click();
+  blendOpts.forEach(b => b.click());
+  assert('blend double-tap = 1 star only', w.progress.stars === starsBefore + 1);
+  await wait(1700);
+  // star cap: 16/day/game, partial award, other games unaffected, note shown
+  starsBefore = w.progress.stars;
+  assert('cap awards at most 16', w.addStars(20, 'test-game') === 16);
+  assert('cap blocks further stars same game/day',
+    w.addStars(5, 'test-game') === 0 &&
+    w.progress.stars === starsBefore + 16);
+  assert('cap note shown', !!d.querySelector('#star-cap-note'));
+  assert('other game still earns', w.addStars(1, 'other-game') === 1);
+  // next day reset (stored date in the past)
+  w.progress.starDays.date = '2000-1-1'; w.saveProgress();
+  assert('cap resets next day', w.addStars(3, 'test-game') === 3 &&
+    w.progress.starDays.date === w.starToday());
+  // migration: old progress format loads with stars kept + starDays added
+  const dom2 = new JSDOM(html, {
+    runScripts: 'dangerously', url: 'https://kids.local/index.html',
+    pretendToBeVisual: true, virtualConsole: vc,
+    beforeParse(win) {
+      win.localStorage.setItem('ktv-progress',
+        JSON.stringify({ stars: 42, played: {} }));
+      win.localStorage.setItem('ktv-lang', JSON.stringify('en'));
+      win.localStorage.setItem('ktv-rate', JSON.stringify('slow'));
+    }
+  });
+  await wait(300);
+  assert('migration keeps stars + adds starDays',
+    dom2.window.progress.stars === 42 &&
+    !!dom2.window.progress.starDays &&
+    typeof dom2.window.progress.starDays.counts === 'object');
+  assert('migration keeps language + rate',
+    dom2.window.langMode() === 'en' &&
+    dom2.window.speechRate() === 0.8);
+  dom2.window.close();
   w.nativeBridge = null;
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
