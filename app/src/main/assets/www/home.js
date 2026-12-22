@@ -80,24 +80,34 @@ function buildHome(scr){
 /* STICKERS + nextSticker() live in index.html (addStars needs them). */
 function buildStickers(scr){
  topBar(scr,"🏆 "+L("我的贴纸","My Stickers"));
- scr.appendChild(el("p","subtitle",LB("你已经集了 ⭐ "+progress.stars+" 颗星星！答对题目就能得星星，星星越多贴纸越多。","You have ⭐ "+progress.stars+" stars! Answer questions to earn more stars and stickers.")));
- var grid=el("div","grid");
- STICKERS.forEach(function(s){
-  var unlocked=progress.stars>=s[0];
-  var b=el("button","sound-card focusable");
-  b.style.width="16.5vw";b.style.height="24vh";
-  if(!unlocked)b.style.opacity="0.45";
-  b.innerHTML='<div class="e" style="font-size:4.4vw">'+(unlocked?s[1]:"🔒")+'</div>'+
-   '<div class="w">'+L(s[2],s[3])+"</div>"+
-   '<div class="w" style="color:#888">⭐ '+s[0]+"</div>";
-  b.addEventListener("click",function(){
-   sndPop();
-   if(unlocked)speakMode("这是"+s[2]+"贴纸，你真棒！","This is the "+s[3]+" sticker. Well done!");
-   else speakMode("集满"+s[0]+"颗星星就能解锁"+s[2],"Collect "+s[0]+" stars to unlock the "+s[3]+".");
+ var unlockedCount=STICKERS.filter(function(s){return progress.stars>=s[0];}).length;
+ scr.appendChild(el("p","subtitle",LB(
+  "你已经集了 ⭐ "+progress.stars+" 颗星星，解锁了 "+unlockedCount+" / "+STICKERS.length+" 张贴纸！",
+  "You have ⭐ "+progress.stars+" stars and "+unlockedCount+" / "+STICKERS.length+" stickers!")));
+ var wrap=el("div","grow");wrap.style.overflowY="auto";
+ STICKER_ALBUMS.forEach(function(album,ai){
+  var head=el("div","badge",LB(album[0],album[1]));
+  head.style.cssText="display:inline-block;margin:1vh 0";
+  wrap.appendChild(head);
+  var grid=el("div","grid");grid.className="grid sticker-album";
+  STICKERS.filter(function(s){return s[4]===ai;}).forEach(function(s){
+   var unlocked=progress.stars>=s[0];
+   var b=el("button","sound-card focusable sticker-card");
+   b.style.width="15.5vw";b.style.height="21vh";
+   if(!unlocked)b.style.opacity="0.45";
+   b.innerHTML='<div class="e" style="font-size:4vw">'+(unlocked?s[1]:"🔒")+'</div>'+
+    '<div class="w">'+L(s[2],s[3])+"</div>"+
+    '<div class="w" style="color:#888">⭐ '+s[0]+"</div>";
+   b.addEventListener("click",function(){
+    sndPop();
+    if(unlocked)speakMode("这是"+s[2]+"贴纸，你真棒！","This is the "+s[3]+" sticker. Well done!");
+    else speakMode("集满"+s[0]+"颗星星就能解锁"+s[2],"Collect "+s[0]+" stars to unlock the "+s[3]+".");
+   });
+   grid.appendChild(b);
   });
-  grid.appendChild(b);
+  wrap.appendChild(grid);
  });
- scr.appendChild(grid);
+ scr.appendChild(wrap);
 }
 function parentGate(){
  var a=6+rand(7),b=5+rand(8),ans=a+b;
@@ -115,8 +125,8 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v1.9</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v1.9</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v2.0</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v2.0</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],

@@ -62,6 +62,9 @@ var WHY_CARDS=[
  ["交通与科技","🚀","火箭为什么能飞到太空？","火箭向下喷出高速的气体，气体反过来把火箭向上推。推力足够大，就能冲出地球，飞到太空。","你知道哪位宇航员？","Why can rockets fly into space?","A rocket blasts hot gas downwards very fast, and the gas pushes the rocket upwards. If the push is strong enough, the rocket can leave Earth and fly into space.","Which astronaut do you know?"],
  ["交通与科技","🌉","桥为什么不会塌？","桥的形状和材料经过仔细计算，能把重量分散到桥墩上。拱桥和斜拉桥都是很聪明的结构，能撑起很重的车。","你走过最长的桥是哪座？","Why do bridges not fall down?","Engineers work out the shape and materials of a bridge very carefully, so the weight spreads onto the piers. Arch bridges and cable bridges are clever shapes that can hold very heavy cars.","What is the longest bridge you have walked over?"]
 ];
+/* v2.0 quiz: one two-option question per card, answer tied to card text.
+   [qZh, correctZh, wrongZh, qEn, correctEn, wrongEn] */
+var WHY_QUIZ=[["天空为什么是蓝色的？", "蓝色的光被空气散得到处都是", "天空被涂成了蓝色", "Why is the sky blue?", "Blue light is scattered everywhere by the air", "The sky is painted blue"], ["彩虹是怎么来的？", "阳光被小水滴分成七种颜色", "彩虹是一座桥", "How is a rainbow made?", "Sunlight splits into seven colours in water drops", "A rainbow is a bridge"], ["月亮为什么有时圆有时弯？", "我们看到的亮面大小不一样", "月亮自己会变形状", "Why does the Moon change shape?", "We see different amounts of its bright side", "The Moon changes its own shape"], ["星星为什么一闪一闪？", "流动的空气把星光晃来晃去", "星星在眨眼睛", "Why do stars twinkle?", "Moving air wobbles the starlight", "Stars are blinking"], ["太阳为什么从东边升起？", "是地球在慢慢转动", "太阳绕着地球跑", "Why does the Sun rise in the east?", "The Earth is slowly turning", "The Sun runs around the Earth"], ["云为什么会下雨？", "小水滴太重，空气托不住", "云伤心哭了", "Why does a cloud make rain?", "The drops get too heavy to float", "The cloud is crying"], ["为什么先闪电后打雷？", "光比声音跑得快得多", "雷声迷路了", "Why lightning before thunder?", "Light travels much faster than sound", "The thunder got lost"], ["为什么有春夏秋冬？", "地球斜着身子绕太阳转", "太阳冬天去睡觉", "Why are there seasons?", "Earth leans as it travels around the Sun", "The Sun sleeps in winter"], ["小鸟为什么会飞？", "翅膀推空气，身体又轻", "小鸟有魔法", "Why can birds fly?", "Wings push air and bodies are light", "Birds have magic"], ["鱼怎么在水里呼吸？", "鳃能从水里取出氧气", "鱼一直憋着气", "How do fish breathe in water?", "Gills take oxygen out of the water", "Fish hold their breath"], ["猫头鹰为什么晚上出来？", "大眼睛在黑暗中看得清", "猫头鹰白天睁不开眼", "Why do owls come out at night?", "Big eyes see well in the dark", "Owls cannot open their eyes in daytime"], ["蜜蜂为什么采蜜？", "酿蜂蜜当食物，还帮花传粉", "蜜蜂喜欢吃花瓣", "Why do bees collect nectar?", "To make honey and carry pollen", "Bees love eating petals"], ["蜘蛛为什么织网？", "网能粘住虫子当食物", "网是蜘蛛的床", "Why do spiders make webs?", "The web traps insects for food", "The web is the spider's bed"], ["青蛙为什么跳得远？", "后腿又长又壮像弹簧", "青蛙会飞", "Why can frogs jump far?", "Long strong back legs act like springs", "Frogs can fly"], ["蜗牛为什么背着壳？", "壳是保护身体的家", "壳是蜗牛的帽子", "Why does a snail carry a shell?", "It is a home that protects its body", "It is the snail's hat"], ["大熊猫为什么黑白相间？", "可能帮助它在竹林和雪地里藏起来", "大熊猫穿了黑白衣服", "Why are pandas black and white?", "It may help them hide in bamboo and snow", "Pandas wear black and white clothes"], ["心脏为什么会跳？", "把血液泵到全身", "心脏在唱歌", "Why does the heart beat?", "It pumps blood around the body", "The heart is singing"], ["为什么要刷牙？", "刷掉细菌和残渣，防蛀牙", "牙膏是甜甜的糖", "Why brush our teeth?", "To sweep away germs and stop holes", "Toothpaste is sweet sugar"], ["人为什么要睡觉？", "身体修理自己，大脑整理学习", "睡觉时不用吃饭", "Why do we sleep?", "The body repairs and the brain tidies learning", "Sleeping means no food is needed"], ["哭的时候为什么流眼泪？", "泪腺放出眼泪，还能清洗眼睛", "眼睛漏水了", "Why do tears come out?", "Tear glands let tears out to wash eyes", "The eyes are leaking"], ["骨头有什么用？", "撑起身体，保护里面的器官", "骨头是小石头", "What are bones for?", "They hold us up and protect organs", "Bones are little stones"], ["为什么会打喷嚏？", "把鼻子里的灰尘赶出去", "鼻子在笑", "Why do we sneeze?", "To blow dust out of the nose", "The nose is laughing"], ["肚子为什么会饿？", "食物燃料用完，提醒我们吃饭", "肚子想唱歌", "Why do we feel hungry?", "Food fuel runs out and reminds us to eat", "The tummy wants to sing"], ["耳朵怎么听见声音？", "空气振动敲动耳膜", "耳朵里住着小人", "How do ears hear?", "Shaking air knocks on the eardrum", "Tiny people live in ears"], ["叶子为什么是绿色的？", "叶绿素是绿色的，能抓阳光", "叶子涂了绿油漆", "Why are leaves green?", "Chlorophyll is green and catches sunlight", "Leaves are painted green"], ["花为什么那么香？", "吸引蜜蜂来传粉", "花想洗香香的澡", "Why do flowers smell sweet?", "To attract bees to carry pollen", "Flowers want a sweet bath"], ["种子怎么长成大树？", "有水和阳光，长出根和芽慢慢长大", "种子一夜就变大树", "How does a seed become a tree?", "With water and sun it grows roots and leaves", "A seed becomes a tree in one night"], ["大树下为什么凉快？", "叶子挡住阳光，水汽带走热量", "树下装了空调", "Why is it cool under a tree?", "Leaves block sun and water cools the air", "There is air conditioning under trees"], ["仙人掌为什么有刺？", "防动物吃它，还减少水分流失", "刺是仙人掌的头发", "Why does a cactus have spines?", "To stop animals eating it and save water", "Spines are the cactus's hair"], ["向日葵为什么朝着太阳？", "年轻时跟着太阳转，多晒太阳", "向日葵怕黑", "Why does a sunflower face the Sun?", "Young ones turn to get more sunlight", "Sunflowers are afraid of the dark"], ["秋天叶子为什么掉？", "树省着能量过冬", "叶子想去旅行", "Why do leaves fall in autumn?", "The tree saves energy for winter", "Leaves want to travel"], ["胡萝卜为什么长在土里？", "我们吃的是它的根，存着食物", "胡萝卜在躲猫猫", "Why do carrots grow in soil?", "We eat the root, which stores food", "Carrots are playing hide and seek"], ["冰为什么化成水？", "温度升高，冰融化了", "冰被太阳吃掉了", "Why does ice melt?", "It warms up and melts into water", "The Sun eats the ice"], ["肥皂泡为什么是圆的？", "薄膜缩到最小，球形表面最小", "泡泡最喜欢圆形", "Why are bubbles round?", "The skin pulls smallest as a ball", "Bubbles like circles best"], ["镜子为什么能照出人？", "光滑的镜面把光反射回来", "镜子里住着另一个人", "Why does a mirror show us?", "Its smooth surface bounces light back", "Another person lives in the mirror"], ["磁铁为什么能吸铁？", "磁铁周围有看不见的磁力", "磁铁上涂了胶水", "Why do magnets stick to iron?", "Invisible magnetic force pulls iron", "Magnets are covered in glue"], ["影子是怎么来的？", "身体挡住了直直走的光", "影子是黑色的衣服", "How are shadows made?", "Our body blocks light travelling straight", "A shadow is black clothing"], ["为什么用肥皂洗手？", "肥皂包住细菌，再用水冲走", "肥皂是香水", "Why wash hands with soap?", "Soap wraps germs so water washes them away", "Soap is perfume"], ["冰箱为什么能保鲜？", "里面冷，细菌活动慢，食物坏得慢", "冰箱让食物睡觉", "Why does a fridge keep food fresh?", "Cold slows germs, so food spoils slowly", "The fridge puts food to sleep"], ["气球为什么飞上天？", "里面氦气比空气轻", "气球长了翅膀", "Why does a balloon fly up?", "Helium inside is lighter than air", "The balloon grows wings"], ["飞机为什么能飞？", "翅膀被空气托起，发动机向前推", "飞机被大风吹上天", "Why can aeroplanes fly?", "Air lifts the wings and engines push forwards", "Wind blows planes into the sky"], ["大船为什么不沉？", "船推开的水能托住船", "船不怕水", "Why does a big ship float?", "The water it pushes away holds it up", "Ships are not afraid of water"], ["火车为什么在轨道上跑？", "轨道光滑固定，又稳又省力", "火车不会在路上走", "Why do trains run on tracks?", "Rails are smooth, steady and save energy", "Trains cannot walk on roads"], ["红绿灯为什么是红黄绿？", "红最醒目表示停，绿表示走", "随便选的三种颜色", "Why red, yellow and green lights?", "Red is clearest for stop, green means go", "Any three colours were picked"], ["手机怎么打电话？", "声音变信号，经基站和网络传过去", "声音直接飞到对方耳朵", "How do phones make calls?", "Voice becomes signals sent via masts and network", "The voice flies straight to the other ear"], ["机器人会自己想事情吗？", "它按人写的程序做事", "机器人会自己做梦", "Can robots think by themselves?", "They follow programmes people write", "Robots dream by themselves"], ["火箭怎么飞到太空？", "向下喷气，反过来把火箭推上去", "火箭被风吹上天", "How do rockets reach space?", "Gas blasts down and pushes the rocket up", "Wind blows rockets into space"], ["桥为什么不会塌？", "结构把重量分散到桥墩上", "桥下面有魔法", "Why do bridges not fall down?", "The shape spreads weight onto the piers", "There is magic under bridges"]];
 var WHY_CATS=["全部","天空","动物","身体","植物","生活","交通与科技"];
 var CAT_EN={"全部":"All","天空":"Sky","动物":"Animals","身体":"Body","植物":"Plants","生活":"Everyday Life","交通与科技":"Transport & Tech"};
 var CAT_ICON={"天空":"🌈","动物":"🐼","身体":"❤️","植物":"🌻","生活":"🧲","交通与科技":"🚀"};
@@ -164,8 +167,13 @@ function buildWhyCard(scr,idx){
  scr.appendChild(wrap);
  var starNote=el("div","feedback","");starNote.id="why-star-note";
  scr.appendChild(starNote);
+ var quizPanel=el("div","");quizPanel.id="why-quiz";
+ scr.appendChild(quizPanel);
  var row=el("div","row");row.style.justifyContent="center";
  row.appendChild(makeBtn("🔊 "+L("读给我听","Read to me"),"purple",function(){readWhyCard(idx);}));
+ row.appendChild(makeBtn("🎯 "+L("小测验","Quiz"),"pink",function(){
+  buildWhyQuiz(quizPanel,idx);
+ }));
  row.appendChild(makeBtn("🎲 "+L("下一个问题","Next question"),"green",function(){
    var i=rand(WHY_CARDS.length);
    showScreen("why-card",function(s){buildWhyCard(s,i);});
@@ -176,6 +184,51 @@ function buildWhyCard(scr,idx){
  setTimeout(function(){
   if(tok===whyAutoToken&&currentScreen==="why-card")readWhyCard(idx);
  },500);
+}
+function buildWhyQuiz(panel,idx){
+ var quiz=WHY_QUIZ[idx];if(!quiz)return;
+ panel.innerHTML="";
+ var q=el("div","question","🎯 "+LB(esc(quiz[0]),esc(quiz[3])));
+ q.style.fontSize=langMode()==="both"?"2vw":"2.4vw";
+ panel.appendChild(q);
+ var opts=shuffle([
+  {zh:quiz[1],en:quiz[4],correct:true},
+  {zh:quiz[2],en:quiz[5],correct:false}]);
+ var row=el("div","row");row.style.justifyContent="center";
+ var fb=el("div","feedback","");fb.id="why-quiz-fb";
+ var answered=false,tried=false;
+ opts.forEach(function(o){
+  var b=el("button","option focusable why-quiz-option");
+  b.style.minHeight="9vh";b.style.fontSize="1.8vw";b.style.maxWidth="40vw";
+  b.innerHTML=LB(esc(o.zh),esc(o.en));
+  b.addEventListener("click",function(){
+   if(answered)return;
+   var firstTry=!tried;
+   if(!tried){tried=true;recordResult("why:"+idx,o.correct);}
+   if(o.correct){
+    answered=true;b.classList.add("correct");sndCorrect();mascotReact("cheer");
+    var star=firstTry?addStars(1,"why-quiz"):0;
+    fb.textContent="🎉 "+L("答对啦！","Correct!")+(star?" ⭐ +1":"");
+    speakMode("答对啦！"+quiz[1],"Correct! "+quiz[4]);
+   }else{
+    b.classList.add("wrong");sndWrong();mascotReact("think");
+    fb.textContent=L("再想一想 💪","Try again 💪");
+    speakMode("再想一想","Try again");
+   }
+  });
+  row.appendChild(b);
+ });
+ panel.appendChild(row);panel.appendChild(fb);
+ var first=$(".why-quiz-option",panel);if(first)setFocus(first);
+ speakMode(quiz[0],quiz[3]);
+}
+/* Explore kid-friendly (v2.0): first sentence as a fun fact. */
+function funFact(text){
+ var t=String(text||"").replace(/\([^)]*\)/g," ").replace(/\s+/g," ").trim();
+ var m=t.match(/^[^.!?。！？]+[.!?。！？]/);
+ var fact=m?m[0].trim():t;
+ if(fact.length>220)fact=fact.slice(0,220)+"…";
+ return fact;
 }
 /* ---------- online explore (Wikipedia zh/en/both per global mode) ---------- */
 var EXPLORE_TOPICS={
@@ -288,37 +341,62 @@ function buildExploreTopic(scr,title){
    wrap.appendChild(left);
   }
   var right=el("div","");right.style.maxWidth="56vw";
-  var texts={};
+  var texts={},facts={},showFull=false;
   results.forEach(function(r){
-   if(r.data){
-    texts[r.lang]=cleanExtract(r.data);
-    var block=el("div","");
-    if(mode==="both")block.appendChild(el("div","badge",r.lang==="en"?"English":"中文"));
-    var t=el("div","",'<span id="why-answer">'+esc(texts[r.lang])+"</span>");
-    if(mode==="both")t.style.fontSize="1.5vw";
-    block.appendChild(t);
-    right.appendChild(block);
-   }else{
-    right.appendChild(el("div","footer-note",
-     "📡 "+(r.lang==="en"?"English version unavailable right now.":"中文版暂时打不开。")));
-   }
+   if(r.data){texts[r.lang]=cleanExtract(r.data);facts[r.lang]=funFact(r.data.extract);}
   });
+  function renderText(){
+   right.innerHTML="";
+   right.appendChild(el("div","badge","💡 "+L("趣味小知识","Fun fact")));
+   langs.forEach(function(lang){
+    if(texts[lang]){
+     var block=el("div","");
+     if(mode==="both")block.appendChild(el("div","badge",lang==="en"?"English":"中文"));
+     var shown=showFull?texts[lang]:facts[lang];
+     var t=el("div","",'<span id="why-answer">'+esc(shown)+"</span>");
+     t.style.fontSize=showFull?(mode==="both"?"1.5vw":"2vw"):
+       (mode==="both"?"2vw":"2.6vw");
+     block.appendChild(t);
+     right.appendChild(block);
+    }else{
+     right.appendChild(el("div","footer-note",
+      "📡 "+(lang==="en"?"English version unavailable right now.":"中文版暂时打不开。")));
+    }
+   });
+   if(!showFull){
+    var prompt=el("div","speech","🤔 "+
+     LB("你发现了什么？和大人说一说吧！","What did you notice? Tell a grown-up!"));
+    prompt.style.marginTop="1.6vh";
+    right.appendChild(prompt);
+   }
+  }
+  renderText();
   wrap.appendChild(right);
   body.appendChild(wrap);
   function readAll(){
    var seq=langs.filter(function(l){return texts[l];});
    if(!seq.length)return;
    var first=seq[0];
-   var firstPromise=speak((first==="en"?(EXPLORE_EN[title]||title):title)+". "+texts[first],first);
+   var readTexts=showFull?texts:facts;
+   var firstPromise=speak((first==="en"?(EXPLORE_EN[title]||title):title)+". "+readTexts[first],first);
    if(seq.length>1){
     firstPromise.then(function(){
      if(currentScreen==="explore-topic")
-      speakRaw(title+"。"+texts[seq[1]],seq[1],speechToken);
+      speakRaw(title+"。"+readTexts[seq[1]],seq[1],speechToken);
     });
    }
   }
   var row=el("div","row");row.style.justifyContent="center";row.style.marginTop="2vh";
   row.appendChild(makeBtn("🔊 "+L("读给我听","Read to me"),"purple",readAll));
+  var moreBtn=makeBtn("👨‍👩‍👧 "+L("和大人一起读","Read more with a grown-up"),"blue",function(){
+   showFull=!showFull;
+   moreBtn.textContent=showFull?
+    "💡 "+L("只看趣味小知识","Fun fact only"):
+    "👨‍👩‍👧 "+L("和大人一起读","Read more with a grown-up");
+   renderText();
+  });
+  moreBtn.id="explore-more";
+  row.appendChild(moreBtn);
   row.appendChild(makeBtn("🎲 "+L("再探索一个","Explore another"),"green",function(){
    var t=pick(allTopics());
    showScreen("explore-topic",function(s){buildExploreTopic(s,t.title);});
@@ -335,7 +413,8 @@ function buildExploreTopic(scr,title){
   setTimeout(function(){
    if(currentScreen!=="explore-topic")return;
    var l=langs[0];
-   speak(l==="en"?(EXPLORE_EN[title]||title):title,l);
+   if(facts[l])speak((l==="en"?(EXPLORE_EN[title]||title):title)+". "+facts[l],l);
+   else speak(l==="en"?(EXPLORE_EN[title]||title):title,l);
   },500);
  }
  body.appendChild(el("div","loading",'<span class="spin">🌍</span><br>'+

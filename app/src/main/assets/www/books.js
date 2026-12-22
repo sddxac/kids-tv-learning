@@ -39,6 +39,85 @@ var OFFLINE_BOOKS=[
   ["🍓","Look! Red strawberries are growing.","看！红红的草莓长出来了。"],
   ["😋","Yum! Lily eats a sweet strawberry.","真甜！莉莉吃了一颗草莓。"]]}
 ];
+
+/* v2.0 end-of-book picture question per offline book:
+   [qZh,qEn,[[emoji,zh,en,correct],...]] */
+var BOOK_QUIZ=[
+ ["米娅有什么？","What does Mia have?",
+  [["🪁","小红风筝","a little red kite",true],["🎈","气球","a balloon",false],
+   ["🚲","自行车","a bicycle",false]]],
+ ["小种子本最后变成了什么？","What does Ben become?",
+  [["🌻","大向日葵","a big sunflower",true],["🌳","大树","a big tree",false],
+   ["🍎","苹果","an apple",false]]],
+ ["企鹅皮普在哪里游泳？","Where does Pip swim?",
+  [["🌊","海里","in the sea",true],["🏊","游泳池","in a pool",false],
+   ["🛁","浴缸里","in a bath",false]]],
+ ["山姆坐什么回家？","How does Sam get home?",
+  [["🚌","红色大巴士","a big red bus",true],["🚂","火车","a train",false],
+   ["✈️","飞机","an aeroplane",false]]],
+ ["莉莉吃了什么？","What does Lily eat?",
+  [["🍓","草莓","a strawberry",true],["🍌","香蕉","a banana",false],
+   ["🍰","蛋糕","a cake",false]]]
+];
+function renderTapWords(container,text){
+ /* English words as D-pad/touch buttons: tap to hear the word. */
+ String(text||"").split(/(\s+)/).forEach(function(part){
+  if(!part)return;
+  if(/^\s+$/.test(part)){container.appendChild(document.createTextNode(" "));return;}
+  var b=el("button","focusable tap-word",esc(part));
+  b.style.cssText="background:transparent;color:inherit;border:none;"+
+   "font:inherit;padding:0 .12em;margin:0;border-radius:.4vw;cursor:pointer";
+  b.addEventListener("click",function(){
+   cancelAutoTurn();
+   speakWord(part);
+  });
+  container.appendChild(b);
+ });
+}
+function buildBookQuiz(scr,bookIdx){
+ var book=OFFLINE_BOOKS[bookIdx],quiz=BOOK_QUIZ[bookIdx];
+ topBar(scr,"🎯 "+L(book.zhTitle,book.title));
+ var wrap=el("div","center grow");
+ wrap.appendChild(el("div","page-emoji",book.cover));
+ wrap.appendChild(el("div","question",LB(esc(quiz[0]),esc(quiz[1]))));
+ var row=el("div","row");row.style.justifyContent="center";
+ var fb=el("div","feedback","");fb.id="book-quiz-fb";
+ var answered=false,tried=false;
+ shuffle(quiz[2]).forEach(function(o){
+  var b=el("button","option focusable book-quiz-option");
+  b.innerHTML='<span style="font-size:4.4vw">'+o[0]+'</span><span>'+
+   LB(esc(o[1]),esc(o[2]))+"</span>";
+  b.addEventListener("click",function(){
+   if(answered)return;
+   var firstTry=!tried;
+   if(!tried){tried=true;recordResult("book:"+bookIdx,!!o[3]);}
+   if(o[3]){
+    answered=true;b.classList.add("correct");sndCorrect();mascotReact("cheer");
+    if(firstTry)addStars(1,"book-quiz");
+    fb.textContent="🎉 "+L("答对啦！读完啦！","Correct! The End!");
+    speakMode("答对啦！"+quiz[2].filter(function(x){return x[3];})[0][1],
+              "Correct! "+quiz[2].filter(function(x){return x[3];})[0][2]);
+    recordBookRead();celebrate(2,"","book-offline-"+bookIdx);
+    setTimeout(function(){
+     showModal("📖 "+L("读完啦！你真棒！","The End! Well done!"),[
+      {label:L("再读一次","Read again"),"cls":"green",fn:function(){
+        showScreen("reader-offline",function(sc){buildOfflineReader(sc,bookIdx,0,false);});}},
+      {label:L("选别的书","Choose another"),"cls":"blue",fn:function(){goBack();}}]);
+    },1600);
+   }else{
+    b.classList.add("wrong");sndWrong();mascotReact("think");
+    fb.textContent=L("再想一想 💪","Try again 💪");
+    speakMode("再想一想","Try again");
+   }
+  });
+  row.appendChild(b);
+ });
+ wrap.appendChild(row);wrap.appendChild(fb);
+ scr.appendChild(wrap);
+ setTimeout(function(){
+  if(currentScreen==="book-quiz")speakMode(quiz[0],quiz[1]);
+ },500);
+}
 function buildBooksMenu(scr){
  topBar(scr,"📚 "+L("绘本阅读","Picture Books"));
  var row=el("div","row");row.style.marginBottom="1.6vh";
@@ -137,7 +216,11 @@ function buildOfflineReader(scr,bookIdx,page,zhOn){
  var left=el("div","center");left.appendChild(el("div","page-emoji",p[0]));
  var right=el("div","");right.style.maxWidth="46vw";
  var mode=langMode();
- if(mode!=="zh")right.appendChild(el("div","",'<span id="reader-text">'+esc(p[1])+"</span>"));
+ if(mode!=="zh"){
+  var enLine=el("div","");enLine.id="reader-text";
+  renderTapWords(enLine,p[1]);
+  right.appendChild(enLine);
+ }
  if(mode!=="en")right.appendChild(el("div",mode==="both"?"subtitle":"",mode==="zh"?'<span id="reader-text">'+esc(p[2])+"</span>":esc(p[2])));
  right.appendChild(el("div","footer-note",L("第 ","Page ")+(page+1)+" / "+book.pages.length+L(" 页","")));
  wrap.appendChild(left);wrap.appendChild(right);
@@ -146,10 +229,7 @@ function buildOfflineReader(scr,bookIdx,page,zhOn){
  var finished=false;
  function finishBook(){
   if(finished)return;finished=true;
-  recordBookRead();celebrate(2,"","book-offline-"+bookIdx);
-  showModal("📖 "+L("读完啦！你真棒！","The End! Well done!"),[
-   {label:L("再读一次","Read again"),"cls":"green",fn:function(){showScreen("reader-offline",function(s){buildOfflineReader(s,bookIdx,0,zhOn);});}},
-   {label:L("选别的书","Choose another"),"cls":"blue",fn:function(){goBack();}}]);
+  showScreen("book-quiz",function(s){buildBookQuiz(s,bookIdx);});
  }
  function advance(){if(page<book.pages.length-1)goPage(page+1);else finishBook();}
  scr.appendChild(readerControls(scr,{
@@ -405,7 +485,10 @@ function buildOnlineReader(scr,book,page){
    wrap.appendChild(img);
   }
   var right=el("div","");right.style.maxWidth="42vw";
-  right.appendChild(el("div","",'<span id="reader-text">'+esc(p.text||"")+"</span>"));
+  var onLine=el("div","");onLine.id="reader-text";
+  if(p.text&&p.text.split(/\s+/).length<=40)renderTapWords(onLine,p.text);
+  else onLine.textContent=p.text||"";
+  right.appendChild(onLine);
   right.appendChild(el("div","footer-note",L("第 ","Page ")+(page+1)+" / "+pages.length+L(" 页","")));
   wrap.appendChild(right);
   body.appendChild(wrap);

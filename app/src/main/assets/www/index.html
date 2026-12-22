@@ -164,10 +164,42 @@ function saveProgress(){store.set("ktv-progress",progress);}
    allowed; when capped, point the child at another game for more stars
    (positive redirect, never "come back tomorrow"). */
 var STAR_CAP_PER_GAME_DAY=32;
+/* v2.0: 30 stickers in 3 albums. Entry: [stars,emoji,zh,en,albumZh,albumEn,slug].
+   Thresholds rise every ~10-20 stars early, then wider. Unlock state is
+   derived from total stars, so existing unlocks are preserved. */
+var STICKER_ALBUMS=[["动物朋友","Animal Friends"],["太空与自然","Space & Nature"],
+ ["交通与宝藏","Vehicles & Treasure"]];
 var STICKERS=[
- [5,"🌱","小种子","Little Seed"],[15,"🐥","小鸡","Chick"],[30,"🦋","蝴蝶","Butterfly"],[50,"🐰","小兔子","Bunny"],
- [80,"🦁","小狮子","Lion"],[120,"🚀","小火箭","Rocket"],[180,"🌈","彩虹","Rainbow"],[260,"🏆","冠军杯","Champion Cup"],
- [380,"🦄","独角兽","Unicorn"],[550,"👑","学习小国王","Learning King"]
+ [5,"🌱","小种子","Little Seed",1,1,"seed"],
+ [12,"🐥","小鸡","Chick",0,0,"chick"],
+ [20,"🦋","蝴蝶","Butterfly",0,0,"butterfly"],
+ [30,"🐰","小兔子","Bunny",0,0,"bunny"],
+ [42,"🦁","小狮子","Lion",0,0,"lion"],
+ [55,"🐼","大熊猫","Panda",0,0,"panda"],
+ [70,"🚀","小火箭","Rocket",1,1,"rocket"],
+ [88,"🌈","彩虹","Rainbow",1,1,"rainbow"],
+ [108,"🦊","小狐狸","Fox",0,0,"fox"],
+ [130,"🦉","猫头鹰","Owl",0,0,"owl"],
+ [155,"🚌","大巴士","Bus",2,2,"bus"],
+ [182,"🐸","小青蛙","Frog",0,0,"frog"],
+ [212,"🐧","企鹅","Penguin",0,0,"penguin"],
+ [245,"🌻","向日葵","Sunflower",1,1,"sunflower"],
+ [280,"🚂","小火车","Train",2,2,"train"],
+ [320,"✈️","小飞机","Aeroplane",2,2,"plane"],
+ [362,"⛵","小帆船","Sailboat",2,2,"boat"],
+ [408,"🐘","大象","Elephant",0,0,"elephant"],
+ [456,"🌙","月亮","Moon",1,1,"moon"],
+ [508,"⭐","星星","Star",1,1,"star"],
+ [564,"🌳","大树","Tree",1,1,"tree"],
+ [624,"🚲","自行车","Bicycle",2,2,"bicycle"],
+ [688,"🚒","消防车","Fire Engine",2,2,"fire-engine"],
+ [756,"🪐","小行星","Planet",1,1,"planet"],
+ [828,"❄️","雪花","Snowflake",1,1,"snowflake"],
+ [904,"🍂","小叶子","Leaf",1,1,"leaf"],
+ [984,"🏆","冠军杯","Champion Cup",2,2,"cup"],
+ [1068,"🦄","独角兽","Unicorn",2,2,"unicorn"],
+ [1156,"💎","小宝石","Gem",2,2,"gem"],
+ [1250,"👑","学习小国王","Learning King",2,2,"king"]
 ];
 function nextSticker(){
  var prev=0;
@@ -282,9 +314,10 @@ function showNextStickerReveal(){
  confetti(46);sndCelebrate();
  setFocus(okBtn);
  var mode=langMode();
- var names=mode==="zh"?["sticker-"+idx+"-zh"]:
-           mode==="en"?["sticker-"+idx+"-en"]:
-           ["sticker-"+idx+"-en","sticker-"+idx+"-zh"];
+ var slug=st[6]||idx;
+ var names=mode==="zh"?["sticker-"+slug+"-zh"]:
+           mode==="en"?["sticker-"+slug+"-en"]:
+           ["sticker-"+slug+"-en","sticker-"+slug+"-zh"];
  playClipSeq(names,function(){
   speakMode("你得到了"+st[2]+"贴纸！","You got the "+st[3]+" sticker!");
  });

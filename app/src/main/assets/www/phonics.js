@@ -15,7 +15,11 @@ var SOUND_SETS=[
  {name:"Phase 3 · 4",sounds:[["ai","ai","rain","🌧️"],["ee","ee","bee","🐝"],["igh","eye","night","🌃"],["oa","oh","boat","⛵"]]},
  {name:"Phase 3 · 5",sounds:[["oo","oo","moon","🌕"],["ar","ar","car","🚗"],["or","or","fork","🍴"],["ur","ur","fur","🐈"]]},
  {name:"Phase 3 · 6",sounds:[["ow","ow","cow","🐄"],["oi","oy","coin","🪙"],["ear","ear","ear","👂"],["air","air","hair","💇"]]},
- {name:"Phase 3 · 7",sounds:[["ure","ure","cure","💊"],["er","er","sister","👧"]]}
+ {name:"Phase 3 · 7",sounds:[["ure","ure","cure","💊"],["er","er","sister","👧"]]},
+ {name:"Phase 4 · 1",sounds:[["st","st","star","⭐"],["tr","tr","tree","🌳"],["bl","bl","block","🧱"],["br","br","bread","🍞"],["cl","cl","clock","🕐"],["cr","cr","crab","🦀"],["dr","dr","drum","🥁"]]},
+ {name:"Phase 4 · 2",sounds:[["fl","fl","flag","🚩"],["fr","fr","frog","🐸"],["gl","gl","glass","🥛"],["gr","gr","grapes","🍇"],["pl","pl","plane","✈️"],["pr","pr","present","🎁"],["sc","sc","scarf","🧣"]]},
+ {name:"Phase 4 · 3",sounds:[["sk","sk","skate","🛼"],["sl","sl","slide","🛝"],["sm","sm","smile","😊"],["sn","sn","snake","🐍"],["sp","sp","spoon","🥄"],["sw","sw","swim","🏊"],["tw","tw","twin","👯"]]},
+ {name:"Phase 4 · Endings",sounds:[["nd","nd","hand","✋"],["mp","mp","lamp","💡"],["nk","nk","pink","🩷"],["st","st","nest","🪺"],["ft","ft","gift","🎁"],["lt","lt","belt","👖"],["lp","lp","help","🆘"]]}
 ];
 var ALL_SOUNDS=[];
 SOUND_SETS.forEach(function(s){s.sounds.forEach(function(x){ALL_SOUNDS.push(x);});});
@@ -30,6 +34,29 @@ var CVC_WORDS=[
  ["win","🏆"],["yam","🍠"],["zip","🤐"],["zoo","🦁"]
 ];
 var TRICKY_WORDS=["the","to","I","no","go","into","he","she","we","me","be","was"];
+/* Phase 4 blending: CCVC / CVCC words built from consonant clusters. */
+var PHASE4_WORDS=[
+ ["stop","🛑"],["step","👣"],["trip","🧳"],["trap","🪤"],["flag","🚩"],["flat","🏠"],
+ ["frog","🐸"],["drum","🥁"],["drop","💧"],["clock","🕐"],["clap","👏"],["crab","🦀"],
+ ["plan","🗺️"],["plug","🔌"],["swim","🏊"],["swan","🦢"],["twin","👯"],["twig","🌿"],
+ ["spin","🌀"],["spot","🔴"],["snap","📸"],["black","⬛"],["block","🧱"],["brush","🖌️"],
+ ["hand","✋"],["sand","🏖️"],["lamp","💡"],["camp","⛺"],["jump","🤸"],["pink","🩷"],
+ ["sink","🚰"],["nest","🪺"],["best","🏆"],["left","⬅️"],["gift","🎁"],["belt","👖"],
+ ["melt","🧊"],["help","🆘"],["milk","🥛"],["desk","🪑"]
+];
+/* 20 decodable sentences: only Phase 2/3/4 graphemes + tricky the/I/we. */
+var SENTENCES=[
+ ["The cat sat on a mat.","🐱"],["I can see a red bus.","🚌"],
+ ["The dog is in the mud.","🐶"],["The hen sat on ten eggs.","🐔"],
+ ["The ship is big.","🚢"],["We can jump and swim.","🏊"],
+ ["The frog sat on a log.","🐸"],["A crab is in the sand.","🦀"],
+ ["The flag is red and pink.","🚩"],["I can clap and stamp.","👏"],
+ ["The milk is in a cup.","🥛"],["Ben has ten pens.","🖊️"],
+ ["The sun is hot.","☀️"],["A duck is in the pond.","🦆"],
+ ["I see a train.","🚂"],["The queen has a ring.","👑"],
+ ["I see the moon at night.","🌙"],["The bee is on a tree.","🐝"],
+ ["I see a snail.","🐌"],["We sing a song.","🎵"]
+];
 /* Listen & Choose fairness (v1.7 spelling filter replaced v1.8):
    distractors are filtered by SOUND, not spelling. SOUND_TOKEN maps
    each grapheme to its phoneme; WORD_SOUNDS is a hand-written list of
@@ -41,7 +68,10 @@ var SOUND_TOKEN={
  ck:"k",e:"eh",u:"uh",r:"r",h:"h",b:"b",f:"f",ff:"f",l:"l",ll:"l",ss:"s",
  j:"j",v:"v",w:"w",x:"ks",y:"y",z:"z",zz:"z",qu:"kw",ch:"ch",sh:"sh",
  th:"th",ng:"ng",ai:"ai",ee:"ee",igh:"igh",oa:"oa",oo:"oo",ar:"ar",or:"or",
- ur:"ur",ow:"ow",oi:"oi",ear:"ear",air:"air",ure:"ure",er:"er"
+ ur:"ur",ow:"ow",oi:"oi",ear:"ear",air:"air",ure:"ure",er:"er",
+ st:"st",tr:"tr",bl:"bl",br:"br",cl:"cl",cr:"cr",dr:"dr",fl:"fl",fr:"fr",
+ gl:"gl",gr:"gr",pl:"pl",pr:"pr",sc:"sc",sk:"sk",sl:"sl",sm:"sm",sn:"sn",
+ sp:"sp",sw:"sw",tw:"tw",nd:"nd",mp:"mp",nk:"nk",ft:"ft",lt:"lt",lp:"lp"
 };
 var WORD_SOUNDS={
  "sun":["s","uh","n"],
@@ -91,7 +121,35 @@ var WORD_SOUNDS={
  "ear":["ear"],
  "hair":["h","air"],
  "cure":["k","y","ure"],
- "sister":["s","ih","s","t","er"]
+ "sister":["s","ih","s","t","er"],
+ "star":["s","t","st","ar"],
+ "tree":["t","r","tr","ee"],
+ "block":["b","l","bl","o","k"],
+ "bread":["b","r","br","eh","d"],
+ "clock":["k","l","cl","o","k"],
+ "crab":["k","r","cr","ae","b"],
+ "drum":["d","r","dr","uh","m"],
+ "flag":["f","l","fl","ae","g"],
+ "frog":["f","r","fr","o","g"],
+ "glass":["g","l","gl","ar","s"],
+ "grapes":["g","r","gr","ai","p","s"],
+ "plane":["p","l","pl","ai","n"],
+ "present":["p","r","pr","eh","z","er","n","t"],
+ "scarf":["s","k","sc","ar","f"],
+ "skate":["s","k","sk","ai","t"],
+ "slide":["s","l","sl","igh","d"],
+ "smile":["s","m","sm","igh","l"],
+ "snake":["s","n","sn","ai","k"],
+ "spoon":["s","p","sp","oo","n"],
+ "swim":["s","w","sw","ih","m"],
+ "twin":["t","w","tw","ih","n"],
+ "hand":["h","ae","n","d","nd"],
+ "lamp":["l","ae","m","p","mp"],
+ "pink":["p","ih","ng","k","nk"],
+ "nest":["n","eh","s","t","st"],
+ "gift":["g","ih","f","t","ft"],
+ "belt":["b","eh","l","t","lt"],
+ "help":["h","eh","l","p","lp"]
 };
 /* Near-sound guard kept from v1.7: stressed ur (fur) vs unstressed
    er (sister) are distinct phonemes but too alike for this game. */
@@ -112,7 +170,11 @@ function soundsConflict(a,b){
  return false;
 }
 function listenOptions(target){
- var pool=ALL_SOUNDS.filter(function(s){return !soundsConflict(target,s);});
+ var seen={},pool=[];
+ ALL_SOUNDS.forEach(function(s){
+  if(soundsConflict(target,s)||seen[s[0]])return;
+  seen[s[0]]=true;pool.push(s);
+ });
  return shuffle([target].concat(sample(pool,2)));
 }
 /* Blending sound units (v1.8): words are split into grapheme units,
@@ -120,7 +182,9 @@ function listenOptions(target){
    with the short o of orange; egg = e + gg). Units join back to the
    word; every unit has a pure-<unit> clip. */
 var BLEND_DIGRAPHS=["igh","sh","ch","th","ck","ng","oo","ee","ai","oa",
- "gg","ll","ss","ff","zz"];
+ "gg","ll","ss","ff","zz",
+ "st","tr","bl","br","cl","cr","dr","fl","fr","gl","gr","pl","pr","sc",
+ "sk","sl","sm","sn","sp","sw","tw","nd","mp","nk","ft","lt","lp","lk"];
 function blendUnits(word){
  var units=[],i=0;
  while(i<word.length){
@@ -165,11 +229,13 @@ function buildPhonicsMenu(scr){
   ["🃏","发音卡","Sound Cards",ALL_SOUNDS.length+" 个发音",ALL_SOUNDS.length+" sounds","#ff8c42",function(){go("sounds",buildSoundCards);}],
   ["🧩","拼读游戏","Blending Game","c-a-t → cat","c-a-t → cat","#3d8bfd",function(){go("blend",function(s){buildBlendGame(s,0,0);});}],
   ["👂","听音选图","Listen & Choose","听声音选图片","Hear it, pick the picture","#2fbf71",function(){go("listen",function(s){buildListenGame(s,0,0);});}],
-  ["⭐","高频词","Tricky Words",TRICKY_WORDS.length+" 个高频词",TRICKY_WORDS.length+" tricky words","#ef5da8",function(){go("tricky",buildTricky);}]
+  ["⭐","高频词","Tricky Words",TRICKY_WORDS.length+" 个高频词",TRICKY_WORDS.length+" tricky words","#ef5da8",function(){go("tricky",buildTricky);}],
+  ["🚀","Phase 4 拼读","Phase 4 Blending","st · tr · bl 辅音组合","Consonant clusters","#0ea5e9",function(){go("blend4",function(s){buildBlendGame(s,0,0,PHASE4_WORDS,"phonics-blend4","🚀 "+L("Phase 4 拼读","Phase 4 Blending"));});}],
+  ["📖","读句子","Read Sentences",SENTENCES.length+" 个可拼读短句",SENTENCES.length+" decodable sentences","#65a30d",function(){go("sentences",function(s){buildSentences(s,0);});}]
  ];
  tiles.forEach(function(t){
   var b=el("button","menu-tile focusable");
-  b.style.background=t[5];
+  b.style.background=t[5];b.style.width="15.6vw";b.style.height="24vh";
   b.innerHTML='<div class="icon">'+t[0]+'</div><div class="name">'+LB(t[1],t[2])+'</div><div class="desc">'+LB(t[3],t[4])+'</div>';
   b.addEventListener("click",function(){sndPop();t[6]();});
   grid.appendChild(b);
@@ -213,23 +279,25 @@ function gameHeader(scr,title,round,total,score){
  var p=el("div","progress-dots",dots+"   "+L("得分","Score")+": "+score);
  scr.appendChild(p);
 }
-function buildBlendGame(scr,round,score){
+function buildBlendGame(scr,round,score,words,gameId,title){
  var total=5;
+ words=words||CVC_WORDS;gameId=gameId||"phonics-blend";
+ title=title||("🧩 "+L("拼读游戏","Blending Game"));
  if(round>=total){
-  topBar(scr,"🧩 "+L("拼读游戏","Blending Game"));
+  topBar(scr,title);
   var c=el("div","center grow");
   c.innerHTML='<div class="big-emoji">🏆</div><div class="question">'+LB('你拼对了 '+score+' / '+total,'Great blending! '+score+' / '+total)+'</div>';
   var row=el("div","row");
-  row.appendChild(makeBtn(L("再玩一次","Play again"),"green",function(){showScreen("blend",function(s){buildBlendGame(s,0,0);});}));
+  row.appendChild(makeBtn(L("再玩一次","Play again"),"green",function(){showScreen(currentScreen,function(s){buildBlendGame(s,0,0,words,gameId,title);});}));
   row.appendChild(makeBtn(L("返回","Back"),"ghost",function(){goBack();}));
   c.appendChild(row);scr.appendChild(c);
-  celebrate(Math.max(1,score),"","phonics-blend");
+  celebrate(Math.max(1,score),"",gameId);
   playClip("great-blending","Great blending!");
   return;
  }
- gameHeader(scr,"🧩 "+L("拼读游戏","Blending Game"),round,total,score);
- var target=weightedPick(CVC_WORDS,function(w){return "word:"+w[0];});
- var others=sample(CVC_WORDS.filter(function(w){return w[0]!==target[0];}),2);
+ gameHeader(scr,title,round,total,score);
+ var target=weightedPick(words,function(w){return "word:"+w[0];});
+ var others=sample(words.filter(function(w){return w[0]!==target[0];}),2);
  var options=shuffle([target].concat(others));
  var units=blendUnits(target[0]);
  var q=el("div","question",LB("把声音拼起来：","Blend the sounds!")+"<br>");
@@ -257,10 +325,10 @@ function buildBlendGame(scr,round,score){
    if(!tried){tried=true;recordResult("word:"+target[0],o[0]===target[0]);}
    if(o[0]===target[0]){
     answered=true;blendPlayToken++;mascotReact("cheer");
-    b.classList.add("correct");sndCorrect();addStars(1,"phonics-blend");
+    b.classList.add("correct");sndCorrect();addStars(1,gameId);
     fb.textContent="🎉 "+L("太棒了！","Yes!")+" "+target[0]+"!";
     playClipSeq(["yes","word-"+target[0]],"Yes! "+target[0]);
-    setTimeout(function(){showScreen("blend",function(s){buildBlendGame(s,round+1,score+1);});},1500);
+    setTimeout(function(){showScreen(currentScreen,function(s){buildBlendGame(s,round+1,score+1,words,gameId,title);});},1500);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
     fb.textContent=L("再试一次 💪","Try again! 💪");
@@ -271,7 +339,7 @@ function buildBlendGame(scr,round,score){
  });
  scr.appendChild(row);scr.appendChild(fb);
  setTimeout(function(){
-  if(currentScreen==="blend")playBlendUnits(units,null,chips);
+  if(currentScreen==="blend"||currentScreen==="blend4")playBlendUnits(units,null,chips);
  },450);
 }
 function buildListenGame(scr,round,score){
@@ -337,4 +405,80 @@ function buildTricky(scr){
   grid.appendChild(b);
  });
  scr.appendChild(grid);
+}
+
+/* Tap-a-word: bundled clip if we have one, else online TTS. */
+function speakWord(word){
+ var w=String(word||"").toLowerCase().replace(/[^a-z'-]/g,"");
+ if(!w)return;
+ var known=CVC_WORDS.concat(PHASE4_WORDS).some(function(x){return x[0]===w;});
+ if(known)playClip("word-"+w,w+".");
+ else if(TRICKY_WORDS.some(function(x){return x.toLowerCase()===w;}))
+  playClip("tricky-"+w,w+".");
+ else speak(w,"en");
+}
+var sentenceToken=0;
+function buildSentences(scr,idx){
+ idx=((idx%SENTENCES.length)+SENTENCES.length)%SENTENCES.length;
+ var item=SENTENCES[idx],text=item[0];
+ topBar(scr,"📖 "+L("读句子","Read Sentences"));
+ scr.appendChild(el("div","progress-dots",
+  L("第 "+(idx+1)+" / "+SENTENCES.length+" 句",
+    "Sentence "+(idx+1)+" of "+SENTENCES.length)));
+ var wrap=el("div","center grow");
+ wrap.appendChild(el("div","page-emoji",item[1]));
+ var line=el("div","question");line.id="sentence-line";
+ var words=text.replace(/\.$/,"").split(" ");
+ var chips=words.map(function(w){
+  var b=el("button","focusable sentence-word",esc(w));
+  b.style.cssText="background:#fff;color:#27408f;border:none;border-radius:1vw;"+
+   "font-size:3vw;font-weight:bold;font-family:inherit;padding:.6vh 1.4vw;margin:.4vh .35vw";
+  b.addEventListener("click",function(){
+   sentenceToken++;speakWord(w);
+  });
+  line.appendChild(b);
+  return b;
+ });
+ line.appendChild(el("span","","."));
+ wrap.appendChild(line);
+ wrap.appendChild(el("div","subtitle",
+  LB("点一个单词可以听它怎么读","Tap a word to hear it")));
+ var fb=el("div","feedback","");fb.id="sentence-fb";
+ wrap.appendChild(fb);
+ scr.appendChild(wrap);
+ function readSentence(){
+  var token=++sentenceToken;
+  chips.forEach(function(c){c.style.background="#fff";});
+  var perWord=Math.max(420,650/speechRate());
+  chips.forEach(function(c,i){
+   setTimeout(function(){
+    if(token!==sentenceToken||currentScreen!=="sentences")return;
+    chips.forEach(function(x){x.style.background="#fff";});
+    c.style.background="#ffd166";
+   },i*perWord);
+  });
+  return playClip("sentence-"+idx,text).then(function(ok){
+   if(token!==sentenceToken)return ok;
+   chips.forEach(function(c){c.style.background="#fff";});
+   if(ok&&currentScreen==="sentences"){
+    recordResult("sentence:"+idx,true);
+    if(addStars(1,"sentences")>0)
+     fb.textContent="⭐ +1 "+L("读完啦！","Well read!");
+   }
+   return ok;
+  });
+ }
+ var row=el("div","row");row.style.justifyContent="center";
+ row.appendChild(makeBtn("⬅ "+L("上一句","Previous"),"blue small",function(){
+  sentenceToken++;showScreen("sentences",function(s){buildSentences(s,idx-1);});
+ }));
+ row.appendChild(makeBtn("🔊 "+L("读给我听","Read to me"),"purple small",readSentence));
+ row.appendChild(makeBtn(L("下一句","Next")+" ➡","green small",function(){
+  sentenceToken++;showScreen("sentences",function(s){buildSentences(s,idx+1);});
+ }));
+ scr.appendChild(row);
+ var tok=sentenceToken;
+ setTimeout(function(){
+  if(tok===sentenceToken&&currentScreen==="sentences")readSentence();
+ },500);
 }

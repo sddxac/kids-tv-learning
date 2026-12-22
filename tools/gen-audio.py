@@ -153,13 +153,6 @@ jobs["num-zh-bai.mp3"] = ("百。", ZH_VOICE, "zh")
 
 # --- v1.8: blending unit gg (egg = e + gg) + sticker unlock lines ---
 jobs["pure-gg.mp3"] = ("Guh. Guh.", "avocado_v2:paloma", "en_GB")
-STICKER_NAMES = [("小种子","Little Seed"),("小鸡","Chick"),("蝴蝶","Butterfly"),
- ("小兔子","Bunny"),("小狮子","Lion"),("小火箭","Rocket"),("彩虹","Rainbow"),
- ("冠军杯","Champion Cup"),("独角兽","Unicorn"),("学习小国王","Learning King")]
-for i, (zh, en) in enumerate(STICKER_NAMES):
-    jobs[f"sticker-{i}-en.mp3"] = (f"You got the {en} sticker!",
-                                   "avocado_v2:paloma", "en_GB")
-    jobs[f"sticker-{i}-zh.mp3"] = (f"你得到了{zh}贴纸！", ZH_VOICE, "zh")
 
 # --- v1.9: break reminder + adventure complete ---
 jobs["break-en.mp3"] = ("Time to rest your eyes! Look far away.",
@@ -169,6 +162,63 @@ jobs["adventure-done-en.mp3"] = (
     "The treasure chest is open! Adventure complete!",
     "avocado_v2:paloma", "en_GB")
 jobs["adventure-done-zh.mp3"] = ("宝箱打开啦！你完成了今日冒险！", ZH_VOICE, "zh")
+
+
+# --- v2.0: Phase 4 clusters, blending words, sentences, 30 stickers ---
+PHASE4 = [
+    ("st","Stuh","star"),("tr","Truh","tree"),("bl","Bluh","block"),
+    ("br","Bruh","bread"),("cl","Kluh","clock"),("cr","Kruh","crab"),
+    ("dr","Druh","drum"),("fl","Fluh","flag"),("fr","Fruh","frog"),
+    ("gl","Gluh","glass"),("gr","Gruh","grapes"),("pl","Pluh","plane"),
+    ("pr","Pruh","present"),("sc","Sskuh","scarf"),("sk","Sskuh","skate"),
+    ("sl","Sluh","slide"),("sm","Smuh","smile"),("sn","Snuh","snake"),
+    ("sp","Spuh","spoon"),("sw","Swuh","swim"),("tw","Twuh","twin"),
+    ("nd","Und","hand"),("mp","Ump","lamp"),("nk","Unk","pink"),
+    ("ft","Uft","gift"),("lt","Ult","belt"),("lp","Ulp","help"),
+    ("lk","Ulk, like milk","milk"),
+]
+for g, snd, ex in PHASE4:
+    jobs[f"sound-{g}.mp3"] = (f"{snd}. {snd}, {ex}.", "avocado_v2:paloma", "en_GB")
+    jobs[f"pure-{g}.mp3"] = (f"{snd}. {snd}.", "avocado_v2:paloma", "en_GB")
+# final st card reuses sound-st/pure-st (star); nest is in word clips below
+PHASE4_WORDS = ("stop step trip trap flag flat frog drum drop clock clap crab "
+  "plan plug swim swan twin twig spin spot snap black block brush hand sand "
+  "lamp camp jump pink sink nest best left gift belt melt help milk desk").split()
+for w in PHASE4_WORDS:
+    jobs[f"word-{w}.mp3"] = (w.capitalize() + ".", "avocado_v2:paloma", "en_GB")
+SENTENCES = [
+ "The cat sat on a mat.","I can see a red bus.","The dog is in the mud.",
+ "The hen sat on ten eggs.","The ship is big.","We can jump and swim.",
+ "The frog sat on a log.","A crab is in the sand.","The flag is red and pink.",
+ "I can clap and stamp.","The milk is in a cup.","Ben has ten pens.",
+ "The sun is hot.","A duck is in the pond.","I see a train.",
+ "The queen has a ring.","I see the moon at night.","The bee is on a tree.",
+ "I see a snail.","We sing a song.",
+]
+for i, text in enumerate(SENTENCES):
+    jobs[f"sentence-{i}.mp3"] = (text, "avocado_v2:paloma", "en_GB")
+STICKERS30 = [
+ ("seed","小种子","Little Seed"),("chick","小鸡","Chick"),
+ ("butterfly","蝴蝶","Butterfly"),("bunny","小兔子","Bunny"),
+ ("lion","小狮子","Lion"),("panda","大熊猫","Panda"),
+ ("rocket","小火箭","Rocket"),("rainbow","彩虹","Rainbow"),
+ ("fox","小狐狸","Fox"),("owl","猫头鹰","Owl"),
+ ("bus","大巴士","Bus"),("frog","小青蛙","Frog"),
+ ("penguin","企鹅","Penguin"),("sunflower","向日葵","Sunflower"),
+ ("train","小火车","Train"),("plane","小飞机","Aeroplane"),
+ ("boat","小帆船","Sailboat"),("elephant","大象","Elephant"),
+ ("moon","月亮","Moon"),("star","星星","Star"),
+ ("tree","大树","Tree"),("bicycle","自行车","Bicycle"),
+ ("fire-engine","消防车","Fire Engine"),("planet","小行星","Planet"),
+ ("snowflake","雪花","Snowflake"),("leaf","小叶子","Leaf"),
+ ("cup","冠军杯","Champion Cup"),("unicorn","独角兽","Unicorn"),
+ ("gem","小宝石","Gem"),("king","学习小国王","Learning King"),
+]
+assert len(STICKERS30) == 30 and len(SENTENCES) == 20
+for slug, zh, en in STICKERS30:
+    jobs[f"sticker-{slug}-en.mp3"] = (f"You got the {en} sticker!",
+                                      "avocado_v2:paloma", "en_GB")
+    jobs[f"sticker-{slug}-zh.mp3"] = (f"你得到了{zh}贴纸！", ZH_VOICE, "zh")
 
 assert len(SOUNDS) == 49 and len(CVC) == 60 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
 print(f"{len(jobs)} clips to generate")

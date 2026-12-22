@@ -25,13 +25,13 @@ setTimeout(async () => {
   assert('home focus set', !!d.querySelector('.focused'));
   d.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
   const screens = [
-    ['phonics', w.buildPhonicsMenu, '.menu-tile', 4],
+    ['phonics', w.buildPhonicsMenu, '.menu-tile', 6],
     ['sounds', w.buildSoundCards, '.sound-card', 4],
-    ['maths', w.buildMathsMenu, '.menu-tile', 8],
+    ['maths', w.buildMathsMenu, '.menu-tile', 14],
     ['thinking', w.buildThinkingMenu, '.menu-tile', null],
     ['books', w.buildBooksMenu, '.book-card', 5],
     ['why', w.buildWhyMenu, '.why-card', 8],
-    ['stickers', w.buildStickers, '.sound-card', 10],
+    ['stickers', w.buildStickers, '.sound-card', 30],
     ['explore-cats', w.buildExploreCats, '.menu-tile', 10]
   ];
   for (const [id, builder, sel, count] of screens) {
@@ -44,7 +44,7 @@ setTimeout(async () => {
   assert('blend options=3', d.querySelectorAll('.option').length === 3);
   w.go('listen', s => w.buildListenGame(s, 0, 0));
   assert('listen options=3', d.querySelectorAll('.option').length === 3);
-  for (const kind of ['count', 'add10', 'sub10', 'mix20', 'compare', 'shapes', 'clock', 'coins']) {
+  for (const kind of w.MATHS_GAMES.map(g=>g[6])) {
     w.showScreen('m', s => w.buildMathsGame(s, kind, 0, 0));
     assert('maths ' + kind + ' options>=2', d.querySelectorAll('.option').length >= 2);
   }
@@ -154,9 +154,9 @@ setTimeout(async () => {
       }
     }
   }
-  for (const kind of ['count', 'add10', 'sub10', 'mix20', 'compare', 'shapes', 'clock', 'coins']) {
+  for (const kind of w.MATHS_GAMES.map(g=>g[6])) {
     for (let r = 0; r < 25; r++) {
-      const q = w.mathsQuestion(kind);
+      const q = w.mathsQuestion(kind, r % 3);
       checkParts(q.narrZh || q.narr, q.narrEn || q.narr, 'maths-' + kind);
       checkParts(['correct', 'answer-is'].concat(q.ansNarrZh || q.ansNarr || []),
         ['correct', 'answer-is'].concat(q.ansNarrEn || q.ansNarr || []),
@@ -546,10 +546,10 @@ setTimeout(async () => {
   clipCall2 = await openOffline(5);
   if (clipCall2) w.__clipSeqDone(clipCall2[2], true);
   await wait(1900);
-  assert('autoturn stops at last page with finish modal',
-    d.querySelector('#modal').classList.contains('show') &&
-    d.querySelector('#reader-text').textContent.includes('Mia smiles'));
-  w.closeModal(); w.cancelAutoTurn(); w.stopSpeak();
+  assert('autoturn last page goes to book quiz (v2.0)',
+    w.currentScreen === 'book-quiz' &&
+    d.querySelectorAll('.book-quiz-option').length === 3);
+  w.cancelAutoTurn(); w.stopSpeak();
   /* ---- v1.7: listen prompt, distractor fairness, double-tap, star cap ---- */
   w.progress.stars = 0; w.progress.starDays = { date: '', counts: {} };
   w.saveProgress();
@@ -558,7 +558,7 @@ setTimeout(async () => {
   const byG = g => w.ALL_SOUNDS.find(s => s[0] === g);
   // v1.8 ground truth: hand-written WORD_SOUNDS phoneme lists, NOT the
   // filter function checking itself.
-  assert('WORD_SOUNDS covers all 49 example words',
+  assert('WORD_SOUNDS covers all example words',
     w.ALL_SOUNDS.every(snd => Array.isArray(w.WORD_SOUNDS[snd[2]]) &&
       w.WORD_SOUNDS[snd[2]].includes(w.SOUND_TOKEN[snd[0]])));
   let listenFair = true;
@@ -611,7 +611,7 @@ setTimeout(async () => {
   assert('blend double-tap = 1 star only', w.progress.stars === starsBefore + 1);
   await wait(1700);
   // star cap v1.8: 32/day/game, partial award, redirect note (no guilt)
-  w.progress.stars = 1000; w.saveProgress(); /* past all stickers: no reveal */
+  w.progress.stars = 2000; w.saveProgress(); /* past all stickers: no reveal */
   starsBefore = w.progress.stars;
   assert('cap awards at most 32', w.addStars(40, 'test-game') === 32);
   assert('cap blocks further stars same game/day',
@@ -690,13 +690,13 @@ setTimeout(async () => {
     reveal.textContent.includes('Little Seed'));
   assert('sticker reveal speaks via bundled clip',
     ocalls.some(c => c[0] === 'playClips' &&
-      c[1].includes('sticker-0-')));
+      c[1].includes('sticker-seed-')));
   assert('sticker reveal OK focusable',
     d.querySelector('#sticker-reveal-ok').classList.contains('focusable'));
   d.querySelector('#sticker-reveal-ok').click();
   assert('sticker reveal dismisses', !d.querySelector('#sticker-reveal'));
-  w.progress.stars = 14; w.saveProgress();
-  w.addStars(20, 'sticker-test-2'); /* crosses 15 and 30 */
+  w.progress.stars = 11; w.saveProgress();
+  w.addStars(9, 'sticker-test-2'); /* crosses 12 and 20 */
   await wait(1500);
   assert('sticker queue first = Chick',
     d.querySelector('#sticker-reveal').textContent.includes('Chick'));
@@ -708,24 +708,24 @@ setTimeout(async () => {
   await wait(100);
   assert('sticker queue drained', !d.querySelector('#sticker-reveal'));
   let stickerClipMissing = [];
-  for (let i = 0; i < 10; i++) for (const lang of ['en', 'zh']) {
-    const f = audioDir + 'sticker-' + i + '-' + lang + '.mp3';
+  for (const st of w.STICKERS) for (const lang of ['en', 'zh']) {
+    const f = audioDir + 'sticker-' + st[6] + '-' + lang + '.mp3';
     if (!fs.existsSync(f) || fs.statSync(f).size < 1000)
       stickerClipMissing.push(f);
   }
   assert('all sticker clips exist', stickerClipMissing.length === 0);
   // home progress bar math + completion
-  w.progress.stars = 12; w.saveProgress(); w.goHome();
+  w.progress.stars = 9; w.saveProgress(); w.goHome();
   assert('progress bar text: 3 more stars to Chick',
     d.querySelector('#next-sticker-text').textContent.includes('3 more stars') &&
     d.querySelector('#next-sticker-text').textContent.includes('Chick'));
-  assert('progress bar width 70% (12 between 5 and 15)',
-    d.querySelector('#next-sticker-bar').style.width === '70%');
-  w.progress.stars = 13; w.updateStarBadges();
+  assert('progress bar width 57% (9 between 5 and 12)',
+    d.querySelector('#next-sticker-bar').style.width === '57%');
+  w.progress.stars = 10; w.updateStarBadges();
   assert('progress bar updates live',
     d.querySelector('#next-sticker-text').textContent.includes('2 more stars') &&
-    d.querySelector('#next-sticker-bar').style.width === '80%');
-  w.progress.stars = 600; w.saveProgress(); w.goHome();
+    d.querySelector('#next-sticker-bar').style.width === '71%');
+  w.progress.stars = 1300; w.saveProgress(); w.goHome();
   assert('progress bar completion message',
     d.querySelector('#next-sticker-text').textContent.includes('All stickers') &&
     d.querySelector('#next-sticker-bar').style.width === '100%');
@@ -863,6 +863,150 @@ setTimeout(async () => {
     ['break-en','break-zh','adventure-done-en','adventure-done-zh']
       .every(n=>fs.existsSync(audioDir+n+'.mp3') &&
         fs.statSync(audioDir+n+'.mp3').size>1000));
+
+  /* ---- v2.0 ---- */
+  // why quiz data: 48, bilingual, correct != wrong
+  assert('v2 why quiz 48 complete', w.WHY_QUIZ.length === 48 &&
+    w.WHY_QUIZ.every(q => q.length === 6 && q.every(x => x && x.length > 2) &&
+      q[1] !== q[2] && q[4] !== q[5]));
+  w.progress.stars = 2000; w.progress.starDays = {date:'',counts:{}};
+  w.saveProgress();
+  w.showScreen('why-card', s2 => w.buildWhyCard(s2, 0));
+  const quizBtn = [...d.querySelectorAll('.btn')]
+    .find(b => b.textContent.includes('小测验') || b.textContent.includes('Quiz'));
+  assert('v2 why quiz button present', !!quizBtn);
+  quizBtn.click();
+  const qopts = [...d.querySelectorAll('.why-quiz-option')];
+  assert('v2 why quiz 2 options', qopts.length === 2);
+  const starsQ = w.progress.stars;
+  const wrongBtn = qopts.find(b => b.textContent.includes('painted') ||
+    b.textContent.includes('涂成'));
+  const rightBtn = qopts.find(b => b !== wrongBtn);
+  wrongBtn.click();
+  assert('v2 why quiz wrong = no star', w.progress.stars === starsQ);
+  rightBtn.click();
+  assert('v2 why quiz correct after wrong = no first-try star',
+    w.progress.stars === starsQ);
+  // book quiz + tap words
+  assert('v2 book quiz data 5x3 one correct', w.BOOK_QUIZ.length === 5 &&
+    w.BOOK_QUIZ.every(q => q[2].length === 3 &&
+      q[2].filter(o => o[3]).length === 1));
+  w.showScreen('reader-offline', s2 => w.buildOfflineReader(s2, 0, 0, false));
+  assert('v2 tap-a-word buttons in offline reader',
+    d.querySelectorAll('.tap-word').length >= 4 &&
+    [...d.querySelectorAll('.tap-word')].every(b =>
+      b.classList.contains('focusable')));
+  w.cancelAutoTurn(); w.stopSpeak();
+  w.showScreen('book-quiz', s2 => w.buildBookQuiz(s2, 0));
+  assert('v2 book quiz 3 picture options',
+    d.querySelectorAll('.book-quiz-option').length === 3);
+  // explore fun fact
+  assert('v2 funFact first sentence only',
+    w.funFact('Pandas are bears. They eat bamboo. More here.') ===
+      'Pandas are bears.' &&
+    w.funFact('大熊猫是熊。它吃竹子。') === '大熊猫是熊。');
+  // phase 4
+  assert('v2 phase4 sounds present', w.ALL_SOUNDS.length === 77 &&
+    ['st','tr','bl','sw','nd','mp','nk','ft'].every(g =>
+      w.ALL_SOUNDS.some(s2 => s2[0] === g)));
+  assert('v2 blendUnits stop/stamp/milk',
+    JSON.stringify(w.blendUnits('stop')) === JSON.stringify(['st','o','p']) &&
+    JSON.stringify(w.blendUnits('stamp')) === JSON.stringify(['st','a','mp']) &&
+    JSON.stringify(w.blendUnits('milk')) === JSON.stringify(['m','i','lk']));
+  let p4Missing = [];
+  for (const wd of w.PHASE4_WORDS) {
+    const units = w.blendUnits(wd[0]);
+    if (units.join('') !== wd[0]) p4Missing.push(wd[0] + ' units');
+    for (const u of units) {
+      const f = audioDir + 'pure-' + u + '.mp3';
+      if (!fs.existsSync(f) || fs.statSync(f).size < 1000) p4Missing.push(f);
+    }
+    const wf = audioDir + 'word-' + wd[0] + '.mp3';
+    if (!fs.existsSync(wf) || fs.statSync(wf).size < 1000) p4Missing.push(wf);
+  }
+  assert('v2 phase4 words units+clips', p4Missing.length === 0);
+  if (p4Missing.length) console.log('phase4 missing:', p4Missing);
+  w.showScreen('blend4', s2 => w.buildBlendGame(s2, 0, 0, w.PHASE4_WORDS,
+    'phonics-blend4', 'Phase 4'));
+  assert('v2 phase4 blend game renders', d.querySelectorAll('.option').length === 3);
+  // decodable sentences: grapheme segmentation + clips
+  const taught = new Set(w.ALL_SOUNDS.map(s2 => s2[0])
+    .concat(['a','e','i','o','u','lk','gg']));
+  const trickySet = new Set(w.TRICKY_WORDS.map(x => x.toLowerCase()));
+  function decodable(word) {
+    word = word.toLowerCase();
+    if (trickySet.has(word)) return true;
+    let rest = word;
+    while (rest.length) {
+      let hit = null;
+      for (const g of [...taught].sort((a,b) => b.length - a.length)) {
+        if (rest.startsWith(g)) { hit = g; break; }
+      }
+      if (!hit) return false;
+      rest = rest.slice(hit.length);
+    }
+    return true;
+  }
+  assert('v2 sentences =20 decodable + clips', w.SENTENCES.length === 20 &&
+    w.SENTENCES.every((sen, i) =>
+      sen[0].replace(/\.$/,'').split(' ').every(decodable) &&
+      fs.existsSync(audioDir + 'sentence-' + i + '.mp3') &&
+      fs.statSync(audioDir + 'sentence-' + i + '.mp3').size > 1000));
+  w.showScreen('sentences', s2 => w.buildSentences(s2, 0));
+  assert('v2 sentences screen word chips',
+    d.querySelectorAll('.sentence-word').length >= 5);
+  w.sentenceToken++;
+  // maths to 100 generation validity
+  let mathsOk = true; const mathsBad = [];
+  for (const kind of ['num100','place','add100','sub100','clockq','shop']) {
+    for (let r = 0; r < 200; r++) {
+      const q = w.mathsQuestion(kind, r % 3);
+      const vals = q.options.map(o => String(typeof o === 'object' ? o.value : o));
+      if (vals.filter(v => v === String(q.ans)).length !== 1 ||
+          new Set(vals).size !== vals.length) {
+        mathsOk = false; mathsBad.push(kind + ' options');
+      }
+      if (kind === 'add100' || kind === 'sub100') {
+        const m = q.html.match(/(\d+) [➕➖] (\d+)/);
+        const a = +m[1], b = +m[2];
+        if (kind === 'add100' && (a + b !== q.ans || a + b > 100 ||
+            (a % 10) + (b % 10) > 9)) { mathsOk = false; mathsBad.push('add100'); }
+        if (kind === 'sub100' && (a - b !== q.ans || (a % 10) < (b % 10))) {
+          mathsOk = false; mathsBad.push('sub100');
+        }
+      }
+      if (kind === 'clockq' && !/:(15|45)$/.test(String(q.ans))) {
+        mathsOk = false; mathsBad.push('clockq ' + q.ans);
+      }
+      if (kind === 'place') {
+        const [t, o] = String(q.ans).split('-').map(Number);
+        if (t * 10 + o < 11 || t * 10 + o > 99) {
+          mathsOk = false; mathsBad.push('place');
+        }
+      }
+      if (kind === 'num100' && (q.ans < 11 || q.ans > 100)) {
+        mathsOk = false; mathsBad.push('num100');
+      }
+      if (kind === 'shop' && (q.ans <= 0 || q.ans > 100)) {
+        mathsOk = false; mathsBad.push('shop ' + q.ans);
+      }
+    }
+  }
+  assert('v2 maths100 generation valid x200 each', mathsOk);
+  if (mathsBad.length) console.log('maths bad:', mathsBad.slice(0, 10));
+  assert('v2 numEn 47/100', w.numEn(47) === 'forty-seven' &&
+    w.numEn(100) === 'one hundred');
+  assert('v2 clockSayEn quarter', w.clockSayEn(3, 15) === 'quarter past three' &&
+    w.clockSayEn(3, 45) === 'quarter to four');
+  // stickers 30 albums thresholds
+  assert('v2 stickers 30 sorted albums 10 each', w.STICKERS.length === 30 &&
+    w.STICKERS.every((s2, i) => i === 0 || s2[0] > w.STICKERS[i-1][0]) &&
+    [0,1,2].every(ai => w.STICKERS.filter(s2 => s2[4] === ai).length === 10));
+  w.progress.stars = 80; w.saveProgress();
+  w.showScreen('stickers', w.buildStickers);
+  assert('v2 sticker page albums grouped',
+    d.querySelectorAll('.sticker-album').length === 3 &&
+    d.querySelectorAll('.sticker-card').length === 30);
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {
     runScripts: 'dangerously', url: 'https://kids.local/index.html',

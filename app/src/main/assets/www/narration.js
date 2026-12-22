@@ -155,7 +155,31 @@ var MATHS_PHRASES = {
 "memory-prompt": ["翻开两张牌，找到相同的一对！", "Turn over two cards and find a matching pair!"],
 "maze-prompt": ["用方向键移动小兔子，走到胡萝卜那里", "Use the arrow keys to guide the rabbit to the carrot"],
 "maze-done": ["小兔子吃到胡萝卜啦！太棒了！", "The rabbit got the carrot. Well done!"],
-"maze-tree": ["哎呀，前面是树，过不去", "Oops, a tree is in the way"]
+"maze-tree": ["哎呀，前面是树，过不去", "Oops, a tree is in the way"],
+"quarter-past": ["点十五分", "quarter past"],
+"quarter-to": ["点四十五分", "quarter to"],
+"which-number": ["哪个数是", "Which number is"],
+"what-number": ["这是哪个数？", "What number is this?"],
+"tens-ones-q": ["有几个十和几个一？", "How many tens and ones?"],
+"tens": ["个十", "tens"],
+"ones": ["个一", "ones"],
+"and": ["和", "and"],
+"shop-buy": ["买一个", "You buy a"],
+"shop-and": ["和一个", "and a"],
+"shop-costs": ["要", "costs"],
+"shop-total": ["一共要多少钱？", "How much altogether?"],
+"shop-pay": ["你付了", "You pay with"],
+"shop-change": ["找回多少钱？", "How much change do you get?"],
+"item-apple": ["苹果", "apple"],
+"item-banana": ["香蕉", "banana"],
+"item-milk": ["牛奶", "milk"],
+"item-bread": ["面包", "bread"],
+"item-egg": ["鸡蛋", "egg"],
+"item-cake": ["蛋糕", "cake"],
+"item-ball": ["皮球", "ball"],
+"item-book": ["书", "book"],
+"item-pencil": ["铅笔", "pencil"],
+"item-sticker": ["贴纸", "sticker"]
 };
 /*MATHS_PHRASES_END*/
 function phraseClip(key,lang){
