@@ -100,17 +100,17 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3
 .maze-cell.goal{background:#ffd166}
 /* modal / confetti */
 #modal{position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(10,16,48,.72);
- display:none;align-items:center;justify-content:center;z-index:50}
+ display:none;align-items:center;justify-content:center;z-index:120}
 #modal.show{display:flex}
 #modal-box{background:#fff;color:#223;border-radius:2.2vw;padding:4vh 4vw;max-width:62vw;text-align:center;
  box-shadow:0 2vh 5vh rgba(0,0,0,.5)}
 #modal-text{font-size:2.2vw;font-weight:bold;line-height:1.5;margin-bottom:3vh;white-space:pre-line}
-.confetti{position:fixed;top:-4vh;z-index:60;pointer-events:none;animation:fall linear forwards}
+.confetti{position:fixed;top:-4vh;z-index:110;pointer-events:none;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(112vh) rotate(720deg)}}
 .big-emoji{font-size:6vw;line-height:1.2}
 .credits{font-size:1.35vw;line-height:1.65;overflow:hidden}
 .footer-note{font-size:1.15vw;opacity:.9;text-align:center;margin-top:1vh}
-#toast{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:70;display:none;
+#toast{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:130;display:none;
  background:rgba(20,28,70,.94);color:#ffe9a8;border:.3vw solid #ffd166;border-radius:1.6vw;
  padding:1.6vh 2.4vw;font-size:1.5vw;font-weight:bold;max-width:80vw;text-align:center}
 .lang-switch{display:inline-flex;gap:.4vw;background:rgba(255,255,255,.16);border:.25vw solid rgba(255,255,255,.35);border-radius:2vw;padding:.45vh .5vw}
@@ -251,7 +251,7 @@ function showStarCapNote(gameId){
  note.id="star-cap-note";
  note.style.cssText="position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);"+
   "background:#fff;color:#27408f;border-radius:1.2vw;padding:1.4vh 2.4vw;"+
-  "font-size:1.7vw;font-weight:bold;text-align:center;z-index:65;"+
+  "font-size:1.7vw;font-weight:bold;text-align:center;z-index:95;"+
   "box-shadow:0 .6vh 2vh rgba(0,0,0,.35);max-width:84vw";
  note.appendChild(el("div","",LB("🦁 这个游戏的星星集满啦！",
   "🦁 Stars for this game are full!")));
@@ -271,7 +271,7 @@ function showStarCapNote(gameId){
  }
  document.body.appendChild(note);
  var first=$(".focusable",note);if(first)setFocus(first);
- setTimeout(function(){if(note.parentNode)note.remove();},12000);
+ setTimeout(function(){if(note.parentNode){note.remove();var it=focusables();if(it.length)setFocus(it[0]);}},12000);
 }
 /* Sticker unlock reveal (v1.8): full-screen moment when addStars crosses
    a threshold; queued if several cross at once, OK/tap to dismiss. */
@@ -292,7 +292,7 @@ function showNextStickerReveal(){
  var old=document.getElementById("sticker-reveal");if(old)old.remove();
  var ov=el("div","");
  ov.id="sticker-reveal";
- ov.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;z-index:80;"+
+ ov.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;z-index:100;"+
   "background:rgba(10,16,48,.78);display:flex;align-items:center;justify-content:center";
  var box=el("div","");
  box.style.cssText="background:#fff;color:#223;border-radius:2.2vw;padding:4vh 5vw;"+
@@ -735,13 +735,107 @@ function nativeEpub(url){
 /* ============ navigation / focus ============ */
 var navStack=[];
 var currentScreen=null;
+var screenSeq=0;
+/* v2.1 overlay discipline: while a modal / sticker reveal / star-cap
+   note / break screen is up, focus stays inside it and delayed game
+   advances pause, so OK can never answer a hidden question and the
+   sticker voice is not cut off by the next question loading. */
+function overlayRoot(){
+ if($("#modal").classList.contains("show"))return $("#modal");
+ var reveal=document.getElementById("sticker-reveal");
+ if(reveal)return reveal;
+ var cap=document.getElementById("star-cap-note");
+ if(cap)return cap;
+ var brk=document.getElementById("break-screen");
+ if(brk)return brk;
+ return null;
+}
+function overlayActive(){return !!overlayRoot();}
+/* Delayed advance guard (v2.1): fire only if still on the same screen
+   instance (Back after a correct answer must not drag the child back
+   into the game) and no overlay is showing (pause until dismissed). */
+function advanceLater(fn,delay){
+ var seq=screenSeq;
+ function attempt(){
+  if(seq!==screenSeq)return;
+  if(overlayActive()){setTimeout(attempt,400);return;}
+  fn();
+ }
+ setTimeout(attempt,delay||0);
+}
+/* Option read-aloud on focus (v2.1): buttons may carry
+   data-opt-zh / data-opt-en (spoken text) or data-opt-clip-zh /
+   data-opt-clip-en (bundled clip names). Debounced; never while an
+   overlay is up or after the option was answered. */
+var optSpeakTimer=null;
+function maybeSpeakOption(e){
+ if(!e||!e.dataset)return;
+ var zh=e.dataset.optZh,en=e.dataset.optEn;
+ var cz=e.dataset.optClipZh,ce=e.dataset.optClipEn;
+ var nz=e.dataset.optNarrZh,ne=e.dataset.optNarrEn;
+ if(!zh&&!en&&!cz&&!ce&&!nz&&!ne)return;
+ if(e.classList.contains("correct")||e.classList.contains("wrong"))return;
+ if(optSpeakTimer)clearTimeout(optSpeakTimer);
+ var seq=screenSeq;
+ optSpeakTimer=setTimeout(function(){
+  if(focusedEl!==e||seq!==screenSeq||overlayActive())return;
+  if(e.classList.contains("correct")||e.classList.contains("wrong"))return;
+  var mode=langMode();
+  if((nz||ne)&&typeof narrate==="function"){
+   try{narrate(nz?JSON.parse(nz):null,ne?JSON.parse(ne):null,zh||"",en||"");
+   return;}catch(err){}
+  }
+  if(cz||ce){
+   var names=mode==="zh"?(cz?[cz]:[]):mode==="en"?(ce?[ce]:[]):
+    [ce,cz].filter(Boolean);
+   if(names.length){playClipSeq(names,function(){
+     return speakMode(zh||"",en||"");});return;}
+  }
+  if(zh||en)speakMode(zh||en,en||zh);
+ },380);
+}
+function setOptionSpeech(btn,zh,en,clipZh,clipEn){
+ if(zh)btn.dataset.optZh=zh;
+ if(en)btn.dataset.optEn=en;
+ if(clipZh)btn.dataset.optClipZh=clipZh;
+ if(clipEn)btn.dataset.optClipEn=clipEn;
+ return btn;
+}
+function setOptionNarr(btn,partsZh,partsEn,sayZh,sayEn){
+ if(partsZh)btn.dataset.optNarrZh=JSON.stringify(partsZh);
+ if(partsEn)btn.dataset.optNarrEn=JSON.stringify(partsEn);
+ if(sayZh)btn.dataset.optZh=sayZh;
+ if(sayEn)btn.dataset.optEn=sayEn;
+ return btn;
+}
+/* Harder parent gate (v2.1): two-digit sum, 4 options. */
+function parentGateCheck(onOk){
+ var a=23+rand(46),b=17+rand(43),ans=a+b;
+ var opts=[ans];
+ while(opts.length<4){
+  var v=ans+pick([-12,-10,-5,-2,-1,1,2,5,10,12]);
+  if(v>0&&opts.indexOf(v)<0)opts.push(v);
+ }
+ showModal("👨‍👩‍👧 "+L("家长验证","Parent check")+"\n"+
+  L("请计算：","Please work out: ")+a+" + "+b+" = ?",
+  shuffle(opts).map(function(o){
+   return {label:String(o),cls:"blue",fn:function(){
+    if(o===ans){if(onOk)onOk();}
+    else showModal(L("不对哦，请家长再试一次。","Not quite — please try again."),
+     [{label:L("好的","OK"),"cls":"green",fn:function(){
+       var c=document.getElementById("break-continue");
+       if(c)setFocus(c);
+     }}]);
+   }};
+  }));
+}
 function showScreen(id,builder){
  stopSpeak();
  if(typeof cancelAutoTurn==="function"){cancelAutoTurn();readerAdvanceFn=null;}
  var app=$("#app");app.innerHTML="";
  var scr=el("div","screen active");scr.id="screen-"+id;
  app.appendChild(scr);
- currentScreen=id;currentBuilder=builder||null;
+ currentScreen=id;currentBuilder=builder||null;screenSeq++;
  if(builder)builder(scr);
  updateStarBadges();
  var first=$(".focusable",scr);
@@ -751,6 +845,11 @@ function showScreen(id,builder){
 function go(id,builder){navStack.push({id:id,builder:builder});showScreen(id,builder);}
 function goHome(){navStack=[];showScreen("home",buildHome);}
 function goBack(){
+ var capNote=document.getElementById("star-cap-note");
+ if(capNote&&!$("#modal").classList.contains("show")){
+  capNote.remove();var it0=focusables();if(it0.length)setFocus(it0[0]);return true;}
+ if(document.getElementById("break-screen")&&
+    !$("#modal").classList.contains("show"))return true; /* parent gate only */
  var revealOk=document.getElementById("sticker-reveal-ok");
  if(revealOk){revealOk.click();return true;}
  if($("#modal").classList.contains("show")){closeModal();return true;}
@@ -766,19 +865,14 @@ function setFocus(e){
  if(!e)return;
  if(focusedEl)focusedEl.classList.remove("focused");
  focusedEl=e;e.classList.add("focused");
+ if(typeof maybeSpeakOption==="function")maybeSpeakOption(e);
  try{e.focus({preventScroll:true});}catch(err){try{e.focus();}catch(e2){}}
 }
 function focusables(){
- var modal=$("#modal");
- var reveal=document.getElementById("sticker-reveal");
- var root=reveal||(modal.classList.contains("show")?modal:$("#app"));
- var items=$$(".focusable",root).filter(function(e){
+ var root=overlayRoot()||$("#app");
+ return $$(".focusable",root).filter(function(e){
   return e.offsetParent!==null||e===document.activeElement;
  });
- var note=document.getElementById("star-cap-note");
- if(note&&root===$("#app"))
-  items=items.concat($$(".focusable",note));
- return items;
 }
 function moveFocus(dir){
  var items=focusables();if(!items.length)return;
@@ -809,13 +903,15 @@ document.addEventListener("keydown",function(ev){
   moveFocus(k.replace("Arrow","").toLowerCase());
  }else if(k==="Enter"||k===" "||k==="OK"){
   ev.preventDefault();ac();
-  if(focusedEl)focusedEl.click();
+  if(focusedEl&&focusables().indexOf(focusedEl)>=0)focusedEl.click();
  }else if(k==="Escape"||k==="Backspace"||k==="BrowserBack"||k==="GoBack"){
   ev.preventDefault();goBack();
  }
 });
 document.addEventListener("click",function(ev){
  ac();
+ var ovRoot=overlayRoot();
+ if(ovRoot&&!ovRoot.contains(ev.target)){ev.preventDefault();ev.stopPropagation();return;}
  var t=ev.target;
  while(t&&!(t.classList&&t.classList.contains("focusable")))t=t.parentNode;
  if(t)setFocus(t);

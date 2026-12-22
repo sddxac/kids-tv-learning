@@ -82,15 +82,29 @@ function progressSummary(){
   booksRead:p.booksRead,
   weekStars:(p.week.key===wk?p.week.stars:0)};
 }
+function friendlyItemName(key){
+ var parts=String(key).split(":"),kind=parts[0],id=parts.slice(1).join(":");
+ if(kind==="sound")return L("发音 ","sound ")+id;
+ if(kind==="word")return L("单词 ","word ")+id;
+ if(kind==="maths"){
+  var g=MATHS_GAMES.filter(function(x){return x[6]===id;})[0];
+  return g?L(g[1],g[2]):id;
+ }
+ if(kind==="think"){
+  var t=THINK_GAMES.filter(function(x){return x[6]===id;})[0];
+  return t?L(t[1],t[2]):id;
+ }
+ if(kind==="why")return L("为什么问题","Why? question");
+ if(kind==="book")return L("绘本","picture book");
+ if(kind==="sentence")return L("读句子","reading sentences");
+ return id||key;
+}
 function parentSummaryHtml(){
  var s=progressSummary();
  function names(list){
   return list.length?list.join(", "):L("还在积累中","still practising");
  }
- var tricky=s.tricky.map(function(t){
-  return t.key.replace("sound:","").replace("word:","")
-   .replace("maths:","").replace("think:","");
- });
+ var tricky=s.tricky.map(function(t){return friendlyItemName(t.key);});
  return "<b>"+L("学习小结","Learning summary")+"</b><br>"+
   "· "+LB("已掌握发音："+esc(names(s.mastered)),
           "Sounds mastered: "+esc(names(s.mastered)))+"<br>"+
@@ -104,7 +118,7 @@ function parentSummaryHtml(){
 var mathsStreak={};
 function mathsLevel(kind){
  var lv=ensurePlayed().diff[kind];
- return (typeof lv==="number")?Math.max(0,Math.min(2,lv)):1;
+ return (typeof lv==="number")?Math.max(0,Math.min(2,lv)):0;
 }
 function mathsResult(kind,firstTryCorrect){
  recordResult("maths:"+kind,firstTryCorrect);
@@ -196,8 +210,12 @@ function breakSelector(){
 }
 function breakTick(){
  var now=Date.now();
- if(breakLastTick&&!breakShowing&&breakMinutes>0)
-  breakElapsedMs+=now-breakLastTick;
+ /* v2.1: ignore long gaps (TV sleep / app backgrounded overnight) —
+    only active play counts toward the break reminder. */
+ if(breakLastTick&&!breakShowing&&breakMinutes>0){
+  var gap=now-breakLastTick;
+  if(gap>0&&gap<=30000)breakElapsedMs+=gap;
+ }
  breakLastTick=now;
  if(breakMinutes>0&&!breakShowing&&
     breakElapsedMs>=breakMinutes*60000)
@@ -250,25 +268,11 @@ function showBreakScreen(){
   });
 }
 function breakParentGate(ov){
- var a=6+rand(7),b=5+rand(8),ans=a+b;
- var opts=shuffle([ans,ans+2,ans-3]);
- showModal("👨‍👩‍👧 "+L("家长验证","Parent check")+"\n"+
-  L("请计算：","Please work out: ")+a+" + "+b+" = ?",
-  opts.map(function(o){
-   return {label:String(o),cls:"blue",fn:function(){
-    if(o===ans){
-     if(ov&&ov.parentNode)ov.remove();
-     breakShowing=false;breakElapsedMs=0;breakLastTick=Date.now();
-     var items=focusables();if(items.length)setFocus(items[0]);
-    }else{
-     showModal(L("不对哦，请家长再试一次。","Not quite — please try again."),
-      [{label:L("好的","OK"),"cls":"green",fn:function(){
-        var c=document.getElementById("break-continue");
-        if(c)setFocus(c);
-      }}]);
-    }
-   }};
-  }));
+ parentGateCheck(function(){
+  if(ov&&ov.parentNode)ov.remove();
+  breakShowing=false;breakElapsedMs=0;breakLastTick=Date.now();
+  var items=focusables();if(items.length)setFocus(items[0]);
+ });
 }
 
 /* ---- Today's Adventure ---- */
@@ -276,9 +280,20 @@ var adventureState=null;
 function adventureSteps(){
  var steps=[],i;
  for(i=0;i<4;i++)steps.push(i%2===0?"blend":"listen");
- var mathsKinds=MATHS_GAMES.map(function(g){return g[6];});
- var thinkKinds=THINK_GAMES.map(function(g){return g[6];})
-  .filter(function(k){return k!=="memory"&&k!=="maze";});
+ /* v2.1: pick games she has already played (at her level); fall back
+    to the easiest games for a brand-new player. */
+ var played=ensurePlayed().items;
+ function playedKinds(prefix,all,easiest){
+  var got=all.filter(function(k){
+   var it=played[prefix+k];return it&&it.a>0;});
+  return got.length?got:easiest;
+ }
+ var mathsKinds=playedKinds("maths:",
+  MATHS_GAMES.map(function(g){return g[6];}),["count","add10","compare"]);
+ var thinkKinds=playedKinds("think:",
+  THINK_GAMES.map(function(g){return g[6];})
+   .filter(function(k){return k!=="memory"&&k!=="maze";}),
+  ["pattern","odd","sort"]);
  for(i=0;i<4;i++)
   steps.push(i%2===0?("maths:"+pick(mathsKinds)):("think:"+pick(thinkKinds)));
  steps.push("why");
@@ -315,7 +330,7 @@ function adventureNext(correctFirst){
  st.idx++;
  showScreen("adventure",buildAdventure);
 }
-function adventureOptions(body,options,ansValue,onFirst,onCorrect){
+function adventureOptions(body,options,ansValue,onFirst,onCorrect,optNarrFn){
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
  var answered=false,tried=false,firstCorrect=false;
@@ -325,6 +340,10 @@ function adventureOptions(body,options,ansValue,onFirst,onCorrect){
   var value=isObj?o.value:o;
   var b=el("button","option focusable");
   b.innerHTML=isObj&&o.html?o.html:esc(label);
+  if(optNarrFn){var on3=optNarrFn(value);
+   if(on3)setOptionNarr(b,on3.zh,on3.en,on3.sayZh,on3.sayEn);}
+  else if(typeof label==="string"&&/[A-Za-z\u4e00-\u9fff]/.test(label)&&label.length>1)
+   setOptionSpeech(b,label,label);
   b.addEventListener("click",function(){
    if(answered)return;
    var correct=String(value)===String(ansValue);
@@ -335,10 +354,11 @@ function adventureOptions(body,options,ansValue,onFirst,onCorrect){
     addStars(1,"adventure");
     fb.textContent="🎉 "+L("太棒了！","Well done!");
     if(onCorrect)onCorrect();
-    setTimeout(function(){adventureNext(firstCorrect);},1600);
+    advanceLater(function(){adventureNext(firstCorrect);},1600);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
     fb.textContent=L("再试一次 💪","Try again 💪");
+    narrate(["try-again"],["try-again"],"再试一次","Try again");
    }
   });
   row.appendChild(b);
@@ -348,8 +368,9 @@ function adventureOptions(body,options,ansValue,onFirst,onCorrect){
  return fb;
 }
 function adventureBlend(body){
- var target=weightedPick(CVC_WORDS,function(w){return "word:"+w[0];});
- var others=sample(CVC_WORDS.filter(function(w){return w[0]!==target[0];}),2);
+ var advWords=unlockedBlendWords();
+ var target=weightedPick(advWords,function(w){return "word:"+w[0];});
+ var others=sample(advWords.filter(function(w){return w[0]!==target[0];}),2);
  var units=blendUnits(target[0]);
  var q=el("div","question",LB("把声音拼起来：","Blend the sounds!")+"<br>");
  var chips=units.map(function(u){
@@ -378,8 +399,14 @@ function adventureBlend(body){
  },450);
 }
 function adventureListen(body){
- var target=weightedPick(ALL_SOUNDS,function(s){return "sound:"+s[0];});
- var options=listenOptions(target);
+ var pool=unlockedSounds();
+ var target=weightedPick(pool,function(s){return "sound:"+s[0];});
+ var options=listenOptions(target,pool);
+ while(options.length<3){
+  var extra=pick(ALL_SOUNDS);
+  if(!soundsConflict(target,extra)&&
+     !options.some(function(o){return o[0]===extra[0];}))options.push(extra);
+ }
  body.appendChild(el("div","question",
   LB("哪个单词里有这个声音？","Which word has this sound?")));
  var hear=el("div","row");hear.style.justifyContent="center";
@@ -411,7 +438,7 @@ function adventureMaths(body,kind){
   var aZh=["correct","answer-is"].concat(q.ansNarrZh||q.ansNarr||[]);
   var aEn=["correct","answer-is"].concat(q.ansNarrEn||q.ansNarr||[]);
   narrate(aZh,aEn,"答对啦！","Yes! "+(q.ansSay||""));
- });
+ },function(v){return mathsOptNarr(kind,v);});
  setTimeout(sayQ,450);
 }
 function adventureThink(body,kind){
@@ -449,15 +476,21 @@ function adventureWhy(body){
  body.appendChild(wrap);
  var starNote=el("div","feedback","");starNote.id="why-star-note";
  body.appendChild(starNote);
+ var quizPanel=el("div","");quizPanel.id="adventure-why-quiz";
+ body.appendChild(quizPanel);
  var row=el("div","row");row.style.justifyContent="center";
- row.appendChild(makeBtn("🔊 "+L("读给我听","Read to me"),"purple",
-  function(){readWhyCard(idx);}));
+ var readBtn=makeBtn("🔊 "+L("读给我听","Read to me"),"purple",
+  function(){readWhyCard(idx);});
+ row.appendChild(readBtn);
+ row.appendChild(makeBtn("🎯 "+L("小测验","Quiz"),"pink",function(){
+  buildWhyQuiz(quizPanel,idx,function(){adventureNext(true);});
+ }));
  var doneBtn=makeBtn("⭐ "+L("听完啦，下一关","Done, next step"),"green",
   function(){adventureNext(true);});
  doneBtn.id="adventure-why-done";
  row.appendChild(doneBtn);
  body.appendChild(row);
- setFocus(doneBtn);
+ setFocus(readBtn); /* v2.1: OK must not skip the card */
  setTimeout(function(){
   if(currentScreen==="adventure")readWhyCard(idx);
  },500);
@@ -489,3 +522,6 @@ function buildAdventureFinish(scr){
 }
 ensureMascotPop();
 startBreakTimer();
+document.addEventListener("visibilitychange",function(){
+ breakLastTick=Date.now(); /* background time never counts */
+});

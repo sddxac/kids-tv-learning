@@ -110,28 +110,20 @@ function buildStickers(scr){
  scr.appendChild(wrap);
 }
 function parentGate(){
- var a=6+rand(7),b=5+rand(8),ans=a+b;
- var opts=shuffle([ans,ans+2,ans-3]);
- showModal("👨‍👩‍👧 "+L("家长验证","Parent check")+"\n"+L("请计算：","Please work out: ")+a+" + "+b+" = ?",
-  opts.map(function(o){
-   return {label:String(o),cls:"blue",fn:function(){
-    if(o===ans)go("credits",buildCredits);
-    else showModal(L("不对哦，请家长再试一次。","Not quite — please try again."),[{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
-   }};
-  }));
+ parentGateCheck(function(){go("credits",buildCredits);});
 }
 function buildCredits(scr){
  topBar(scr,"👨‍👩‍👧 "+L("关于与来源","About & Credits"));
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v2.0</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v2.0</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v2.1</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v2.1</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
-  ["· 探索世界：中文/英文维基百科摘要，CC BY-SA 3.0，页面标注来源。文字可能高于 5 岁水平，建议家长陪读。",
-   "· Explore: Chinese/English Wikipedia summaries, CC BY-SA 3.0, credited on each page. Text may be above age-5 level; read together."],
+  ["· 探索世界：139 个主题的趣味小知识为本应用原创（离线可看）；「和大人一起读」为中文/英文维基百科摘要，CC BY-SA 3.0，页面标注来源。",
+   "· Explore: hand-written fun facts for 139 topics (work offline); 'Read with a grown-up' shows Chinese/English Wikipedia summaries, CC BY-SA 3.0, credited on each page."],
   ["· Phonics 顺序：Letters and Sounds 经典顺序；单词为常见可拼读词（Dyslexia Steps CC BY 4.0 / Dolch 公版）。未复制商业教材。",
    "· Phonics order: classic Letters and Sounds; decodable words (Dyslexia Steps CC BY 4.0 / Dolch public domain). No commercial scheme copied."],
   ["· 离线绘本与十万个为什么问答（中英）：本应用原创，事实经核对、表述保守。图标为 emoji 与自绘 SVG；音效由 WebAudio 合成。",
@@ -158,6 +150,20 @@ function buildCredits(scr){
  breakRow.appendChild(el("div","",LB("休息提醒（护眼）","Break reminder (eyes)")));
  breakRow.appendChild(breakSelector());
  scr.appendChild(breakRow);
+ var unlockRow=el("div","row");
+ unlockRow.style.justifyContent="center";unlockRow.style.alignItems="center";
+ unlockRow.style.marginTop="1.2vh";unlockRow.style.gap="1.5vw";
+ unlockRow.appendChild(el("div","",LB("Phonics 发音小岛","Phonics sound islands")));
+ var unlockBtn=makeBtn(phonicsUnlockAll()?
+  "🔓 "+L("已全部解锁（点此恢复按顺序）","All unlocked (tap for in-order)"):
+  "🏝️ "+L("按顺序解锁中（点此全部解锁）","Unlocking in order (tap to unlock all)"),
+  "blue small",function(){
+   store.set("ktv-unlock-all",!phonicsUnlockAll());
+   showScreen("credits",buildCredits);
+  });
+ unlockBtn.id="unlock-all-btn";
+ unlockRow.appendChild(unlockBtn);
+ scr.appendChild(unlockRow);
  var rateRow=el("div","row");
  rateRow.style.justifyContent="center";rateRow.style.alignItems="center";
  rateRow.style.marginTop="1.2vh";rateRow.style.gap="1.5vw";
@@ -179,7 +185,7 @@ function buildCredits(scr){
   showModal(L("确定要清除星星和进度吗？","Clear all stars and progress?"),[
    {label:L("取消","Cancel"),"cls":"green",fn:function(){}},
    {label:L("确定清除","Clear"),"cls":"pink",fn:function(){
-     progress={stars:0,played:{items:{},diff:{},booksRead:0,week:{key:"",stars:0}},starDays:{date:"",counts:{}},whyDays:{date:"",cards:[]}};stickerQueue=[];starCapNoted={};saveProgress();updateStarBadges();
+     progress={stars:0,played:{items:{},diff:{},booksRead:0,week:{key:"",stars:0}},starDays:{date:"",counts:{}},whyDays:{date:"",cards:[]},sentenceDays:{date:"",items:[]}};stickerQueue=[];starCapNoted={};saveProgress();updateStarBadges();
      showModal(L("已清除，重新开始集星星吧！⭐","Cleared. Start collecting stars again! ⭐"),
       [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
    }}]);

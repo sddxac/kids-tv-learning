@@ -63,6 +63,39 @@ function penceOptions(ans){
  }
  return shuffle(opts).map(function(v){return {label:v+"p",value:v};});
 }
+function mathsOptNarr(kind,value){
+ /* Bundled-clip speech for an option value (focus read-aloud, v2.1). */
+ var v=String(value);
+ if(kind==="place"){
+  var pr=v.split("-");
+  return {zh:[{n:+pr[0]},"tens","and",{n:+pr[1]},"ones"],
+          en:[{n:+pr[0]},"tens","and",{n:+pr[1]},"ones"],
+          sayZh:pr[0]+"个十和"+pr[1]+"个一",
+          sayEn:pr[0]+" tens and "+pr[1]+" ones"};
+ }
+ if(kind==="clock"||kind==="clockq"){
+  var hm=v.split(":"),hh=+hm[0],mm=+hm[1];
+  return {zh:[{n:hh},mm===30?"half-past":mm===15?"quarter-past":
+            mm===45?"quarter-to":"oclock"],
+          en:mm===0?[{n:hh},"oclock"]:mm===30?["half-past",{n:hh}]:
+            mm===15?["quarter-past",{n:hh}]:["quarter-to",{n:hh%12+1}],
+          sayZh:hh+"点"+(mm===0?"整":mm+"分"),sayEn:clockSayEn(hh,mm)};
+ }
+ if(kind==="shapes"){
+  var shapeKeys={"圆形":"shape-circle","正方形":"shape-square",
+   "三角形":"shape-triangle","长方形":"shape-rectangle","星形":"shape-star",
+   "心形":"shape-heart","菱形":"shape-diamond","椭圆形":"shape-oval"};
+  if(shapeKeys[v])return {zh:[shapeKeys[v]],en:[shapeKeys[v]],
+   sayZh:v,sayEn:v};
+ }
+ if(kind==="coins"||kind==="shop"){
+  return {zh:[{n:+v},"pence"],en:[{n:+v},"pence"],
+   sayZh:v+"便士",sayEn:v+" pence"};
+ }
+ if(/^\d+$/.test(v))
+  return {zh:[{n:+v}],en:[{n:+v}],sayZh:v,sayEn:numEn(+v)};
+ return null;
+}
 function mathsQuestion(kind,level){
  level=(typeof level==="number")?level:1;
  var a,b,ans,html,sayZh,sayEn,options,narr,ansNarr;
@@ -115,8 +148,9 @@ function mathsQuestion(kind,level){
   html=clockSvg(hour,minute)+'<div>'+LB('现在几点？','What time is it?')+'</div>';
   sayZh="看钟表，现在几点？";sayEn="What time is it?";
   var opts=[ans];
+  var allowedMin=level===0?["00"]:(level===1?["00","30"]:["00","15","30","45"]);
   while(opts.length<3){
-   var h=1+rand(12),m=pick(["00","15","30","45"]),v=h+":"+m;
+   var h=1+rand(12),m=pick(allowedMin),v=h+":"+m;
    if(opts.indexOf(v)<0)opts.push(v);
   }
   return {html:html,ans:ans,options:shuffle(opts),sayZh:sayZh,sayEn:sayEn,
@@ -145,8 +179,10 @@ function mathsQuestion(kind,level){
  }else if(kind==="num100"){
   var nmax=[30,60,100][level];
   ans=11+rand(nmax-10);
-  html='<div>'+LB("哪个数是","Which number is")+'</div>'+
-   '<div style="font-size:4.6vw">'+LB(ans+"","<i>"+numEn(ans)+"</i>")+"</div>";
+  /* v2.1: speak-only prompt in every mode — showing the digits let
+     the child match shapes instead of recognising the number. */
+  html='<div>'+LB("听一听，哪个数是它？","Listen! Which number is it?")+'</div>'+
+   '<div style="font-size:4.6vw">👂 ❓</div>';
   sayZh="哪个数是"+ans+"？";sayEn="Which number is "+numEn(ans)+"?";
   var nopts=[ans];
   while(nopts.length<3){
@@ -303,6 +339,8 @@ function buildMathsGame(scr,kind,round,score){
   var label=isObj?o.label:String(o);
   var value=isObj?o.value:o;
   var b=el("button","option focusable",esc(label));
+  var on2=mathsOptNarr(kind,value);
+  if(on2)setOptionNarr(b,on2.zh,on2.en,on2.sayZh,on2.sayEn);
   b.addEventListener("click",function(){
    if(answered)return;
    if(!tried){tried=true;mathsResult(kind,String(value)===String(q.ans));}
@@ -312,7 +350,7 @@ function buildMathsGame(scr,kind,round,score){
     var aZh=["correct","answer-is"].concat(q.ansNarrZh||q.ansNarr||[]);
     var aEn=["correct","answer-is"].concat(q.ansNarrEn||q.ansNarr||[]);
     narrate(aZh,aEn,"答对啦！","Yes! "+(q.ansSay||""));
-    setTimeout(function(){showScreen("maths-"+kind,function(s){buildMathsGame(s,kind,round+1,score+1);});},
+    advanceLater(function(){showScreen("maths-"+kind,function(s){buildMathsGame(s,kind,round+1,score+1);});},
      narrateDelay(aZh,aEn));
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");

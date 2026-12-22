@@ -16,10 +16,6 @@ var SOUND_SETS=[
  {name:"Phase 3 · 5",sounds:[["oo","oo","moon","🌕"],["ar","ar","car","🚗"],["or","or","fork","🍴"],["ur","ur","fur","🐈"]]},
  {name:"Phase 3 · 6",sounds:[["ow","ow","cow","🐄"],["oi","oy","coin","🪙"],["ear","ear","ear","👂"],["air","air","hair","💇"]]},
  {name:"Phase 3 · 7",sounds:[["ure","ure","cure","💊"],["er","er","sister","👧"]]},
- {name:"Phase 4 · 1",sounds:[["st","st","star","⭐"],["tr","tr","tree","🌳"],["bl","bl","block","🧱"],["br","br","bread","🍞"],["cl","cl","clock","🕐"],["cr","cr","crab","🦀"],["dr","dr","drum","🥁"]]},
- {name:"Phase 4 · 2",sounds:[["fl","fl","flag","🚩"],["fr","fr","frog","🐸"],["gl","gl","glass","🥛"],["gr","gr","grapes","🍇"],["pl","pl","plane","✈️"],["pr","pr","present","🎁"],["sc","sc","scarf","🧣"]]},
- {name:"Phase 4 · 3",sounds:[["sk","sk","skate","🛼"],["sl","sl","slide","🛝"],["sm","sm","smile","😊"],["sn","sn","snake","🐍"],["sp","sp","spoon","🥄"],["sw","sw","swim","🏊"],["tw","tw","twin","👯"]]},
- {name:"Phase 4 · Endings",sounds:[["nd","nd","hand","✋"],["mp","mp","lamp","💡"],["nk","nk","pink","🩷"],["st","st","nest","🪺"],["ft","ft","gift","🎁"],["lt","lt","belt","👖"],["lp","lp","help","🆘"]]}
 ];
 var ALL_SOUNDS=[];
 SOUND_SETS.forEach(function(s){s.sounds.forEach(function(x){ALL_SOUNDS.push(x);});});
@@ -31,7 +27,8 @@ var CVC_WORDS=[
  ["lip","👄"],["log","🪵"],["man","👨"],["map","🗺️"],["mum","👩"],["mug","🍺"],["nap","😴"],["nut","🥜"],
  ["pan","🍳"],["pen","🖊️"],["pet","🐾"],["pin","📌"],["rat","🐀"],["red","🔴"],["rug","🧶"],["run","🏃"],
  ["sad","😢"],["sit","🪑"],["six","6️⃣"],["tap","🚰"],["ten","🔟"],["tin","🥫"],["tub","🛁"],["wet","💧"],
- ["win","🏆"],["yam","🍠"],["zip","🤐"],["zoo","🦁"]
+ ["win","🏆"],["yam","🍠"],["zip","🤐"],["zoo","🦁"],
+ ["sat","🪑"],["pat","👋"],["sap","🌳"]
 ];
 var TRICKY_WORDS=["the","to","I","no","go","into","he","she","we","me","be","was"];
 /* Phase 4 blending: CCVC / CVCC words built from consonant clusters. */
@@ -169,9 +166,9 @@ function soundsConflict(a,b){
  if(wordHasSound(b[2],a[0])||wordHasSound(a[2],b[0]))return true;
  return false;
 }
-function listenOptions(target){
+function listenOptions(target,poolSounds){
  var seen={},pool=[];
- ALL_SOUNDS.forEach(function(s){
+ (poolSounds||ALL_SOUNDS).forEach(function(s){
   if(soundsConflict(target,s)||seen[s[0]])return;
   seen[s[0]]=true;pool.push(s);
  });
@@ -181,10 +178,13 @@ function listenOptions(target){
    never letter-by-letter through a digraph (zoo = z + oo, not z-o-o
    with the short o of orange; egg = e + gg). Units join back to the
    word; every unit has a pure-<unit> clip. */
-var BLEND_DIGRAPHS=["igh","sh","ch","th","ck","ng","oo","ee","ai","oa",
- "gg","ll","ss","ff","zz",
- "st","tr","bl","br","cl","cr","dr","fl","fr","gl","gr","pl","pr","sc",
- "sk","sl","sm","sn","sp","sw","tw","nd","mp","nk","ft","lt","lp","lk"];
+/* v2.1 Phase 4 pedagogy: consonant clusters are NOT single sounds.
+   stop = s-t-o-p, black = b-l-a-ck, milk = m-i-l-k: every consonant
+   is heard separately. Only true digraphs (one sound, two/three
+   letters) stay as units. */
+var BLEND_DIGRAPHS=["igh","sh","ch","th","ck","ng","qu",
+ "oo","ee","ai","oa","ow","oi","ar","or","ur","er","ear","air","ure",
+ "gg","ll","ss","ff","zz"];
 function blendUnits(word){
  var units=[],i=0;
  while(i<word.length){
@@ -221,6 +221,54 @@ function playBlendUnits(units,word,chips){
  });
 }
 
+/* ---- unlock by set (v2.1): only current + previous sets are offered
+   in Listen/Blend/Adventure. A set is "mastered" when >=70% of its
+   sounds have >=2 first-try correct answers; the next set then opens.
+   Parent override in parent area. Migration: a child who already has
+   sound progress keeps every set up to the highest one attempted. */
+function setMastered(i){
+ var sounds=SOUND_SETS[i].sounds,got=0;
+ sounds.forEach(function(x){
+  var st=(typeof itemStats==="function")?itemStats("sound:"+x[0]):null;
+  if(st&&st.c>=2)got++;
+ });
+ return got>=Math.ceil(sounds.length*0.7);
+}
+function phonicsUnlockAll(){return store.get("ktv-unlock-all",false)===true;}
+function unlockedSetCount(){
+ if(phonicsUnlockAll())return SOUND_SETS.length;
+ var migrated=store.get("ktv-phonics-migrated",null);
+ if(migrated===null){
+  var highest=-1;
+  SOUND_SETS.forEach(function(set,i){
+   set.sounds.forEach(function(x){
+    var st=(typeof itemStats==="function")?itemStats("sound:"+x[0]):null;
+    if(st&&st.a>0&&i>highest)highest=i;
+   });
+  });
+  migrated=highest+1; /* sets already attempted stay open */
+  store.set("ktv-phonics-migrated",migrated);
+ }
+ var count=Math.max(1,migrated||0);
+ while(count<SOUND_SETS.length&&setMastered(count-1))count++;
+ return Math.min(count,SOUND_SETS.length);
+}
+function unlockedSounds(){
+ var n=unlockedSetCount(),out=[];
+ for(var i=0;i<n;i++)out=out.concat(SOUND_SETS[i].sounds);
+ return out;
+}
+function phase4Unlocked(){
+ return phonicsUnlockAll()||unlockedSetCount()>=SOUND_SETS.length;
+}
+function unlockedBlendWords(){
+ var ok={};
+ unlockedSounds().forEach(function(x){ok[x[0]]=true;});
+ var words=CVC_WORDS.filter(function(w){
+  return blendUnits(w[0]).every(function(u){return ok[u];});
+ });
+ return words.length>=3?words:CVC_WORDS.slice(0,12);
+}
 function buildPhonicsMenu(scr){
  topBar(scr,"🔤 "+L("自然拼读","Phonics"));
  scr.appendChild(el("p","subtitle",LB("听一听，读出声音，把单词拼出来！","Listen, say the sound, and blend the words!")));
@@ -230,32 +278,79 @@ function buildPhonicsMenu(scr){
   ["🧩","拼读游戏","Blending Game","c-a-t → cat","c-a-t → cat","#3d8bfd",function(){go("blend",function(s){buildBlendGame(s,0,0);});}],
   ["👂","听音选图","Listen & Choose","听声音选图片","Hear it, pick the picture","#2fbf71",function(){go("listen",function(s){buildListenGame(s,0,0);});}],
   ["⭐","高频词","Tricky Words",TRICKY_WORDS.length+" 个高频词",TRICKY_WORDS.length+" tricky words","#ef5da8",function(){go("tricky",buildTricky);}],
-  ["🚀","Phase 4 拼读","Phase 4 Blending","st · tr · bl 辅音组合","Consonant clusters","#0ea5e9",function(){go("blend4",function(s){buildBlendGame(s,0,0,PHASE4_WORDS,"phonics-blend4","🚀 "+L("Phase 4 拼读","Phase 4 Blending"));});}],
+  ["🚀","Phase 4 拼读","Phase 4 Blending","逐个音拼 s-t-o-p","Sound by sound: s-t-o-p","#0ea5e9",function(){
+    if(!phase4Unlocked()){
+     showToast(L("🔒 先把前面的发音小岛都点亮，再来 Phase 4 哦！家长可在家长区全部解锁。",
+      "🔒 Light up the sound islands first, then Phase 4 opens! Parents can unlock all in the parent area."),7000);
+     speakMode("先把前面的发音小岛都点亮哦","Light up the sound islands first");
+     return;
+    }
+    go("blend4",function(s){buildBlendGame(s,0,0,PHASE4_WORDS,"phonics-blend4","🚀 "+L("Phase 4 拼读","Phase 4 Blending"));});}],
   ["📖","读句子","Read Sentences",SENTENCES.length+" 个可拼读短句",SENTENCES.length+" decodable sentences","#65a30d",function(){go("sentences",function(s){buildSentences(s,0);});}]
  ];
  tiles.forEach(function(t){
   var b=el("button","menu-tile focusable");
-  b.style.background=t[5];b.style.width="15.6vw";b.style.height="24vh";
+  b.style.background=t[5];b.style.width="15.6vw";b.style.height="21vh";
   b.innerHTML='<div class="icon">'+t[0]+'</div><div class="name">'+LB(t[1],t[2])+'</div><div class="desc">'+LB(t[3],t[4])+'</div>';
   b.addEventListener("click",function(){sndPop();t[6]();});
   grid.appendChild(b);
  });
  scr.appendChild(grid);
+ /* Island map (v2.1): one island per set; mastered = star, current =
+    flag, locked = padlock. Tapping an open island goes to its cards. */
+ var unlocked=unlockedSetCount();
+ var mapTitle=el("div","subtitle","🏝️ "+
+  LB("发音小岛：点亮一个小岛，打开下一个！",
+     "Sound islands: light one up to open the next!"));
+ mapTitle.style.margin="1.2vh 0 .6vh";
+ scr.appendChild(mapTitle);
+ var map=el("div","row");map.id="island-map";
+ map.style.flexWrap="nowrap";map.style.gap=".7vw";
+ SOUND_SETS.forEach(function(set,i){
+  var open=i<unlocked,mastered=open&&setMastered(i);
+  var current=open&&i===unlocked-1&&!mastered;
+  var b=el("button","focusable island-btn");
+  b.dataset.setIndex=String(i);
+  b.style.cssText="flex:1;border:none;border-radius:1.2vw;color:#fff;"+
+   "font-family:inherit;font-weight:bold;padding:1.1vh .2vw;"+
+   "background:"+(mastered?"#2fbf71":current?"#ff8c42":
+    open?"#3d8bfd":"rgba(255,255,255,.18)")+
+   (open?"":";opacity:.65");
+  b.innerHTML='<div style="font-size:2vw">'+
+   (mastered?"⭐":current?"🚩":open?"🏝️":"🔒")+"</div>"+
+   '<div style="font-size:1.05vw">'+esc(set.name)+"</div>"+
+   '<div style="font-size:1.15vw">'+
+   set.sounds.map(function(x){return x[0];}).join(" ")+"</div>";
+  b.addEventListener("click",function(){
+   sndPop();
+   if(!open){
+    showToast(L("🔒 这个小岛还没打开，先点亮前面的小岛吧！",
+     "🔒 This island is not open yet. Light up the islands before it!"),6000);
+    speakMode("这个小岛还没打开哦","This island is not open yet");
+    return;
+   }
+   store.set("ktv-sound-set",i);
+   go("sounds",buildSoundCards);
+  });
+  map.appendChild(b);
+ });
+ scr.appendChild(map);
 }
 function buildSoundCards(scr){
  topBar(scr,"🃏 "+L("发音卡","Sound Cards"));
- var setIdx=store.get("ktv-sound-set",0);
+ var setIdx=Math.min(store.get("ktv-sound-set",0),unlockedSetCount()-1);
+ if(setIdx<0)setIdx=0;
  var nav=el("div","row");nav.style.marginBottom="1.4vh";nav.style.alignItems="center";
- var prev=makeBtn("⬅ "+L("上一组","Previous"),"blue small",function(){setIdx=(setIdx+SOUND_SETS.length-1)%SOUND_SETS.length;store.set("ktv-sound-set",setIdx);render();});
+ var prev=makeBtn("⬅ "+L("上一组","Previous"),"blue small",function(){var n=unlockedSetCount();setIdx=(setIdx+n-1)%n;store.set("ktv-sound-set",setIdx);render();});
  var label=el("div","badge","");
- var next=makeBtn(L("下一组","Next")+" ➡","blue small",function(){setIdx=(setIdx+1)%SOUND_SETS.length;store.set("ktv-sound-set",setIdx);render();});
+ var next=makeBtn(L("下一组","Next")+" ➡","blue small",function(){setIdx=(setIdx+1)%unlockedSetCount();store.set("ktv-sound-set",setIdx);render();});
  nav.appendChild(prev);nav.appendChild(label);nav.appendChild(next);
  nav.appendChild(el("div","subtitle",L("按确认键听发音","Press OK to hear the sound")));
  scr.appendChild(nav);
  var grid=el("div","grid");scr.appendChild(grid);
  function render(){
   var set=SOUND_SETS[setIdx];
-  label.textContent=set.name+"  ("+(setIdx+1)+"/"+SOUND_SETS.length+")";
+  label.textContent=set.name+"  ("+(setIdx+1)+"/"+unlockedSetCount()+(setMastered(setIdx)?" ⭐":"")+")";
   grid.innerHTML="";
   set.sounds.forEach(function(s){
    var b=el("button","sound-card focusable");
@@ -281,7 +376,7 @@ function gameHeader(scr,title,round,total,score){
 }
 function buildBlendGame(scr,round,score,words,gameId,title){
  var total=5;
- words=words||CVC_WORDS;gameId=gameId||"phonics-blend";
+ words=words||unlockedBlendWords();gameId=gameId||"phonics-blend";
  title=title||("🧩 "+L("拼读游戏","Blending Game"));
  if(round>=total){
   topBar(scr,title);
@@ -328,7 +423,8 @@ function buildBlendGame(scr,round,score,words,gameId,title){
     b.classList.add("correct");sndCorrect();addStars(1,gameId);
     fb.textContent="🎉 "+L("太棒了！","Yes!")+" "+target[0]+"!";
     playClipSeq(["yes","word-"+target[0]],"Yes! "+target[0]);
-    setTimeout(function(){showScreen(currentScreen,function(s){buildBlendGame(s,round+1,score+1,words,gameId,title);});},1500);
+    var scrId=currentScreen;
+    advanceLater(function(){showScreen(scrId,function(s){buildBlendGame(s,round+1,score+1,words,gameId,title);});},1500);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
     fb.textContent=L("再试一次 💪","Try again! 💪");
@@ -357,8 +453,14 @@ function buildListenGame(scr,round,score){
   return;
  }
  gameHeader(scr,"👂 "+L("听音选图","Listen & Choose"),round,total,score);
- var target=weightedPick(ALL_SOUNDS,function(x){return "sound:"+x[0];});
- var options=listenOptions(target);
+ var pool=unlockedSounds();
+ var target=weightedPick(pool,function(x){return "sound:"+x[0];});
+ var options=listenOptions(target,pool);
+ while(options.length<3){ /* tiny early pool: top up from all sounds */
+  var extra=pick(ALL_SOUNDS);
+  if(!soundsConflict(target,extra)&&
+     !options.some(function(o){return o[0]===extra[0];}))options.push(extra);
+ }
  scr.appendChild(el("div","question",LB("哪个单词里有这个声音？","Which word has this sound?")));
  var hear=el("div","row");hear.style.justifyContent="center";hear.style.marginBottom="2vh";
  hear.appendChild(makeBtn("🔊 "+L("再听一次","Hear it again"),"purple",function(){
@@ -379,7 +481,7 @@ function buildListenGame(scr,round,score){
     b.classList.add("correct");sndCorrect();addStars(1,"phonics-listen");
     fb.textContent="🎉 Yes! "+target[2]+" has "+target[0]+"!";
     playClipSeq(["yes","sound-"+target[0]],"Yes! "+target[0]+" is for "+target[2]);
-    setTimeout(function(){showScreen("listen",function(s){buildListenGame(s,round+1,score+1);});},1700);
+    advanceLater(function(){showScreen("listen",function(s){buildListenGame(s,round+1,score+1);});},1700);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
     fb.textContent=L("再听一听 👂","Listen again! 👂");
@@ -407,16 +509,50 @@ function buildTricky(scr){
  scr.appendChild(grid);
 }
 
-/* Tap-a-word: bundled clip if we have one, else online TTS. */
-function speakWord(word){
- var w=String(word||"").toLowerCase().replace(/[^a-z'-]/g,"");
- if(!w)return;
- var known=CVC_WORDS.concat(PHASE4_WORDS).some(function(x){return x[0]===w;});
- if(known)playClip("word-"+w,w+".");
- else if(TRICKY_WORDS.some(function(x){return x.toLowerCase()===w;}))
-  playClip("tricky-"+w,w+".");
- else speak(w,"en");
+/* Tap-a-word (v2.1): decodable words are sounded out unit by unit,
+   then the whole word; tricky/irregular words just say the word. */
+var DECODABLE_WORDS={};
+CVC_WORDS.concat(PHASE4_WORDS).forEach(function(w){DECODABLE_WORDS[w[0]]=true;});
+SENTENCES.forEach(function(item){
+ item[0].replace(/\.$/,"").split(" ").forEach(function(w){
+  DECODABLE_WORDS[w.toLowerCase()]=true;
+ });
+});
+["mat","pond","snail","stamp","train","queen","night","moon","bee","tree",
+ "song","sing","ring","duck","ship","frog","crab","sand","flag","pink",
+ "milk","clap","jump","swim","has","see","can","sat","big","hot","red",
+ "ten","six"].forEach(function(w){DECODABLE_WORDS[w]=true;});
+function wordClipKnown(w){
+ return CVC_WORDS.concat(PHASE4_WORDS).some(function(x){return x[0]===w;});
 }
+function soundOutWord(word,chips){
+ var w=String(word||"").toLowerCase().replace(/[^a-z'-]/g,"");
+ if(!w)return Promise.resolve(false);
+ if(TRICKY_WORDS.some(function(x){return x.toLowerCase()===w;}))
+  return playClip("tricky-"+w,w+". "+w);
+ if(!DECODABLE_WORDS[w]){
+  if(wordClipKnown(w))return playClip("word-"+w,w+".");
+  return speak(w,"en");
+ }
+ var units=blendUnits(w);
+ var token=++blendPlayToken;
+ var seq=Promise.resolve(true);
+ units.forEach(function(u,i){
+  seq=seq.then(function(){
+   if(token!==blendPlayToken)return false;
+   (chips||[]).forEach(function(c){c.style.background="#fff";});
+   if(chips&&chips[i])chips[i].style.background="#ffd166";
+   return playClip("pure-"+u,u+".");
+  });
+ });
+ return seq.then(function(){
+  if(token!==blendPlayToken)return false;
+  (chips||[]).forEach(function(c){c.style.background="#fff";});
+  if(wordClipKnown(w))return playClip("word-"+w,w+".");
+  return speak(w,"en");
+ });
+}
+function speakWord(word){return soundOutWord(word);}
 var sentenceToken=0;
 function buildSentences(scr,idx){
  idx=((idx%SENTENCES.length)+SENTENCES.length)%SENTENCES.length;
@@ -441,8 +577,9 @@ function buildSentences(scr,idx){
  });
  line.appendChild(el("span","","."));
  wrap.appendChild(line);
- wrap.appendChild(el("div","subtitle",
-  LB("点一个单词可以听它怎么读","Tap a word to hear it")));
+ wrap.appendChild(el("div","subtitle",LB(
+  "先自己试着读一读 👀 点单词可以逐个音拼出来",
+  "Try reading it first! 👀 Tap a word to sound it out")));
  var fb=el("div","feedback","");fb.id="sentence-fb";
  wrap.appendChild(fb);
  scr.appendChild(wrap);
@@ -460,12 +597,7 @@ function buildSentences(scr,idx){
   return playClip("sentence-"+idx,text).then(function(ok){
    if(token!==sentenceToken)return ok;
    chips.forEach(function(c){c.style.background="#fff";});
-   if(ok&&currentScreen==="sentences"){
-    recordResult("sentence:"+idx,true);
-    if(addStars(1,"sentences")>0)
-     fb.textContent="⭐ +1 "+L("读完啦！","Well read!");
-   }
-   return ok;
+   return ok; /* listening earns no star (v2.1): trying earns it */
   });
  }
  var row=el("div","row");row.style.justifyContent="center";
@@ -473,12 +605,30 @@ function buildSentences(scr,idx){
   sentenceToken++;showScreen("sentences",function(s){buildSentences(s,idx-1);});
  }));
  row.appendChild(makeBtn("🔊 "+L("读给我听","Read to me"),"purple small",readSentence));
+ var readItBtn=makeBtn("⭐ "+L("我读完啦！","I read it!"),"pink small",function(){
+  var today=starToday();
+  if(!progress.sentenceDays||progress.sentenceDays.date!==today)
+   progress.sentenceDays={date:today,items:[]};
+  if(progress.sentenceDays.items.indexOf(idx)>=0){
+   fb.textContent="🌈 "+L("这一句今天已经读过啦，试试下一句！",
+    "You read this one today. Try the next sentence!");
+   return;
+  }
+  progress.sentenceDays.items.push(idx);
+  recordResult("sentence:"+idx,true);
+  mascotReact("cheer");sndCorrect();
+  var awarded=addStars(1,"sentences");
+  saveProgress();
+  fb.textContent="🎉 "+L("你自己读出来啦，太棒了！","You read it yourself. Well done!")+
+   (awarded?" ⭐ +1":"");
+  playClip("great-blending","Great reading!");
+ });
+ readItBtn.id="sentence-read-it";
+ row.appendChild(readItBtn);
  row.appendChild(makeBtn(L("下一句","Next")+" ➡","green small",function(){
   sentenceToken++;showScreen("sentences",function(s){buildSentences(s,idx+1);});
  }));
  scr.appendChild(row);
- var tok=sentenceToken;
- setTimeout(function(){
-  if(tok===sentenceToken&&currentScreen==="sentences")readSentence();
- },500);
+ /* v2.1: no auto-read. The child tries first; "Read to me" is help,
+    "I read it!" earns the star (once per sentence per day). */
 }

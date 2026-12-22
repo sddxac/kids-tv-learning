@@ -783,13 +783,13 @@ setTimeout(async () => {
     sum.mastered.includes('s') && sum.tricky.some(t=>t.key==='sound:th'));
   // maths difficulty step up/down
   w.progress.played.diff={}; w.mathsStreak={};
-  assert('v1.9 maths level default 1', w.mathsLevel('count')===1);
+  assert('v2.1 maths level default 0', w.mathsLevel('count')===0);
   w.mathsResult('count',true); w.mathsResult('count',true);
   assert('v1.9 maths level up after 3 correct',
-    w.mathsResult('count',true)===2 && w.mathsLevel('count')===2);
+    w.mathsResult('count',true)===1 && w.mathsLevel('count')===1);
   w.mathsResult('count',false);
   assert('v1.9 maths level down after 2 misses',
-    w.mathsResult('count',false)===1);
+    w.mathsResult('count',false)===0);
   let rangeOk=true;
   for(let i=0;i<200;i++){
     const q0=w.mathsQuestion('count',0);
@@ -843,7 +843,7 @@ setTimeout(async () => {
   d.querySelector('#break-continue').click();
   await wait(100);
   const gateBtns=[...d.querySelectorAll('#modal-btns .btn')];
-  assert('v1.9 break parent gate options', gateBtns.length===3);
+  assert('v2.1 break parent gate 4 options', gateBtns.length===4);
   // click each until modal closes and break screen gone
   for(const b of gateBtns){
     if(!d.querySelector('#break-screen')) break;
@@ -888,9 +888,9 @@ setTimeout(async () => {
   assert('v2 why quiz correct after wrong = no first-try star',
     w.progress.stars === starsQ);
   // book quiz + tap words
-  assert('v2 book quiz data 5x3 one correct', w.BOOK_QUIZ.length === 5 &&
-    w.BOOK_QUIZ.every(q => q[2].length === 3 &&
-      q[2].filter(o => o[3]).length === 1));
+  assert('v2.1 book quiz data 5 books x3 questions x3 options', w.BOOK_QUIZ.length === 5 &&
+    w.BOOK_QUIZ.every(book => book.length === 3 && book.every(q =>
+      q[2].length === 3 && q[2].filter(o => o[3]).length === 1)));
   w.showScreen('reader-offline', s2 => w.buildOfflineReader(s2, 0, 0, false));
   assert('v2 tap-a-word buttons in offline reader',
     d.querySelectorAll('.tap-word').length >= 4 &&
@@ -900,19 +900,23 @@ setTimeout(async () => {
   w.showScreen('book-quiz', s2 => w.buildBookQuiz(s2, 0));
   assert('v2 book quiz 3 picture options',
     d.querySelectorAll('.book-quiz-option').length === 3);
-  // explore fun fact
-  assert('v2 funFact first sentence only',
-    w.funFact('Pandas are bears. They eat bamboo. More here.') ===
-      'Pandas are bears.' &&
-    w.funFact('大熊猫是熊。它吃竹子。') === '大熊猫是熊。');
+  // explore facts hand-written (v2.1)
+  assert('v2.1 explore facts 139 bilingual, no funFact extraction',
+    Object.keys(w.EXPLORE_FACTS).length === 139 &&
+    typeof w.funFact === 'undefined' &&
+    w.allTopics().every(t => {
+      const f = w.EXPLORE_FACTS[t.title];
+      return f && f.length === 4 && f.every(x => x && x.length > 3);
+    }));
   // phase 4
-  assert('v2 phase4 sounds present', w.ALL_SOUNDS.length === 77 &&
+  assert('v2.1 clusters are not sound cards', w.ALL_SOUNDS.length === 49 &&
     ['st','tr','bl','sw','nd','mp','nk','ft'].every(g =>
-      w.ALL_SOUNDS.some(s2 => s2[0] === g)));
-  assert('v2 blendUnits stop/stamp/milk',
-    JSON.stringify(w.blendUnits('stop')) === JSON.stringify(['st','o','p']) &&
-    JSON.stringify(w.blendUnits('stamp')) === JSON.stringify(['st','a','mp']) &&
-    JSON.stringify(w.blendUnits('milk')) === JSON.stringify(['m','i','lk']));
+      !w.ALL_SOUNDS.some(s2 => s2[0] === g)));
+  assert('v2.1 blendUnits sound-by-sound stop/black/milk/pink',
+    JSON.stringify(w.blendUnits('stop')) === JSON.stringify(['s','t','o','p']) &&
+    JSON.stringify(w.blendUnits('black')) === JSON.stringify(['b','l','a','ck']) &&
+    JSON.stringify(w.blendUnits('milk')) === JSON.stringify(['m','i','l','k']) &&
+    JSON.stringify(w.blendUnits('pink')) === JSON.stringify(['p','i','n','k']));
   let p4Missing = [];
   for (const wd of w.PHASE4_WORDS) {
     const units = w.blendUnits(wd[0]);
@@ -931,7 +935,7 @@ setTimeout(async () => {
   assert('v2 phase4 blend game renders', d.querySelectorAll('.option').length === 3);
   // decodable sentences: grapheme segmentation + clips
   const taught = new Set(w.ALL_SOUNDS.map(s2 => s2[0])
-    .concat(['a','e','i','o','u','lk','gg']));
+    .concat(['a','e','i','o','u','gg']));
   const trickySet = new Set(w.TRICKY_WORDS.map(x => x.toLowerCase()));
   function decodable(word) {
     word = word.toLowerCase();
@@ -1007,6 +1011,176 @@ setTimeout(async () => {
   assert('v2 sticker page albums grouped',
     d.querySelectorAll('.sticker-album').length === 3 &&
     d.querySelectorAll('.sticker-card').length === 30);
+
+  /* ---- v2.1 bugs + pedagogy ---- */
+  // modal z-index above break overlay; focus confined to overlay
+  const modalZ = parseInt(w.getComputedStyle(d.querySelector('#modal')).zIndex, 10);
+  assert('v2.1 modal z-index > break 90', modalZ > 90);
+  w.goHome();
+  w.breakMinutes = 10; w.breakElapsedMs = 10*60000;
+  w.breakLastTick = Date.now(); w.breakTick();
+  assert('v2.1 break overlay focus confined',
+    !!d.querySelector('#break-screen') &&
+    w.focusables().every(e => d.querySelector('#break-screen').contains(e)));
+  d.querySelector('#break-continue').click();
+  await wait(80);
+  assert('v2.1 parent gate visible above break + focus in modal',
+    d.querySelector('#modal').classList.contains('show') &&
+    d.querySelectorAll('#modal-btns .btn').length === 4 &&
+    w.focusables().every(e => d.querySelector('#modal').contains(e)) &&
+    d.querySelector('#modal').contains(d.querySelector('.focused')));
+  // solve gate by reading the sum
+  {
+    const txt = d.querySelector('#modal-text').textContent;
+    const m = txt.match(/(\d+) \+ (\d+)/);
+    const ans = String(+m[1] + +m[2]);
+    assert('v2.1 gate two-digit sum', +m[1] >= 10 && +m[2] >= 10);
+    [...d.querySelectorAll('#modal-btns .btn')]
+      .find(b => b.textContent === ans).click();
+    await wait(80);
+  }
+  assert('v2.1 gate solved, break cleared',
+    !d.querySelector('#break-screen') && w.breakShowing === false);
+  // break gap ignore (overnight)
+  w.breakMinutes = 10; w.breakElapsedMs = 0;
+  w.breakLastTick = Date.now() - 8*3600*1000; w.breakTick();
+  assert('v2.1 break ignores overnight gap',
+    w.breakElapsedMs === 0 && !d.querySelector('#break-screen'));
+  w.breakLastTick = Date.now() - 5000; w.breakTick();
+  assert('v2.1 break counts active 5s gap', w.breakElapsedMs >= 4900);
+  w.breakElapsedMs = 0;
+  // back after correct answer: no drag-back (maths)
+  w.progress.stars = 5000; w.progress.starDays = {date:'',counts:{}};
+  w.showScreen('maths-count', s2 => w.buildMathsGame(s2, 'count', 0, 0));
+  {
+    const opts = [...d.querySelectorAll('.option')];
+    for (const o of opts) { o.click(); if (o.classList.contains('correct')) break; }
+    w.goHome();
+    await wait(2600);
+    assert('v2.1 back after correct stays home (maths)',
+      w.currentScreen === 'home');
+  }
+  // sticker overlay pauses advance + focus confined
+  w.showScreen('maths-count', s2 => w.buildMathsGame(s2, 'count', 0, 0));
+  {
+    const opts = [...d.querySelectorAll('.option')];
+    for (const o of opts) { o.click(); if (o.classList.contains('correct')) break; }
+    // force a sticker reveal during the advance delay
+    w.queueStickerReveals(0, 5);
+    await wait(1500);
+    assert('v2.1 sticker reveal up, advance paused',
+      !!d.querySelector('#sticker-reveal') &&
+      w.currentScreen === 'maths-count');
+    assert('v2.1 focus confined to sticker reveal',
+      w.focusables().every(e =>
+        d.querySelector('#sticker-reveal').contains(e)));
+    d.querySelector('#sticker-reveal-ok').click();
+    await wait(900);
+    assert('v2.1 advance resumes after reveal dismissed',
+      !d.querySelector('#sticker-reveal'));
+  }
+  // phonics unlock progression
+  w.store.set('ktv-unlock-all', false);
+  w.store.set('ktv-phonics-migrated', 0);
+  w.progress.played.items = {};
+  assert('v2.1 new child: only set 1 unlocked',
+    w.unlockedSetCount() === 1 &&
+    w.unlockedSounds().map(x => x[0]).join(',') === 's,a,t,p');
+  assert('v2.1 blend words use unlocked graphemes only',
+    w.unlockedBlendWords().every(wd =>
+      w.blendUnits(wd[0]).every(u => ['s','a','t','p'].includes(u))));
+  for (const g of ['s','a','t']) {
+    w.recordResult('sound:' + g, true);
+    w.recordResult('sound:' + g, true);
+  }
+  assert('v2.1 mastering 70% of set 1 unlocks set 2',
+    w.unlockedSetCount() === 2);
+  w.showScreen('phonics', w.buildPhonicsMenu);
+  assert('v2.1 island map 12 islands, locked shown',
+    d.querySelectorAll('.island-btn').length === 12 &&
+    d.querySelector('#island-map').textContent.includes('🔒'));
+  w.store.set('ktv-unlock-all', true);
+  assert('v2.1 parent override unlocks all + phase4',
+    w.unlockedSetCount() === 12 && w.phase4Unlocked());
+  w.store.set('ktv-unlock-all', false);
+  // why quiz bundled clips + option speech data
+  let wqMissing = [];
+  for (let i = 0; i < 48; i++)
+    for (const part of ['q','a','b']) for (const lang of ['en','zh']) {
+      const f = audioDir + 'whyquiz-' + i + '-' + part + '-' + lang + '.mp3';
+      if (!fs.existsSync(f) || fs.statSync(f).size < 1000) wqMissing.push(f);
+    }
+  assert('v2.1 why-quiz clips exist (' + wqMissing.length + ' missing)',
+    wqMissing.length === 0);
+  w.showScreen('why-card', s2 => w.buildWhyCard(s2, 1));
+  [...d.querySelectorAll('.btn')].find(b =>
+    b.textContent.includes('小测验')).click();
+  assert('v2.1 why quiz options carry bundled speech',
+    [...d.querySelectorAll('.why-quiz-option')].every(b =>
+      b.dataset.optClipZh && b.dataset.optClipEn));
+  // place-value + num100 option speech, num100 no digits in prompt
+  const placeQ = w.mathsQuestion('place', 1);
+  const placeOpt = w.mathsOptNarr('place', placeQ.ans);
+  assert('v2.1 place option narrates tens/ones',
+    placeOpt.zh.some(p => p === 'tens') &&
+    placeOpt.sayEn.includes('tens'));
+  let num100NoDigits = true;
+  for (let i = 0; i < 50; i++) {
+    const q = w.mathsQuestion('num100', i % 3);
+    if (q.html.includes(String(q.ans))) num100NoDigits = false;
+  }
+  assert('v2.1 num100 prompt hides digits (no matching)', num100NoDigits);
+  let clockEasyOk = true;
+  for (let i = 0; i < 200; i++) {
+    const q = w.mathsQuestion('clock', 0);
+    if (!q.options.every(o => /:00$/.test(String(o)))) clockEasyOk = false;
+  }
+  assert('v2.1 clock easiest distractors on-the-hour only', clockEasyOk);
+  // active reading: no auto-read star, I-read-it once/day
+  w.progress.sentenceDays = {date:'', items:[]};
+  const starsSent = w.progress.stars;
+  w.showScreen('sentences', s2 => w.buildSentences(s2, 0));
+  await wait(900);
+  assert('v2.1 sentences no auto-read star',
+    w.progress.stars === starsSent &&
+    d.body.textContent.includes('Try reading it'));
+  d.querySelector('#sentence-read-it').click();
+  assert('v2.1 I-read-it earns star', w.progress.stars === starsSent + 1);
+  d.querySelector('#sentence-read-it').click();
+  assert('v2.1 I-read-it once per sentence/day',
+    w.progress.stars === starsSent + 1);
+  // explore topic renders hand-written fact offline (no wiki wait)
+  w.showScreen('explore-topic', s2 => w.buildExploreTopic(s2, '大熊猫'));
+  assert('v2.1 explore shows hand-written fact + think question',
+    d.body.textContent.includes('Giant pandas love to eat bamboo') &&
+    d.body.textContent.includes('What do you think'));
+  assert('v2.1 explore grown-up toggle present',
+    !!d.querySelector('#explore-more'));
+  // adventure: played games + default level + why quiz focus
+  w.progress.played.items = {'maths:shop': {a:2,c:1}, 'think:matrix': {a:1,c:0}};
+  w.progress.played.diff = {};
+  const steps = w.adventureSteps();
+  assert('v2.1 adventure picks played maths/think games',
+    steps.includes('maths:shop') && steps.includes('think:matrix'));
+  w.progress.played.items = {};
+  const steps2 = w.adventureSteps();
+  assert('v2.1 adventure new player easiest games',
+    steps2.every(st => !st.startsWith('maths:') ||
+      ['maths:count','maths:add10','maths:compare'].includes(st)));
+  // parent summary friendly names
+  w.progress.played.items = {'maths:add100': {a:4,c:1},
+    'think:matrix': {a:3,c:0}};
+  const summ = w.parentSummaryHtml();
+  assert('v2.1 parent summary friendly names, no raw ids',
+    !summ.includes('maths:add100') && !summ.includes('think:matrix'));
+  // book quiz rotation: consecutive builds differ
+  const seenQ = new Set();
+  for (let i = 0; i < 6; i++) {
+    w.showScreen('book-quiz', s2 => w.buildBookQuiz(s2, 0));
+    seenQ.add(d.querySelector('.question').textContent);
+  }
+  assert('v2.1 book quiz rotates questions', seenQ.size >= 2);
+
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {
     runScripts: 'dangerously', url: 'https://kids.local/index.html',

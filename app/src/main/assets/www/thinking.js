@@ -613,6 +613,8 @@ function buildThinkGame(scr,kind,round,score){
   if(String(label).length>16)b.style.fontSize="1.8vw";
   else if(String(label).length>10)b.style.fontSize="2.1vw";
   var value=isObj?o.value:o;
+  if(typeof label==="string"&&/[A-Za-z\u4e00-\u9fff]/.test(label)&&label.length>1)
+   setOptionSpeech(b,label,label);
   b.addEventListener("click",function(){
    if(answered)return;
    if(!tried){tried=true;recordResult("think:"+kind,String(value)===String(q.ans));}
@@ -625,7 +627,7 @@ function buildThinkGame(scr,kind,round,score){
     thinkSpeak("答对啦！"+(q.explain||""),
      "Well done! "+(q.explainEn||""),eZh,eEn);
     var delay=(typeof narrateDelay==="function")?narrateDelay(eZh,eEn):4600;
-    setTimeout(function(){
+    advanceLater(function(){
      showScreen("think-"+kind,function(s){
       buildThinkGame(s,kind,round+1,score+1);
      });
@@ -679,6 +681,7 @@ function buildMemory(scr,pairs){
     moves++;lock=true;
     if(open[0].dataset.icon===open[1].dataset.icon){
      setTimeout(function(){
+      if(currentScreen!=="think-memory")return;
       open.forEach(function(x){x.classList.add("done");});
       open=[];matched++;lock=false;sndCorrect();addStars(1,"think-memory");
       status.textContent="🎉 "+thinkL(

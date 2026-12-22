@@ -43,21 +43,51 @@ var OFFLINE_BOOKS=[
 /* v2.0 end-of-book picture question per offline book:
    [qZh,qEn,[[emoji,zh,en,correct],...]] */
 var BOOK_QUIZ=[
- ["米娅有什么？","What does Mia have?",
-  [["🪁","小红风筝","a little red kite",true],["🎈","气球","a balloon",false],
-   ["🚲","自行车","a bicycle",false]]],
- ["小种子本最后变成了什么？","What does Ben become?",
-  [["🌻","大向日葵","a big sunflower",true],["🌳","大树","a big tree",false],
-   ["🍎","苹果","an apple",false]]],
- ["企鹅皮普在哪里游泳？","Where does Pip swim?",
-  [["🌊","海里","in the sea",true],["🏊","游泳池","in a pool",false],
-   ["🛁","浴缸里","in a bath",false]]],
- ["山姆坐什么回家？","How does Sam get home?",
-  [["🚌","红色大巴士","a big red bus",true],["🚂","火车","a train",false],
-   ["✈️","飞机","an aeroplane",false]]],
- ["莉莉吃了什么？","What does Lily eat?",
-  [["🍓","草莓","a strawberry",true],["🍌","香蕉","a banana",false],
-   ["🍰","蛋糕","a cake",false]]]
+ [["米娅有什么？","What does Mia have?",
+   [["🪁","小红风筝","a little red kite",true],["🎈","气球","a balloon",false],
+    ["🚲","自行车","a bicycle",false]]],
+  ["谁来和风筝打招呼？","Who says hello to the kite?",
+   [["🐦","小鸟","a little bird",true],["🐱","小猫","a cat",false],
+    ["🐶","小狗","a dog",false]]],
+  ["风筝在什么旁边跳舞？","What does the kite dance by?",
+   [["🌈","彩虹","the rainbow",true],["🌳","大树","a big tree",false],
+    ["🏠","房子","a house",false]]]],
+ [["小种子本最后变成了什么？","What does Ben become?",
+   [["🌻","大向日葵","a big sunflower",true],["🌳","大树","a big tree",false],
+    ["🍎","苹果","an apple",false]]],
+  ["什么落下来叫醒种子？","What falls to wake the seed?",
+   [["🌧️","雨","rain",true],["❄️","雪","snow",false],
+    ["🍂","落叶","leaves",false]]],
+  ["谁来向日葵这里？","Who visits the sunflower?",
+   [["🐝","小蜜蜂","a bee",true],["🦋","蝴蝶","a butterfly",false],
+    ["🐦","小鸟","a bird",false]]]],
+ [["企鹅皮普在哪里游泳？","Where does Pip swim?",
+   [["🌊","海里","in the sea",true],["🏊","游泳池","in a pool",false],
+    ["🛁","浴缸里","in a bath",false]]],
+  ["皮普在冰上做什么？","What does Pip do on the ice?",
+   [["⛷️","滑行","slides",true],["💃","跳舞","dances",false],
+    ["📖","看书","reads a book",false]]],
+  ["谁给皮普温暖的拥抱？","Who gives Pip a warm hug?",
+   [["👨‍👩‍👧","爸爸妈妈","Mum and Dad",true],["🐻","大熊","a bear",false],
+    ["🦉","猫头鹰","an owl",false]]]],
+ [["山姆坐什么回家？","How does Sam get home?",
+   [["🚌","红色大巴士","a big red bus",true],["🚂","火车","a train",false],
+    ["✈️","飞机","an aeroplane",false]]],
+  ["山姆向谁挥手？","Who does Sam wave to?",
+   [["👋","司机","the driver",true],["👮","警察","a policeman",false],
+    ["🧑‍🏫","老师","a teacher",false]]],
+  ["巴士开过什么？","What does the bus cross?",
+   [["🌉","大桥","a bridge",true],["🌊","大海","the sea",false],
+    ["⛰️","大山","a mountain",false]]]],
+ [["莉莉吃了什么？","What does Lily eat?",
+   [["🍓","草莓","a strawberry",true],["🍌","香蕉","a banana",false],
+    ["🍰","蛋糕","a cake",false]]],
+  ["谁拜访粉红色的花？","Who visits the pink flower?",
+   [["🦋","蝴蝶","a butterfly",true],["🐞","瓢虫","a ladybird",false],
+    ["🐜","蚂蚁","an ant",false]]],
+  ["莉莉给花儿什么？","What does Lily give the flowers?",
+   [["💧","水","water",true],["🥛","牛奶","milk",false],
+    ["🍬","糖果","sweets",false]]]]
 ];
 function renderTapWords(container,text){
  /* English words as D-pad/touch buttons: tap to hear the word. */
@@ -74,8 +104,16 @@ function renderTapWords(container,text){
   container.appendChild(b);
  });
 }
-function buildBookQuiz(scr,bookIdx){
- var book=OFFLINE_BOOKS[bookIdx],quiz=BOOK_QUIZ[bookIdx];
+function buildBookQuiz(scr,bookIdx,quizIdx){
+ var book=OFFLINE_BOOKS[bookIdx];
+ var quizzes=BOOK_QUIZ[bookIdx];
+ if(typeof quizIdx!=="number"){
+  /* rotate: never the same question twice in a row for this book */
+  var last=store.get("ktv-book-quiz-"+bookIdx,-1);
+  do{quizIdx=rand(quizzes.length);}while(quizzes.length>1&&quizIdx===last);
+  store.set("ktv-book-quiz-"+bookIdx,quizIdx);
+ }
+ var quiz=quizzes[quizIdx%quizzes.length];
  topBar(scr,"🎯 "+L(book.zhTitle,book.title));
  var wrap=el("div","center grow");
  wrap.appendChild(el("div","page-emoji",book.cover));
@@ -85,8 +123,9 @@ function buildBookQuiz(scr,bookIdx){
  var answered=false,tried=false;
  shuffle(quiz[2]).forEach(function(o){
   var b=el("button","option focusable book-quiz-option");
-  b.innerHTML='<span style="font-size:4.4vw">'+o[0]+'</span><span>'+
+  b.innerHTML='<span style="font-size:4.4vw">'+o[0]+'</span><span>🔊 '+
    LB(esc(o[1]),esc(o[2]))+"</span>";
+  setOptionSpeech(b,o[1],o[2]);
   b.addEventListener("click",function(){
    if(answered)return;
    var firstTry=!tried;
@@ -98,7 +137,7 @@ function buildBookQuiz(scr,bookIdx){
     speakMode("答对啦！"+quiz[2].filter(function(x){return x[3];})[0][1],
               "Correct! "+quiz[2].filter(function(x){return x[3];})[0][2]);
     recordBookRead();celebrate(2,"","book-offline-"+bookIdx);
-    setTimeout(function(){
+    advanceLater(function(){
      showModal("📖 "+L("读完啦！你真棒！","The End! Well done!"),[
       {label:L("再读一次","Read again"),"cls":"green",fn:function(){
         showScreen("reader-offline",function(sc){buildOfflineReader(sc,bookIdx,0,false);});}},

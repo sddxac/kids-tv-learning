@@ -38,7 +38,7 @@ SOUNDS = [
 ]
 CVC = ("cat dog pig hen sun bus bed cup hat fox box jam leg net pot van web bag bat bug "
        "cap cod dad dig dot egg fan fin hot hug jet kid lip log man map mum mug nap nut "
-       "pan pen pet pin rat red rug run sad sit six tap ten tin tub wet win yam zip zoo").split()
+       "pan pen pet pin rat red rug run sad sit six tap ten tin tub wet win yam zip zoo sat pat sap").split()
 TRICKY = ["the","to","I","no","go","into","he","she","we","me","be","was"]
 PHRASES = {
     "yes": "Yes!",
@@ -220,7 +220,19 @@ for slug, zh, en in STICKERS30:
                                       "avocado_v2:paloma", "en_GB")
     jobs[f"sticker-{slug}-zh.mp3"] = (f"你得到了{zh}贴纸！", ZH_VOICE, "zh")
 
-assert len(SOUNDS) == 49 and len(CVC) == 60 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
+# --- v2.1: why-quiz bundled clips (question + both options, EN/ZH) ---
+with open(os.path.join(ROOT, "tools/why-quiz.json"), encoding="utf-8") as _f:
+    WHY_QUIZ = _json.load(_f)
+assert len(WHY_QUIZ) == 48
+for i, q in enumerate(WHY_QUIZ):
+    jobs[f"whyquiz-{i}-q-zh.mp3"] = (q[0], ZH_VOICE, "zh")
+    jobs[f"whyquiz-{i}-a-zh.mp3"] = (q[1], ZH_VOICE, "zh")
+    jobs[f"whyquiz-{i}-b-zh.mp3"] = (q[2], ZH_VOICE, "zh")
+    jobs[f"whyquiz-{i}-q-en.mp3"] = (q[3], "avocado_v2:paloma", "en_GB")
+    jobs[f"whyquiz-{i}-a-en.mp3"] = (q[4], "avocado_v2:paloma", "en_GB")
+    jobs[f"whyquiz-{i}-b-en.mp3"] = (q[5], "avocado_v2:paloma", "en_GB")
+
+assert len(SOUNDS) == 49 and len(CVC) == 63 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
 print(f"{len(jobs)} clips to generate")
 
 def gen(item):
