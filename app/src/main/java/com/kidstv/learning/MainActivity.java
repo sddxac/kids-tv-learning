@@ -2,6 +2,7 @@ package com.kidstv.learning;
 
 import android.app.Activity;
 import android.content.res.AssetFileDescriptor;
+import android.net.Uri;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
 import android.media.PlaybackParams;
@@ -13,6 +14,8 @@ import android.view.WindowManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -23,7 +26,9 @@ import org.json.JSONObject;
 import java.io.BufferedReader;
 import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.net.HttpURLConnection;
@@ -38,6 +43,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -64,12 +70,28 @@ public class MainActivity extends Activity {
     // free endpoint, allowlisted host only), caches by content hash, plays
     // sequentially via MediaPlayer, prefetches the next chunk while playing.
     // Any failure reports back to JS, which falls back to device TTS + hint.
-    private volatile int onlineGen = 0;
-    private MediaPlayer onlinePlayer = null;
+    // Sequence token (v2.2): incremented on every speakOnline/stop, so a
+    // stale download/playback thread can tell it has been superseded and
+    // abort instead of racing the new narration. JS navigation already
+    // cancels via showScreen -> stopSpeak -> Bridge.stopSpeak.
+    private final AtomicInteger onlineGen = new AtomicInteger(0);
+    private volatile MediaPlayer onlinePlayer = null;
+    private final Object onlineLock = new Object();
     private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
     private static final String TTS_UA =
             "Mozilla/5.0 (Linux; Android 13; Android TV) AppleWebKit/537.36 "
             + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+
+    // EPUB unzip caps (v2.2): a hostile/corrupt book must not zip-bomb the
+    // TV. The compressed download is already capped at 40MB in fetchEpub.
+    private static final int EPUB_MAX_ENTRIES = 500;
+    private static final long EPUB_MAX_TOTAL_BYTES = 50L * 1024 * 1024;
+    private static final long EPUB_MAX_ENTRY_BYTES = 10L * 1024 * 1024;
+    // Extracted EPUB images are served to the WebView by intercepting this
+    // fake https host (see shouldInterceptRequest), so WebView file access
+    // can stay fully disabled instead of exposing file:// cache paths.
+    private static final String BOOK_IMG_HOST = "kids-tv.local";
+    private static final String BOOK_IMG_PREFIX = "/book-img/";
 
     private static final String[] ALLOWED_HOSTS = {
             "content.digitallibrary.io",
@@ -90,19 +112,57 @@ public class MainActivity extends Activity {
         webView = new WebView(this);
         WebSettings s = webView.getSettings();
         s.setJavaScriptEnabled(true);
-        s.setDomStorageEnabled(true);
-        s.setDatabaseEnabled(true);
-        s.setAllowFileAccess(true);
-        s.setAllowContentAccess(true);
-        try { s.setAllowFileAccessFromFileURLs(true); } catch (Exception ignored) {}
-        try { s.setAllowUniversalAccessFromFileURLs(true); } catch (Exception ignored) {}
+        s.setDomStorageEnabled(true); // localStorage progress/settings
+        s.setDatabaseEnabled(false);  // no WebSQL/IndexedDB use in www
+        // Hardening (v2.2): no file/content access from the page at all.
+        // file:///android_asset/ (and android_res) stay reachable with
+        // AllowFileAccess off -- that exception is documented Android
+        // behaviour -- so index.html and its relative JS/CSS/audio still
+        // load, while file:// paths elsewhere (e.g. the app cache) do
+        // not. Extracted EPUB images therefore no longer use file://
+        // URLs; they are served via shouldInterceptRequest below.
+        s.setAllowFileAccess(false);
+        s.setAllowContentAccess(false);
+        try { s.setAllowFileAccessFromFileURLs(false); } catch (Exception ignored) {}
+        try { s.setAllowUniversalAccessFromFileURLs(false); } catch (Exception ignored) {}
+        s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
+        if (Build.VERSION.SDK_INT >= 26) {
+            try { s.setSafeBrowsingEnabled(true); } catch (Exception ignored) {}
+        }
+        s.setGeolocationEnabled(false);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setLoadWithOverviewMode(true);
         s.setUseWideViewPort(true);
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
-        webView.setWebViewClient(new WebViewClient());
+        webView.setWebViewClient(new WebViewClient() {
+            // The bridge (AndroidBridge) must only ever be exposed to our
+            // own bundled page: block every navigation away from
+            // file:///android_asset/ (remote pages, file:// cache paths,
+            // intent schemes, ...). SPA screen changes are DOM swaps and
+            // never reach here.
+            private boolean blockNavigation(String url) {
+                return url == null || !url.startsWith("file:///android_asset/");
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view, String url) {
+                return blockNavigation(url);
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView view,
+                                                              WebResourceRequest request) {
+                return blockNavigation(request.getUrl().toString());
+            }
+            @Override public WebResourceResponse shouldInterceptRequest(
+                    WebView view, WebResourceRequest request) {
+                Uri uri = request.getUrl();
+                if (BOOK_IMG_HOST.equals(uri.getHost())
+                        && uri.getPath() != null
+                        && uri.getPath().startsWith(BOOK_IMG_PREFIX)) {
+                    return serveBookImage(uri.getPath());
+                }
+                return null;
+            }
+        });
         webView.setWebChromeClient(new WebChromeClient());
         webView.setBackgroundColor(0xFF1B2A6B);
         webView.addJavascriptInterface(new Bridge(), "AndroidBridge");
@@ -144,6 +204,47 @@ public class MainActivity extends Activity {
                         | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
                         | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
                         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE);
+    }
+
+    // Serve one extracted EPUB image for
+    // https://kids-tv.local/book-img/<bookHash>/<safeFileName>.
+    // Both segments are strictly validated and the canonical path must
+    // stay inside cacheDir/books/, so this cannot be turned into a
+    // general file reader. Anything else is a plain 404 (never null,
+    // which would let the WebView try a real DNS lookup for the host).
+    private WebResourceResponse serveBookImage(String path) {
+        try {
+            String rest = path.substring(BOOK_IMG_PREFIX.length());
+            int slash = rest.indexOf('/');
+            if (slash <= 0) throw new IOException("bad book image path");
+            String bookDir = rest.substring(0, slash);
+            String fileName = rest.substring(slash + 1);
+            if (!bookDir.matches("[0-9]+")
+                    || !fileName.matches("[A-Za-z0-9][A-Za-z0-9._-]*")
+                    || fileName.contains("..")) {
+                throw new IOException("bad book image path");
+            }
+            File base = new File(getCacheDir(), "books");
+            File f = new File(new File(base, bookDir), fileName);
+            String basePath = base.getCanonicalPath() + File.separator;
+            if (!f.getCanonicalPath().startsWith(basePath) || !f.isFile()) {
+                throw new IOException("book image not found");
+            }
+            String lower = fileName.toLowerCase(Locale.US);
+            String mime = lower.endsWith(".png") ? "image/png"
+                    : lower.endsWith(".gif") ? "image/gif"
+                    : lower.endsWith(".webp") ? "image/webp"
+                    : lower.endsWith(".svg") ? "image/svg+xml"
+                    : "image/jpeg";
+            HashMap<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            return new WebResourceResponse(mime, null, 200, "OK", headers,
+                    new FileInputStream(f));
+        } catch (Exception e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                    new HashMap<String, String>(),
+                    new java.io.ByteArrayInputStream(new byte[0]));
+        }
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
@@ -292,18 +393,29 @@ public class MainActivity extends Activity {
     }
 
 
-    private void stopOnlineTts() {
-        onlineGen++;
-        if (onlinePlayer != null) {
-            try { onlinePlayer.stop(); } catch (Exception ignored) {}
-            try { onlinePlayer.release(); } catch (Exception ignored) {}
+    // Invalidate any in-flight online narration and stop playback.
+    // Returns the new generation; speakOnline uses it as its token, so
+    // every speakOnline/stop gets a fresh, unique sequence value.
+    private int stopOnlineTts() {
+        int gen = onlineGen.incrementAndGet();
+        MediaPlayer mp;
+        synchronized (onlineLock) {
+            mp = onlinePlayer;
             onlinePlayer = null;
         }
+        if (mp != null) {
+            try { mp.stop(); } catch (Exception ignored) {}
+            try { mp.release(); } catch (Exception ignored) {}
+        }
+        return gen;
     }
 
-    private void onlineTtsDone(final int seqId, final boolean ok) {
+    private void onlineTtsDone(final int seqId, final boolean ok, final int gen) {
         runOnUiThread(new Runnable() {
             @Override public void run() {
+                // Stale callback: a newer speak/stop superseded this
+                // sequence after it finished but before this ran.
+                if (gen != onlineGen.get()) return;
                 if (webView != null) {
                     webView.evaluateJavascript(
                             "window.__onlineTtsDone && window.__onlineTtsDone("
@@ -347,9 +459,11 @@ public class MainActivity extends Activity {
         } catch (Exception ignored) {}
     }
 
-    // Download (or reuse cached) mp3 for one chunk. Returns null on failure.
+    // Download (or reuse cached) mp3 for one chunk. Returns null on
+    // failure or if this generation was superseded mid-download.
     private File ensureTtsChunk(String chunk, String lang, int gen) {
         try {
+            if (gen != onlineGen.get()) return null;
             File f = ttsCacheFile(chunk, lang);
             if (f.exists() && f.length() > 1000) {
                 f.setLastModified(System.currentTimeMillis());
@@ -362,37 +476,44 @@ public class MainActivity extends Activity {
             // Allowlist: this exact host only, never JS-supplied URLs.
             if (!"translate.google.com".equals(new URL(url).getHost())) return null;
             for (int attempt = 0; attempt < 2; attempt++) {
-                if (gen != onlineGen) return null;
+                if (gen != onlineGen.get()) return null;
                 HttpURLConnection c = null;
+                // Unique tmp per generation/thread: a prefetch and the
+                // main thread (or a cancelled and a fresh sequence for
+                // the same chunk) must never write the same tmp file.
+                File tmp = new File(f.getAbsolutePath() + ".tmp." + gen
+                        + "." + Thread.currentThread().getId());
                 try {
-                    c = (HttpURLConnection) new URL(url).openConnection();
-                    c.setConnectTimeout(10000);
-                    c.setReadTimeout(20000);
-                    c.setInstanceFollowRedirects(true);
-                    c.setRequestProperty("User-Agent", TTS_UA);
-                    c.setRequestProperty("Accept", "audio/mpeg, */*");
+                    // Manual redirects, exact-host allowlist only (v2.2).
+                    c = openFollowingRedirects(url, TTS_UA, "audio/mpeg, */*",
+                            "translate.google.com", 10000, 20000);
                     if (c.getResponseCode() != 200) continue;
                     String ct = c.getContentType();
                     if (ct != null && !ct.contains("audio") && !ct.contains("octet")) continue;
-                    File tmp = new File(f.getAbsolutePath() + ".tmp");
                     InputStream in = c.getInputStream();
                     FileOutputStream fos = new FileOutputStream(tmp);
                     byte[] buf = new byte[16384];
                     int n;
                     long total = 0;
+                    boolean stale = false, tooBig = false;
                     while ((n = in.read(buf)) > 0) {
+                        if (gen != onlineGen.get()) { stale = true; break; }
                         total += n;
-                        if (total > 2L * 1024 * 1024) break;
+                        if (total > 2L * 1024 * 1024) { tooBig = true; break; }
                         fos.write(buf, 0, n);
                     }
                     fos.close();
                     in.close();
-                    if (total > 1000 && tmp.renameTo(f)) {
+                    if (stale) { tmp.delete(); return null; }
+                    if (!tooBig && total > 1000
+                            && gen == onlineGen.get() && tmp.renameTo(f)) {
                         trimTtsCache(f);
                         return f;
                     }
                     tmp.delete();
                 } catch (Exception e) {
+                    tmp.delete();
+                    if (gen != onlineGen.get()) return null;
                     // retry once, then give up -> JS device-TTS fallback
                 } finally {
                     if (c != null) c.disconnect();
@@ -407,8 +528,18 @@ public class MainActivity extends Activity {
     private boolean playTtsFile(File f, int gen) {
         MediaPlayer mp = null;
         try {
+            if (gen != onlineGen.get()) return false;
             mp = new MediaPlayer();
-            onlinePlayer = mp;
+            // Publish under the same lock stopOnlineTts uses, re-checking
+            // the token inside it: a stale thread can neither overwrite
+            // the new sequence's player nor slip past a stop.
+            synchronized (onlineLock) {
+                if (gen != onlineGen.get()) {
+                    try { mp.release(); } catch (Exception ignored) {}
+                    return false;
+                }
+                onlinePlayer = mp;
+            }
             try {
                 mp.setAudioAttributes(new AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_MEDIA)
@@ -417,24 +548,31 @@ public class MainActivity extends Activity {
             } catch (Exception ignored) {}
             mp.setDataSource(f.getAbsolutePath());
             mp.prepare();
+            if (gen != onlineGen.get()) return false; // stopped while preparing
             applyRate(mp, onlineRate);
             int duration = mp.getDuration();
             mp.start();
+            if (gen != onlineGen.get()) {
+                try { mp.stop(); } catch (Exception ignored) {}
+                return false;
+            }
             long deadline = System.currentTimeMillis()
                     + (duration > 0 ? (long) (duration / Math.max(0.5f, onlineRate)) + 5000 : 60000);
-            while (gen == onlineGen && System.currentTimeMillis() < deadline) {
+            while (gen == onlineGen.get() && System.currentTimeMillis() < deadline) {
                 boolean playing;
                 try { playing = mp.isPlaying(); } catch (Exception e) { break; }
                 if (!playing) break;
                 Thread.sleep(120);
             }
-            return gen == onlineGen;
+            return gen == onlineGen.get();
         } catch (Exception e) {
             return false;
         } finally {
             if (mp != null) {
+                synchronized (onlineLock) {
+                    if (onlinePlayer == mp) onlinePlayer = null;
+                }
                 try { mp.release(); } catch (Exception ignored) {}
-                if (onlinePlayer == mp) onlinePlayer = null;
             }
         }
     }
@@ -443,9 +581,9 @@ public class MainActivity extends Activity {
                               final int seqId, final int gen) {
         int played = 0;
         for (int i = 0; i < chunks.size(); i++) {
-            if (gen != onlineGen) return; // cancelled: JS token handles it
+            if (gen != onlineGen.get()) return; // cancelled: JS token handles it
             File f = ensureTtsChunk(chunks.get(i), lang, gen);
-            if (gen != onlineGen) return;
+            if (gen != onlineGen.get()) return;
             if (f == null) break;
             // Prefetch next chunk while this one plays.
             if (i + 1 < chunks.size()) {
@@ -457,10 +595,10 @@ public class MainActivity extends Activity {
             if (!playTtsFile(f, gen)) break;
             played++;
         }
-        if (gen != onlineGen) return;
+        if (gen != onlineGen.get()) return;
         // ok if anything was actually heard; JS falls back only on total
         // failure, avoiding double-reading after a mid-sequence error.
-        onlineTtsDone(seqId, played > 0);
+        onlineTtsDone(seqId, played > 0, gen);
     }
 
     private boolean hostAllowed(String urlStr) {
@@ -487,14 +625,64 @@ public class MainActivity extends Activity {
         });
     }
 
+    // Redirect targets are re-checked against the same allowlist as the
+    // original URL (v2.2): an allowlisted host must not be able to bounce
+    // native fetch/TTS to an arbitrary host (or down to http). exactHost
+    // != null means that single https host only (online TTS); otherwise
+    // the ALLOWED_HOSTS list applies (catalog/EPUB/Wikipedia).
+    private boolean redirectHostAllowed(String urlStr, String exactHost) {
+        if (exactHost == null) return hostAllowed(urlStr);
+        try {
+            URL u = new URL(urlStr);
+            return "https".equalsIgnoreCase(u.getProtocol())
+                    && exactHost.equalsIgnoreCase(u.getHost());
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    // GET with manual redirect handling: at most 5 hops, every hop
+    // (including the first) must pass the allowlist, relative Location
+    // headers are resolved against the current URL. Returns the final
+    // connection with its response code already read; throws on a
+    // disallowed hop, a missing Location, or too many redirects.
+    private HttpURLConnection openFollowingRedirects(String urlStr, String userAgent,
+                                                     String accept, String exactHost,
+                                                     int connectTimeoutMs,
+                                                     int readTimeoutMs) throws Exception {
+        String current = urlStr;
+        for (int hop = 0; hop <= 5; hop++) {
+            if (!redirectHostAllowed(current, exactHost)) {
+                throw new IOException(hop == 0 ? "host not allowed"
+                        : "redirect host not allowed");
+            }
+            HttpURLConnection c = (HttpURLConnection) new URL(current).openConnection();
+            c.setConnectTimeout(connectTimeoutMs);
+            c.setReadTimeout(readTimeoutMs);
+            c.setInstanceFollowRedirects(false);
+            c.setRequestProperty("User-Agent", userAgent);
+            c.setRequestProperty("Accept", accept);
+            int code = c.getResponseCode();
+            if (code == 301 || code == 302 || code == 303
+                    || code == 307 || code == 308) {
+                String location = c.getHeaderField("Location");
+                c.disconnect();
+                if (location == null || location.trim().isEmpty()) {
+                    throw new IOException("redirect without location");
+                }
+                if (hop == 5) throw new IOException("too many redirects");
+                current = new URL(new URL(current), location.trim()).toString();
+                continue;
+            }
+            return c;
+        }
+        throw new IOException("too many redirects");
+    }
+
     private HttpURLConnection open(String urlStr) throws Exception {
-        HttpURLConnection c = (HttpURLConnection) new URL(urlStr).openConnection();
-        c.setConnectTimeout(20000);
-        c.setReadTimeout(60000);
-        c.setInstanceFollowRedirects(true);
-        c.setRequestProperty("User-Agent", "KidsTVLearning/1.2 (family Android TV app)");
-        c.setRequestProperty("Accept", "application/json, text/plain, */*");
-        return c;
+        return openFollowingRedirects(urlStr,
+                "KidsTVLearning/1.2 (family Android TV app)",
+                "application/json, text/plain, */*", null, 20000, 60000);
     }
 
     public class Bridge {
@@ -553,7 +741,9 @@ public class MainActivity extends Activity {
         public void speakOnline(final String jsonChunks, final String lang, final int seqId, final double rate) {
             runOnUiThread(new Runnable() {
                 @Override public void run() {
-                    stopOnlineTts();
+                    // Fresh sequence token for this narration; any older
+                    // download/playback thread now sees itself as stale.
+                    final int gen = stopOnlineTts();
                     onlineRate = clampRate(rate);
                     stopClipPlayer();
                     pendingText = null; pendingLang = null;
@@ -566,8 +756,7 @@ public class MainActivity extends Activity {
                             if (!c.isEmpty()) chunks.add(c.length() > 200 ? c.substring(0, 200) : c);
                         }
                     } catch (Exception ignored) {}
-                    if (chunks.isEmpty()) { onlineTtsDone(seqId, false); return; }
-                    final int gen = onlineGen;
+                    if (chunks.isEmpty()) { onlineTtsDone(seqId, false, gen); return; }
                     final String l = "zh".equals(lang) ? "zh" : "en";
                     new Thread(new Runnable() {
                         @Override public void run() { runOnlineTts(chunks, l, seqId, gen); }
@@ -680,34 +869,66 @@ public class MainActivity extends Activity {
         Map<String, String> textPages = new HashMap<>();
         Map<String, String> imageFiles = new HashMap<>();
         String opfXml = "";
+        String dirCanonical = dir.getCanonicalPath() + File.separator;
         ZipInputStream zis = new ZipInputStream(new java.io.ByteArrayInputStream(data));
-        ZipEntry entry;
-        while ((entry = zis.getNextEntry()) != null) {
-            String name = entry.getName();
-            String lower = name.toLowerCase(Locale.US);
-            ByteArrayOutputStream bos = new ByteArrayOutputStream();
-            byte[] buf = new byte[16384];
-            int n;
-            while ((n = zis.read(buf)) > 0) bos.write(buf, 0, n);
-            byte[] bytes = bos.toByteArray();
-            if (lower.endsWith(".opf")) {
-                opfXml = new String(bytes, StandardCharsets.UTF_8);
-            } else if (lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm")) {
-                textPages.put(name, new String(bytes, StandardCharsets.UTF_8));
-            } else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")
-                    || lower.endsWith(".gif") || lower.endsWith(".webp") || lower.endsWith(".svg")) {
-                String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
-                File f = new File(dir, safe);
-                FileOutputStream fos = new FileOutputStream(f);
-                fos.write(bytes);
-                fos.close();
-                imageFiles.put(name, "file://" + f.getAbsolutePath());
-                String base = name.substring(name.lastIndexOf('/') + 1);
-                imageFiles.put(base, "file://" + f.getAbsolutePath());
+        try {
+            ZipEntry entry;
+            int entryCount = 0;
+            long totalBytes = 0;
+            while ((entry = zis.getNextEntry()) != null) {
+                // Unzip caps (v2.2): entry count, per-entry and total
+                // uncompressed size, enforced while streaming so a zip
+                // bomb is rejected before it is fully expanded in memory.
+                if (++entryCount > EPUB_MAX_ENTRIES) {
+                    throw new IOException("book too large (too many files)");
+                }
+                String name = entry.getName();
+                String lower = name.toLowerCase(Locale.US);
+                ByteArrayOutputStream bos = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                long entryBytes = 0;
+                while ((n = zis.read(buf)) > 0) {
+                    entryBytes += n;
+                    totalBytes += n;
+                    if (entryBytes > EPUB_MAX_ENTRY_BYTES
+                            || totalBytes > EPUB_MAX_TOTAL_BYTES) {
+                        throw new IOException("book too large (uncompressed)");
+                    }
+                    bos.write(buf, 0, n);
+                }
+                byte[] bytes = bos.toByteArray();
+                if (entry.isDirectory()) {
+                    // counted above, nothing to keep
+                } else if (lower.endsWith(".opf")) {
+                    opfXml = new String(bytes, StandardCharsets.UTF_8);
+                } else if (lower.endsWith(".xhtml") || lower.endsWith(".html") || lower.endsWith(".htm")) {
+                    textPages.put(name, new String(bytes, StandardCharsets.UTF_8));
+                } else if (lower.endsWith(".jpg") || lower.endsWith(".jpeg") || lower.endsWith(".png")
+                        || lower.endsWith(".gif") || lower.endsWith(".webp") || lower.endsWith(".svg")) {
+                    String safe = name.replaceAll("[^A-Za-z0-9._-]", "_");
+                    File f = new File(dir, safe);
+                    // Zip-slip guard: even after sanitising, the target
+                    // must canonically stay inside this book's cache dir.
+                    if (!f.getCanonicalPath().startsWith(dirCanonical)) {
+                        throw new IOException("bad book file path");
+                    }
+                    FileOutputStream fos = new FileOutputStream(f);
+                    fos.write(bytes);
+                    fos.close();
+                    // Served via shouldInterceptRequest; WebView file
+                    // access is disabled, so file:// would not load.
+                    String imgUrl = "https://" + BOOK_IMG_HOST + BOOK_IMG_PREFIX
+                            + dir.getName() + "/" + safe;
+                    imageFiles.put(name, imgUrl);
+                    String base = name.substring(name.lastIndexOf('/') + 1);
+                    imageFiles.put(base, imgUrl);
+                }
+                zis.closeEntry();
             }
-            zis.closeEntry();
+        } finally {
+            try { zis.close(); } catch (Exception ignored) {}
         }
-        zis.close();
 
         List<String> pageNames = new ArrayList<>();
         for (String name : textPages.keySet()) {

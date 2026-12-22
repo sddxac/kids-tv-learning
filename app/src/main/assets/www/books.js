@@ -37,8 +37,109 @@ var OFFLINE_BOOKS=[
   ["🐝","A bee hums a busy song.","蜜蜂嗡嗡地唱着忙碌的歌。"],
   ["💧","Lily gives the flowers some water.","莉莉给花儿浇水。"],
   ["🍓","Look! Red strawberries are growing.","看！红红的草莓长出来了。"],
-  ["😋","Yum! Lily eats a sweet strawberry.","真甜！莉莉吃了一颗草莓。"]]}
+  ["😋","Yum! Lily eats a sweet strawberry.","真甜！莉莉吃了一颗草莓。"]]},
+ /* v2.2 decodable books (indices 5-12): every English word is decodable
+    with the graphemes taught at the book's level, plus taught tricky
+    words (the/to/I/no/go/into/he/she/we/me/be/was, and is/has).
+    Narration clips: book-<idx>-<page>-en/zh, as for books 0-4. */
+ {title:"Sam sat",zhTitle:"山姆坐下了",cover:"🪑",color:"#ff8c42",
+  level:"set12",levelZh:"拼读 Set 1–2",levelEn:"Sounds Set 1–2",pages:[
+  ["🪑","Sam sat at a mat.","山姆坐在垫子旁。"],
+  ["👦","Dan sat at a mat.","丹坐在垫子旁。"],
+  ["🐜","An ant sat at a mat.","一只蚂蚁坐在垫子旁。"],
+  ["👧","Pam sat at a mat.","帕姆坐在垫子旁。"],
+  ["🧒","Tim sat at a mat.","蒂姆坐在垫子旁。"],
+  ["😴","Nap, nap, nap!","睡午觉啦，睡午觉啦！"]]},
+ {title:"Tim taps",zhTitle:"蒂姆敲敲敲",cover:"🥫",color:"#0ea5e9",
+  level:"set12",levelZh:"拼读 Set 1–2",levelEn:"Sounds Set 1–2",pages:[
+  ["🧒","I am Tim.","我是蒂姆。"],
+  ["🥫","I tap a tin.","我敲一敲罐子。"],
+  ["🍳","I tap a pan.","我敲一敲平底锅。"],
+  ["🧘","I pat a mat.","我拍一拍垫子。"],
+  ["👦","Dan taps a tin.","丹敲一敲罐子。"],
+  ["🥁","Tap, tap, tap!","敲，敲，敲！"]]},
+ {title:"Tom and a duck",zhTitle:"汤姆和鸭子",cover:"🦆",color:"#eab308",
+  level:"phase2",levelZh:"Phase 2 拼读",levelEn:"Phase 2 sounds",pages:[
+  ["🦆","Tom has a duck.","汤姆有一只鸭子。"],
+  ["🦆🟤","The duck is in mud.","鸭子在泥里。"],
+  ["🦆💨","The duck runs.","鸭子跑起来。"],
+  ["🏃","Tom runs.","汤姆也跑起来。"],
+  ["🦆🛁","The duck hops into a tub.","鸭子跳进浴盆里。"],
+  ["😅🟤","Tom is in mud.","汤姆也在泥里。"]]},
+ {title:"Ned and a bug",zhTitle:"内德和虫子",cover:"🐛",color:"#84cc16",
+  level:"phase2",levelZh:"Phase 2 拼读",levelEn:"Phase 2 sounds",pages:[
+  ["🍞","Ned has a bun.","内德有一个小面包。"],
+  ["🥤","Ned has a cup.","内德有一个杯子。"],
+  ["🐛🥤","A bug is in the cup.","一只虫子在杯子里。"],
+  ["😠","Ned is mad.","内德生气了。"],
+  ["🐛💨","The bug runs.","虫子跑掉啦。"],
+  ["🤗","Mum hugs Ned.","妈妈抱抱内德。"]]},
+ {title:"A red sock",zhTitle:"红袜子",cover:"🧦",color:"#ef4444",
+  level:"phase2",levelZh:"Phase 2 拼读",levelEn:"Phase 2 sounds",pages:[
+  ["🧦","Kit has a red sock.","基特有一只红袜子。"],
+  ["🦆","A duck tugs the sock.","一只鸭子拉住袜子。"],
+  ["🧒","Kit tugs the sock.","基特也拉住袜子。"],
+  ["🧦","Tug, tug, tug!","拉呀，拉呀，拉！"],
+  ["🦆🧦","The duck runs.","鸭子跑起来。"],
+  ["😊","Kit has a sock. The duck has a sock.","基特有一只袜子，鸭子也有一只袜子。"]]},
+ {title:"A snail in the rain",zhTitle:"雨中的蜗牛",cover:"🐌",color:"#10b981",
+  level:"phase3",levelZh:"Phase 3 拼读",levelEn:"Phase 3 sounds",pages:[
+  ["🐌🌧️","A snail is in the rain.","一只蜗牛在雨里。"],
+  ["🐌🌳","The snail is on a tree.","蜗牛在树上。"],
+  ["🐝","I see a bee.","我看见一只蜜蜂。"],
+  ["🌳🐝","The bee is in a tree.","蜜蜂在树上。"],
+  ["☀️","No rain!","雨停啦！"],
+  ["🐌🎵🐝","The snail and the bee sing.","蜗牛和蜜蜂一起唱歌。"]]},
+ {title:"Jack and a boat",zhTitle:"杰克和船",cover:"⛵",color:"#0284c7",
+  level:"phase3",levelZh:"Phase 3 拼读",levelEn:"Phase 3 sounds",pages:[
+  ["⛵","Jack has a boat.","杰克有一条船。"],
+  ["🌊⛵","The boat is on a river.","船在河上。"],
+  ["🐠","Jack sees a fish.","杰克看见一条鱼。"],
+  ["🦆","A duck is in the river.","一只鸭子在河里。"],
+  ["🎵","Jack sings a song.","杰克唱起歌来。"],
+  ["🌙🛏️","The moon is up. Jack is in bed.","月亮升起来了，杰克上床睡觉啦。"]]},
+ {title:"The queen and a ring",zhTitle:"女王和戒指",cover:"👑",color:"#c026d3",
+  level:"phase3",levelZh:"Phase 3 拼读",levelEn:"Phase 3 sounds",pages:[
+  ["👑💍","The queen has a ring.","女王有一枚戒指。"],
+  ["📦","The ring is not in a box.","戒指不在盒子里。"],
+  ["😢","The queen is sad.","女王很难过。"],
+  ["🐱🪑","A cat is on a chair.","一只猫在椅子上。"],
+  ["💍🪑","The ring is on the chair!","戒指在椅子上！"],
+  ["🤗","The queen hugs the cat.","女王抱抱小猫。"]]}
 ];
+/* v2.2 decodable-book levels: requiredSets = sound islands (SOUND_SETS
+   in phonics.js) that cover the book's graphemes: Set 1-2 = islands
+   1-2, Phase 2 = islands 1-5, Phase 3 = all 12 islands. */
+var BOOK_LEVELS={
+ set12:{requiredSets:2,zh:"拼读 Set 1–2",en:"Sounds Set 1–2"},
+ phase2:{requiredSets:5,zh:"Phase 2 拼读",en:"Phase 2 sounds"},
+ phase3:{requiredSets:12,zh:"Phase 3 拼读",en:"Phase 3 sounds"}
+};
+/* Locked-by-sound hint for the shelf: shown only when the book's level
+   is above the child's unlocked islands. The book stays openable, and
+   the parent unlock-all override removes the hint. */
+function bookLevelHint(b){
+ var info=b&&BOOK_LEVELS[b.level];
+ if(!info)return "";
+ if(typeof phonicsUnlockAll==="function"&&phonicsUnlockAll())return "";
+ if(typeof unlockedSetCount!=="function")return "";
+ if(unlockedSetCount()>=info.requiredSets)return "";
+ return L("🔒 先点亮更多发音小岛，读起来更轻松（也可以先看）",
+          "🔒 Light up more sound islands first — or peek now!");
+}
+/* Tap-a-word sound-out (phonics.js soundOutWord) only sounds out words
+   in DECODABLE_WORDS; register the decodable books' words so tapping
+   them blends unit by unit. Tricky words are checked first there, so
+   registering them too is harmless. */
+if(typeof DECODABLE_WORDS!=="undefined"){
+ OFFLINE_BOOKS.forEach(function(b){
+  if(!b.level)return;
+  b.pages.forEach(function(p){
+   String(p[1]).toLowerCase().replace(/[^a-z\s'-]/g," ").split(/\s+/)
+    .forEach(function(w){if(w)DECODABLE_WORDS[w]=true;});
+  });
+ });
+}
 
 /* v2.0 end-of-book picture question per offline book:
    [qZh,qEn,[[emoji,zh,en,correct],...]] */
@@ -87,7 +188,80 @@ var BOOK_QUIZ=[
     ["🐜","蚂蚁","an ant",false]]],
   ["莉莉给花儿什么？","What does Lily give the flowers?",
    [["💧","水","water",true],["🥛","牛奶","milk",false],
-    ["🍬","糖果","sweets",false]]]]
+    ["🍬","糖果","sweets",false]]]],
+ /* v2.2 decodable books 5-12: 3 rotating questions each, as above */
+ [["谁坐在垫子旁？","Who sat at a mat?",
+   [["🧒","山姆","Sam",true],["🐱","小猫","a cat",false],
+    ["🐶","小狗","a dog",false]]],
+  ["什么小虫子也坐下了？","What little bug sat too?",
+   [["🐜","蚂蚁","an ant",true],["🐝","蜜蜂","a bee",false],
+    ["🦋","蝴蝶","a butterfly",false]]],
+  ["最后大家做什么？","What do they do at the end?",
+   [["😴","睡午觉","nap",true],["🏃","跑步","run",false],
+    ["🏊","游泳","swim",false]]]],
+ [["蒂姆敲了什么？","What does Tim tap?",
+   [["🥫","罐子","a tin",true],["🍎","苹果","an apple",false],
+    ["🚗","汽车","a car",false]]],
+  ["谁也敲罐子？","Who taps a tin too?",
+   [["👦","丹","Dan",true],["👧","帕姆","Pam",false],
+    ["🐜","蚂蚁","an ant",false]]],
+  ["蒂姆拍了什么？","What does Tim pat?",
+   [["🧘","垫子","a mat",true],["🐶","小狗","a dog",false],
+    ["📖","书","a book",false]]]],
+ [["汤姆有什么？","What does Tom have?",
+   [["🦆","鸭子","a duck",true],["🐱","小猫","a cat",false],
+    ["🐷","小猪","a pig",false]]],
+  ["鸭子跳进什么里？","What does the duck hop into?",
+   [["🛁","浴盆","a tub",true],["🛏️","床","a bed",false],
+    ["📦","盒子","a box",false]]],
+  ["最后汤姆在哪里？","Where is Tom at the end?",
+   [["🟤","在泥里","in mud",true],["🛏️","在床上","in bed",false],
+    ["🌳","在树上","in a tree",false]]]],
+ [["内德有什么吃的？","What food does Ned have?",
+   [["🍞","小面包","a bun",true],["🍰","蛋糕","a cake",false],
+    ["🍎","苹果","an apple",false]]],
+  ["虫子在哪里？","Where is the bug?",
+   [["🥤","在杯子里","in the cup",true],["🛏️","在床上","in bed",false],
+    ["🌳","在树上","in a tree",false]]],
+  ["谁抱抱内德？","Who hugs Ned?",
+   [["👩","妈妈","Mum",true],["👨","爸爸","Dad",false],
+    ["🐱","小猫","a cat",false]]]],
+ [["袜子是什么颜色？","What colour is the sock?",
+   [["🔴","红色","red",true],["🔵","蓝色","blue",false],
+    ["🟢","绿色","green",false]]],
+  ["谁拉袜子？","Who tugs the sock?",
+   [["🦆","鸭子","a duck",true],["🐶","小狗","a dog",false],
+    ["🐸","青蛙","a frog",false]]],
+  ["最后谁有袜子？","Who has a sock at the end?",
+   [["🧒🦆","基特和鸭子","Kit and the duck",true],["🧒","只有基特","only Kit",false],
+    ["🦆","只有鸭子","only the duck",false]]]],
+ [["谁在雨里？","Who is in the rain?",
+   [["🐌","蜗牛","a snail",true],["🐱","小猫","a cat",false],
+    ["🐄","奶牛","a cow",false]]],
+  ["我看见什么？","What do I see?",
+   [["🐝","蜜蜂","a bee",true],["🐠","鱼","a fish",false],
+    ["🐦","小鸟","a bird",false]]],
+  ["最后蜗牛和蜜蜂做什么？","What do the snail and the bee do at the end?",
+   [["🎵","唱歌","sing",true],["😴","睡觉","sleep",false],
+    ["🏊","游泳","swim",false]]]],
+ [["杰克有什么？","What does Jack have?",
+   [["⛵","船","a boat",true],["🚗","汽车","a car",false],
+    ["🚂","火车","a train",false]]],
+  ["杰克看见什么？","What does Jack see?",
+   [["🐠","鱼","a fish",true],["🐸","青蛙","a frog",false],
+    ["🐄","奶牛","a cow",false]]],
+  ["船在哪里？","Where is the boat?",
+   [["🏞️","在河上","on a river",true],["🌳","在树上","in a tree",false],
+    ["🛏️","在床上","in bed",false]]]],
+ [["女王有什么？","What does the queen have?",
+   [["💍","戒指","a ring",true],["🎩","帽子","a hat",false],
+    ["📖","书","a book",false]]],
+  ["戒指在哪里？","Where is the ring?",
+   [["🪑","在椅子上","on the chair",true],["📦","在盒子里","in a box",false],
+    ["🥤","在杯子里","in a cup",false]]],
+  ["谁在椅子上？","Who is on the chair?",
+   [["🐱","猫","a cat",true],["🐶","小狗","a dog",false],
+    ["🦆","鸭子","a duck",false]]]]
 ];
 function renderTapWords(container,text){
  /* English words as D-pad/touch buttons: tap to hear the word. */
@@ -170,8 +344,11 @@ function buildBooksMenu(scr){
  var grid=el("div","grid");
  OFFLINE_BOOKS.forEach(function(b,idx){
   var btn=el("button","book-card focusable");
+  var levelLine=b.level?LB(esc(b.levelZh),esc(b.levelEn))+" · ":"";
+  var hint=bookLevelHint(b);
   btn.innerHTML='<div style="font-size:5.4vw;background:'+b.color+';border-radius:.9vw;padding:2.4vh 0">'+b.cover+'</div>'+
-   '<div class="bt">'+LB(esc(b.zhTitle),esc(b.title))+'</div><div class="bp">'+b.pages.length+" "+L("页","pages")+"</div>";
+   '<div class="bt">'+LB(esc(b.zhTitle),esc(b.title))+'</div><div class="bp">'+levelLine+b.pages.length+" "+L("页","pages")+"</div>"+
+   (hint?'<div class="bp">'+esc(hint)+"</div>":"");
   btn.addEventListener("click",function(){
    sndPop();
    go("reader-offline",function(s){buildOfflineReader(s,idx,0,false);});

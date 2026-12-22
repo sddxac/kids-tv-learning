@@ -64,7 +64,12 @@ function penceOptions(ans){
  return shuffle(opts).map(function(v){return {label:v+"p",value:v};});
 }
 function mathsOptNarr(kind,value){
- /* Bundled-clip speech for an option value (focus read-aloud, v2.1). */
+ /* Bundled-clip speech for an option value (focus read-aloud, v2.1).
+    num100 gets NO option speech (v2.2): the question asks which
+    number was spoken, so reading the options aloud gives it away.
+    Shop/clock options keep their speech. This covers both the maths
+    game and Today's Adventure maths steps. */
+ if(kind==="num100")return null;
  var v=String(value);
  if(kind==="place"){
   var pr=v.split("-");
@@ -86,7 +91,7 @@ function mathsOptNarr(kind,value){
    "三角形":"shape-triangle","长方形":"shape-rectangle","星形":"shape-star",
    "心形":"shape-heart","菱形":"shape-diamond","椭圆形":"shape-oval"};
   if(shapeKeys[v])return {zh:[shapeKeys[v]],en:[shapeKeys[v]],
-   sayZh:v,sayEn:v};
+   sayZh:v,sayEn:shapeKeys[v].slice(6)};
  }
  if(kind==="coins"||kind==="shop"){
   return {zh:[{n:+v},"pence"],en:[{n:+v},"pence"],
@@ -258,8 +263,8 @@ function mathsQuestion(kind,level){
   var p1=5+rand(pmax2-10),p2=5+rand(Math.max(6,95-p1));
   if(level===0){p1=5*(1+rand(4));p2=5*(1+rand(4));}
   var total=p1+p2;
-  var changeMode=level===2&&Math.random()<0.5;
-  var pay=total<=50?50:100;
+  var changeMode=level===2&&total<100&&Math.random()<0.5;
+  var pay=total<50?50:100;
   ans=changeMode?pay-total:total;
   html='<div style="font-size:3.4vw">'+items[0][0]+" "+p1+"p &nbsp;+&nbsp; "+
    items[1][0]+" "+p2+"p</div><div>"+

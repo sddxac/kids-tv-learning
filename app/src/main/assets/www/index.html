@@ -424,9 +424,11 @@ function speakMode(zh,en){
  if(langModeValue==="zh"){return speak(zh,"zh");}
  if(langModeValue==="en"){return speak(en,"en");}
  /* both: EN then ZH, sequenced by actual narration end (v1.5 online TTS
-    reports completion), not a length estimate. */
- return speak(en,"en").then(function(){
-  var token=speechToken;
+    reports completion), not a length estimate. Capture the token now:
+    if newer narration supersedes this, the ZH half must not talk over it. */
+ var first=speak(en,"en"),token=speechToken;
+ return first.then(function(){
+  if(token!==speechToken)return false;
   return speakRaw(zh,"zh",token);
  });
 }
@@ -557,7 +559,62 @@ function deviceSpeak(text,lang){
   }catch(e){resolve(false);}
  });
 }
-function speakRaw(text,lang,keepToken){
+/* ---- option read-aloud gate (v2.2) ----
+   Question/feedback narration is "protected": every non-option call to
+   speakRaw/playClipSeq registers its promise here, and option speech
+   (maybeSpeakOption below) waits until the count reaches zero instead
+   of cutting the question off. Option speech itself runs inside
+   runOptionSpeech(), so it never registers as protected and a newer
+   option can interrupt an older one. optionSpeechHoldUntil covers the
+   ~450-500ms before a new screen's question audio starts, so an early
+   D-pad move queues behind the question rather than racing it. */
+var protectedAudioCount=0,protectedAudioGen=0,protectedWaiters=[];
+var inOptionSpeech=0,optionSpeechGen=0,optionSpeechHoldUntil=0;
+function flushProtectedWaiters(){
+ if(protectedAudioCount>0||Date.now()<optionSpeechHoldUntil)return;
+ var waiters=protectedWaiters;protectedWaiters=[];
+ waiters.forEach(function(fn){fn();});
+}
+function waitForQuestionAudio(){
+ return new Promise(function(resolve){
+  protectedWaiters.push(resolve);
+  var holdMs=optionSpeechHoldUntil-Date.now();
+  if(holdMs>0)setTimeout(flushProtectedWaiters,holdMs+20);
+  flushProtectedWaiters();
+ });
+}
+function trackProtectedAudio(p){
+ if(inOptionSpeech>0||!p||typeof p.then!=="function")return p;
+ var gen=protectedAudioGen,settled=false;
+ protectedAudioCount++;
+ function done(){
+  if(settled)return;settled=true;
+  if(gen!==protectedAudioGen)return; /* reset by stopSpeak meanwhile */
+  protectedAudioCount=Math.max(0,protectedAudioCount-1);
+  flushProtectedWaiters();
+ }
+ p.then(done,done);
+ return p;
+}
+function runOptionSpeech(fn){
+ var gen=optionSpeechGen;
+ inOptionSpeech++;
+ var p;
+ try{p=fn();}catch(e){inOptionSpeech=Math.max(0,inOptionSpeech-1);return Promise.resolve(false);}
+ function done(){
+  if(gen===optionSpeechGen)
+   inOptionSpeech=Math.max(0,inOptionSpeech-1);
+ }
+ if(p&&typeof p.then==="function")p.then(done,done);
+ else done();
+ return p;
+}
+function resetAudioGate(){
+ protectedAudioGen++;protectedAudioCount=0;
+ optionSpeechGen++;inOptionSpeech=0;
+ flushProtectedWaiters();
+}
+function speakRawInner(text,lang,keepToken){
  if(!text)return Promise.resolve(false);
  lang=(lang==="zh")?"zh":"en";
  var token=(typeof keepToken==="number")?keepToken:++speechToken;
@@ -597,6 +654,9 @@ function speakRaw(text,lang,keepToken){
  }
  return deviceSpeak(text,lang);
 }
+function speakRaw(text,lang,keepToken){
+ return trackProtectedAudio(speakRawInner(text,lang,keepToken));
+}
 function speak(text,lang){
  stopClips(); /* narration and bundled clips must not overlap */
  return speakRaw(text,lang);
@@ -609,13 +669,18 @@ function speak(text,lang){
    HTMLAudio with relative then absolute asset URL is the browser fallback.
    Failures are visible: parent toast + TTS fallback, never silent. */
 var clipAudio=null,clipToken=0,clipPending={},clipHintShown=false;
+var clipAudioCancel=null;
 function clipUrlCandidates(name){
  return ["audio/"+name+".mp3",
          "file:///android_asset/www/audio/"+name+".mp3"];
 }
 function stopClips(){
  clipToken++;
- clipPending={};
+ /* Resolve (as cancelled) instead of dropping pending sequences, so
+    promises awaiting them — incl. the option-speech gate — never hang. */
+ var pending=clipPending;clipPending={};
+ Object.keys(pending).forEach(function(id){pending[id](false);});
+ if(clipAudioCancel){var cancel=clipAudioCancel;clipAudioCancel=null;cancel();}
  if(nativeBridge&&nativeBridge.stopClips){try{nativeBridge.stopClips();}catch(e){}}
  if(clipAudio){try{clipAudio.pause();clipAudio.removeAttribute("src");clipAudio.load();}catch(e){}}
 }
@@ -638,8 +703,14 @@ function clipFailed(fallback){
 function playClip(name,fallback){
  return playClipSeq([name],fallback);
 }
-function playClipSeq(names,fallback){
+function playClipSeqInner(names,fallback){
  stopClips();
+ /* Mirror the native stopSpeak in JS state, so a superseded online
+    narration resolves now instead of holding the option gate open. */
+ speechToken++;
+ Object.keys(onlinePending).forEach(function(id){
+  var fn=onlinePending[id];delete onlinePending[id];fn(false);
+ });
  if(nativeBridge&&nativeBridge.stopSpeak){try{nativeBridge.stopSpeak();}catch(e){}}
  var token=clipToken;
  return new Promise(function(resolve){
@@ -676,8 +747,10 @@ function playClipSeq(names,fallback){
     a.src=urls[u++];
     clipAudio=a;
     var settled=false;
-    function ok(){if(settled)return;settled=true;next();}
-    function bad(){if(settled)return;settled=true;attempt();}
+    clipAudioCancel=function(){
+     if(settled)return;settled=true;resolve(false);};
+    function ok(){if(settled)return;settled=true;clipAudioCancel=null;next();}
+    function bad(){if(settled)return;settled=true;clipAudioCancel=null;attempt();}
     a.addEventListener("ended",ok);
     a.addEventListener("error",bad);
     try{
@@ -690,7 +763,11 @@ function playClipSeq(names,fallback){
   next();
  });
 }
+function playClipSeq(names,fallback){
+ return trackProtectedAudio(playClipSeqInner(names,fallback));
+}
 function stopSpeak(){
+ resetAudioGate();
  speechToken++; /* cancel pending online narration + its fallback */
  Object.keys(onlinePending).forEach(function(id){
   var fn=onlinePending[id];delete onlinePending[id];fn(false);
@@ -763,35 +840,90 @@ function advanceLater(fn,delay){
  }
  setTimeout(attempt,delay||0);
 }
-/* Option read-aloud on focus (v2.1): buttons may carry
-   data-opt-zh / data-opt-en (spoken text) or data-opt-clip-zh /
-   data-opt-clip-en (bundled clip names). Debounced; never while an
-   overlay is up or after the option was answered. */
-var optSpeakTimer=null;
-function maybeSpeakOption(e){
- if(!e||!e.dataset)return;
- var zh=e.dataset.optZh,en=e.dataset.optEn;
- var cz=e.dataset.optClipZh,ce=e.dataset.optClipEn;
- var nz=e.dataset.optNarrZh,ne=e.dataset.optNarrEn;
- if(!zh&&!en&&!cz&&!ce&&!nz&&!ne)return;
- if(e.classList.contains("correct")||e.classList.contains("wrong"))return;
- if(optSpeakTimer)clearTimeout(optSpeakTimer);
+/* Option read-aloud on focus (v2.2): buttons may carry
+   data-opt-zh / data-opt-en (spoken text), data-opt-clip-zh /
+   data-opt-clip-en (bundled clip names) or data-opt-narr-zh/en
+   (narration.js part lists). It speaks ONLY on user movement
+   (D-pad via moveFocus, or touch/click focus): every programmatic
+   setFocus() — initial selection, quiz panels, overlays — is silent.
+   Speech is debounced, then queued behind protected question/
+   feedback audio (see trackProtectedAudio) so it can never cut the
+   question off; if the child moves on, only the latest option is
+   queued. Never while an overlay is up or after answering. */
+var optSpeakTimer=null,pendingOptionEl=null;
+function cancelPendingOptionSpeech(){
+ if(optSpeakTimer){clearTimeout(optSpeakTimer);optSpeakTimer=null;}
+ pendingOptionEl=null;
+}
+function optionSpeechData(e){
+ if(!e||!e.dataset)return null;
+ var d={zh:e.dataset.optZh,en:e.dataset.optEn,
+  cz:e.dataset.optClipZh,ce:e.dataset.optClipEn,
+  nz:e.dataset.optNarrZh,ne:e.dataset.optNarrEn,
+  enOnly:e.dataset.optEnOnly==="1"};
+ return (d.zh||d.en||d.cz||d.ce||d.nz||d.ne)?d:null;
+}
+/* Speak option text without ever feeding one language to the other
+   language's voice: a missing translation is skipped, not substituted. */
+function speakOptionText(zh,en){
+ var mode=langMode();
+ if(mode==="zh")return zh?speak(zh,"zh"):Promise.resolve(false);
+ if(mode==="en")return en?speak(en,"en"):Promise.resolve(false);
+ if(zh&&en)return speakMode(zh,en);
+ if(en)return speak(en,"en");
+ if(zh)return speak(zh,"zh");
+ return Promise.resolve(false);
+}
+function speakOptionNow(e,d){
+ return runOptionSpeech(function(){
+  if(d.enOnly){ /* e.g. Listen picture words: English in every mode */
+   if(d.ce)return playClipSeq([d.ce],function(){
+    return speak(d.en||"","en");});
+   return speak(d.en||"","en");
+  }
+  var mode=langMode();
+  if((d.nz||d.ne)&&typeof narrSeq==="function"){
+   try{
+    var zhSeq=narrSeq(d.nz?JSON.parse(d.nz):null,"zh");
+    var enSeq=narrSeq(d.ne?JSON.parse(d.ne):null,"en");
+    var seq=mode==="zh"?zhSeq:(mode==="en"?enSeq:enSeq.concat(zhSeq));
+    if(seq.length)return playClipSeq(seq,function(){
+     return speakOptionText(d.zh||"",d.en||"");});
+   }catch(err){}
+  }
+  if(d.cz||d.ce){
+   var names=mode==="zh"?(d.cz?[d.cz]:[]):mode==="en"?(d.ce?[d.ce]:[]):
+    [d.ce,d.cz].filter(Boolean);
+   if(names.length)return playClipSeq(names,function(){
+    return speakOptionText(d.zh||"",d.en||"");});
+  }
+  return speakOptionText(d.zh||"",d.en||"");
+ });
+}
+function maybeSpeakOption(e,userMove){
+ var d=userMove?optionSpeechData(e):null;
+ if(!d||e.classList.contains("correct")||
+    e.classList.contains("wrong")){
+  cancelPendingOptionSpeech();return;
+ }
+ cancelPendingOptionSpeech();
+ pendingOptionEl=e;
  var seq=screenSeq;
  optSpeakTimer=setTimeout(function(){
-  if(focusedEl!==e||seq!==screenSeq||overlayActive())return;
-  if(e.classList.contains("correct")||e.classList.contains("wrong"))return;
-  var mode=langMode();
-  if((nz||ne)&&typeof narrate==="function"){
-   try{narrate(nz?JSON.parse(nz):null,ne?JSON.parse(ne):null,zh||"",en||"");
-   return;}catch(err){}
-  }
-  if(cz||ce){
-   var names=mode==="zh"?(cz?[cz]:[]):mode==="en"?(ce?[ce]:[]):
-    [ce,cz].filter(Boolean);
-   if(names.length){playClipSeq(names,function(){
-     return speakMode(zh||"",en||"");});return;}
-  }
-  if(zh||en)speakMode(zh||en,en||zh);
+  optSpeakTimer=null;
+  (function attempt(){
+   if(pendingOptionEl!==e||focusedEl!==e||seq!==screenSeq||
+      overlayActive()||e.classList.contains("correct")||
+      e.classList.contains("wrong")){
+    if(pendingOptionEl===e)pendingOptionEl=null;
+    return;
+   }
+   if(protectedAudioCount>0||Date.now()<optionSpeechHoldUntil){
+    waitForQuestionAudio().then(attempt);return;
+   }
+   pendingOptionEl=null;
+   speakOptionNow(e,d);
+  })();
  },380);
 }
 function setOptionSpeech(btn,zh,en,clipZh,clipEn){
@@ -799,6 +931,14 @@ function setOptionSpeech(btn,zh,en,clipZh,clipEn){
  if(en)btn.dataset.optEn=en;
  if(clipZh)btn.dataset.optClipZh=clipZh;
  if(clipEn)btn.dataset.optClipEn=clipEn;
+ return btn;
+}
+/* English-only option speech (phonics picture words), spoken in every
+   language mode; clipEn is used only when the caller knows it exists. */
+function setOptionSpeechEn(btn,en,clipEn){
+ if(en)btn.dataset.optEn=en;
+ if(clipEn)btn.dataset.optClipEn=clipEn;
+ btn.dataset.optEnOnly="1";
  return btn;
 }
 function setOptionNarr(btn,partsZh,partsEn,sayZh,sayEn){
@@ -831,6 +971,10 @@ function parentGateCheck(onOk){
 }
 function showScreen(id,builder){
  stopSpeak();
+ /* Question audio typically starts ~450-500ms after a screen builds;
+    hold option speech past that so it queues behind the question. */
+ optionSpeechHoldUntil=Date.now()+850;
+ cancelPendingOptionSpeech();
  if(typeof cancelAutoTurn==="function"){cancelAutoTurn();readerAdvanceFn=null;}
  var app=$("#app");app.innerHTML="";
  var scr=el("div","screen active");scr.id="screen-"+id;
@@ -861,11 +1005,13 @@ function goBack(){
 }
 window.__handleBack=function(){return goBack();};
 var focusedEl=null;
-function setFocus(e){
+/* userMove is true only for D-pad (moveFocus) and touch/click focus;
+   every programmatic setFocus (initial selection etc.) stays silent. */
+function setFocus(e,userMove){
  if(!e)return;
  if(focusedEl)focusedEl.classList.remove("focused");
  focusedEl=e;e.classList.add("focused");
- if(typeof maybeSpeakOption==="function")maybeSpeakOption(e);
+ if(typeof maybeSpeakOption==="function")maybeSpeakOption(e,!!userMove);
  try{e.focus({preventScroll:true});}catch(err){try{e.focus();}catch(e2){}}
 }
 function focusables(){
@@ -876,7 +1022,7 @@ function focusables(){
 }
 function moveFocus(dir){
  var items=focusables();if(!items.length)return;
- if(!focusedEl||items.indexOf(focusedEl)<0){setFocus(items[0]);return;}
+ if(!focusedEl||items.indexOf(focusedEl)<0){setFocus(items[0],true);return;}
  var r=focusedEl.getBoundingClientRect();
  var cx=r.left+r.width/2,cy=r.top+r.height/2;
  var best=null,bestScore=1e18;
@@ -893,7 +1039,7 @@ function moveFocus(dir){
   var score=primary+secondary*2.2;
   if(score<bestScore){bestScore=score;best=e;}
  });
- if(best){setFocus(best);sndMove();}
+ if(best){setFocus(best,true);sndMove();}
 }
 document.addEventListener("keydown",function(ev){
  var k=ev.key;
@@ -910,11 +1056,14 @@ document.addEventListener("keydown",function(ev){
 });
 document.addEventListener("click",function(ev){
  ac();
+ /* Narration started by a click (replay, answer feedback, read-to-me)
+    is protected question audio, never option speech. */
+ optionSpeechGen++;inOptionSpeech=0;
  var ovRoot=overlayRoot();
  if(ovRoot&&!ovRoot.contains(ev.target)){ev.preventDefault();ev.stopPropagation();return;}
  var t=ev.target;
  while(t&&!(t.classList&&t.classList.contains("focusable")))t=t.parentNode;
- if(t)setFocus(t);
+ if(t)setFocus(t,true); /* touch movement */
 },true);
 function makeBtn(label,cls,onClick){
  var b=el("button","btn focusable "+(cls||""),label);

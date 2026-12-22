@@ -1,0 +1,1 @@
+{"description":"儿童学习乐园 - kids learning Android TV app (DOM tests only; APK built by build.sh)","devDependencies":{"jsdom":"24.1.3"},"engines":{"node":">=18"},"name":"kids-tv-learning","private":true,"scripts":{"test":"node tests/dom-test.js"},"version":"2.2.0"}

@@ -30,7 +30,11 @@ var CVC_WORDS=[
  ["win","🏆"],["yam","🍠"],["zip","🤐"],["zoo","🦁"],
  ["sat","🪑"],["pat","👋"],["sap","🌳"]
 ];
-var TRICKY_WORDS=["the","to","I","no","go","into","he","she","we","me","be","was"];
+/* is/has/his/as (v2.2): final s says /z/, so they are taught as tricky
+   words, never sounded out with /s/. Clips: tricky-is/-has/-his/-as
+   (TTS fallback until generated). */
+var TRICKY_WORDS=["the","to","I","no","go","into","he","she","we","me","be","was",
+ "is","has","his","as"];
 /* Phase 4 blending: CCVC / CVCC words built from consonant clusters. */
 var PHASE4_WORDS=[
  ["stop","🛑"],["step","👣"],["trip","🧳"],["trap","🪤"],["flag","🚩"],["flat","🏠"],
@@ -223,14 +227,32 @@ function playBlendUnits(units,word,chips){
 
 /* ---- unlock by set (v2.1): only current + previous sets are offered
    in Listen/Blend/Adventure. A set is "mastered" when >=70% of its
-   sounds have >=2 first-try correct answers; the next set then opens.
+   sounds are mastered (>=2 first-try correct and >=70% accuracy,
+   Listen+Blending combined); the next set then opens.
    Parent override in parent area. Migration: a child who already has
    sound progress keeps every set up to the highest one attempted. */
+/* Combined evidence for one sound (v2.2): Listen & Choose attempts
+   (sound:<g>) plus Blending attempts (word:<w>) for every blend word
+   containing this grapheme as a unit. Adventure Listen/Blend record
+   the same keys, so they count too. Mastery (isMastered in
+   adventure.js, shared with the parent summary): >=2 first-try
+   correct AND >=70% first-try accuracy on the combined stats. */
+function soundMasteryStats(grapheme){
+ var a=0,c=0;
+ function add(st){if(st){a+=st.a;c+=st.c;}}
+ if(typeof itemStats!=="function")return null;
+ add(itemStats("sound:"+grapheme));
+ CVC_WORDS.concat(PHASE4_WORDS).forEach(function(w){
+  if(blendUnits(w[0]).indexOf(grapheme)>=0)
+   add(itemStats("word:"+w[0]));
+ });
+ return a?{a:a,c:c,acc:c/a}:null;
+}
 function setMastered(i){
  var sounds=SOUND_SETS[i].sounds,got=0;
  sounds.forEach(function(x){
-  var st=(typeof itemStats==="function")?itemStats("sound:"+x[0]):null;
-  if(st&&st.c>=2)got++;
+  var st=soundMasteryStats(x[0]);
+  if(st&&st.c>=2&&st.acc>=0.7)got++;
  });
  return got>=Math.ceil(sounds.length*0.7);
 }
@@ -286,7 +308,7 @@ function buildPhonicsMenu(scr){
      return;
     }
     go("blend4",function(s){buildBlendGame(s,0,0,PHASE4_WORDS,"phonics-blend4","🚀 "+L("Phase 4 拼读","Phase 4 Blending"));});}],
-  ["📖","读句子","Read Sentences",SENTENCES.length+" 个可拼读短句",SENTENCES.length+" decodable sentences","#65a30d",function(){go("sentences",function(s){buildSentences(s,0);});}]
+  ["📖","读句子","Read Sentences",availableSentences().length+" 个可拼读短句",availableSentences().length+" decodable sentences","#65a30d",function(){go("sentences",function(s){buildSentences(s,0);});}]
  ];
  tiles.forEach(function(t){
   var b=el("button","menu-tile focusable");
@@ -473,6 +495,7 @@ function buildListenGame(scr,round,score){
  options.forEach(function(o){
   var b=el("button","option focusable");
   b.innerHTML='<span style="font-size:4.4vw">'+o[3]+'</span><span class="sub">'+esc(o[2])+"</span>";
+  setListenPictureSpeech(b,o[2]);
   b.addEventListener("click",function(){
    if(answered)return;
    if(!tried){tried=true;recordResult("sound:"+target[0],o[0]===target[0]);}
@@ -520,21 +543,57 @@ SENTENCES.forEach(function(item){
 });
 ["mat","pond","snail","stamp","train","queen","night","moon","bee","tree",
  "song","sing","ring","duck","ship","frog","crab","sand","flag","pink",
- "milk","clap","jump","swim","has","see","can","sat","big","hot","red",
+ "milk","clap","jump","swim","see","can","sat","big","hot","red",
  "ten","six"].forEach(function(w){DECODABLE_WORDS[w]=true;});
 function wordClipKnown(w){
  return CVC_WORDS.concat(PHASE4_WORDS).some(function(x){return x[0]===w;});
+}
+/* Listen picture read-aloud (v2.2): focusing a picture speaks that
+   picture's own word name (bundled word-<word> clip when one exists,
+   online/device TTS otherwise), in English in every language mode.
+   Every option speaks its own name, so it never reveals the answer;
+   core gating speaks it only on user movement, after the target
+   sound. Used by Listen & Choose and Adventure Listen. */
+function setListenPictureSpeech(btn,word){
+ if(typeof setOptionSpeechEn!=="function")return btn;
+ return setOptionSpeechEn(btn,word,
+  wordClipKnown(word)?"word-"+word:null);
+}
+/* Final-s voicing (v2.2): pens/eggs/runs/hugs say /z/, taps/hops say
+   /s/. Sounding out must never use pure-s for a /z/ ending. Explicit
+   units for the sentence words; otherwise a decodable stem + s takes
+   /z/ after a voiced sound or vowel, /s/ after a voiceless sound.
+   is/has/his/as/was are tricky words and never reach here. */
+var Z_FINAL_S_UNITS={"pens":["p","e","n","z"],"eggs":["e","g","z"]};
+var VOICED_UNITS=["b","d","g","v","z","zz","m","n","ng","l","ll","r",
+ "a","e","i","o","u","ai","ee","oa","oo","ow","oi","igh","ar","or",
+ "ur","er","ear","air","ure"];
+function wordSoundUnits(w){
+ if(Z_FINAL_S_UNITS[w])return Z_FINAL_S_UNITS[w].slice();
+ var units=blendUnits(w);
+ if(w.length>2&&w.charAt(w.length-1)==="s"&&
+    w.slice(-2)!=="ss"&&units[units.length-1]==="s"){
+  var stem=w.slice(0,-1);
+  if(DECODABLE_WORDS[w]||DECODABLE_WORDS[stem]){
+   /* only a suffix -s voices (runs); a stem-final s stays /s/ (bus) */
+   var prev=units[units.length-2];
+   if(DECODABLE_WORDS[stem]&&VOICED_UNITS.indexOf(prev)>=0)
+    units[units.length-1]="z";
+   return units;
+  }
+ }
+ return DECODABLE_WORDS[w]?units:null;
 }
 function soundOutWord(word,chips){
  var w=String(word||"").toLowerCase().replace(/[^a-z'-]/g,"");
  if(!w)return Promise.resolve(false);
  if(TRICKY_WORDS.some(function(x){return x.toLowerCase()===w;}))
   return playClip("tricky-"+w,w+". "+w);
- if(!DECODABLE_WORDS[w]){
+ var units=wordSoundUnits(w);
+ if(!units){
   if(wordClipKnown(w))return playClip("word-"+w,w+".");
   return speak(w,"en");
  }
- var units=blendUnits(w);
  var token=++blendPlayToken;
  var seq=Promise.resolve(true);
  units.forEach(function(u,i){
@@ -554,13 +613,54 @@ function soundOutWord(word,chips){
 }
 function speakWord(word){return soundOutWord(word);}
 var sentenceToken=0;
-function buildSentences(scr,idx){
- idx=((idx%SENTENCES.length)+SENTENCES.length)%SENTENCES.length;
- var item=SENTENCES[idx],text=item[0];
+/* Decodable sentences filtered to unlocked sounds (v2.2): a sentence
+   is offered only when every grapheme it needs is on an unlocked
+   island (tricky words exempt; pens/eggs need the z sound for their
+   final /z/). Parent unlock-all overrides the filter. The original
+   SENTENCES index is kept for sentence-<idx> clips and records. */
+function sentenceRequiredSounds(text){
+ var req={};
+ text.replace(/\.$/,"").split(" ").forEach(function(raw){
+  var w=raw.toLowerCase();
+  if(TRICKY_WORDS.some(function(x){return x.toLowerCase()===w;}))return;
+  (wordSoundUnits(w)||blendUnits(w)).forEach(function(u){
+   req[u==="gg"?"g":u]=true;
+  });
+ });
+ return Object.keys(req);
+}
+function availableSentences(){
+ var unlocked={},all=phonicsUnlockAll();
+ unlockedSounds().forEach(function(x){unlocked[x[0]]=true;});
+ var out=[];
+ SENTENCES.forEach(function(item,idx){
+  if(all||sentenceRequiredSounds(item[0]).every(function(g){
+       return unlocked[g];}))
+   out.push({item:item,idx:idx});
+ });
+ return out;
+}
+function buildSentences(scr,pos){
+ var avail=availableSentences();
  topBar(scr,"📖 "+L("读句子","Read Sentences"));
+ if(!avail.length){
+  var locked=el("div","center grow");
+  locked.innerHTML='<div class="big-emoji">🏝️🔒</div><div class="question">'+
+   LB("先点亮发音小岛，就能读句子啦！",
+      "Light up the sound islands first, then sentences open!")+"</div>";
+  var lrow=el("div","row");lrow.style.justifyContent="center";
+  lrow.appendChild(makeBtn("🃏 "+L("去看发音卡","Sound Cards"),"green",
+   function(){go("sounds",buildSoundCards);}));
+  lrow.appendChild(makeBtn("⬅ "+L("返回","Back"),"ghost",
+   function(){goBack();}));
+  locked.appendChild(lrow);scr.appendChild(locked);
+  return;
+ }
+ pos=((pos%avail.length)+avail.length)%avail.length;
+ var idx=avail[pos].idx,item=avail[pos].item,text=item[0];
  scr.appendChild(el("div","progress-dots",
-  L("第 "+(idx+1)+" / "+SENTENCES.length+" 句",
-    "Sentence "+(idx+1)+" of "+SENTENCES.length)));
+  L("第 "+(pos+1)+" / "+avail.length+" 句",
+    "Sentence "+(pos+1)+" of "+avail.length)));
  var wrap=el("div","center grow");
  wrap.appendChild(el("div","page-emoji",item[1]));
  var line=el("div","question");line.id="sentence-line";
@@ -602,7 +702,7 @@ function buildSentences(scr,idx){
  }
  var row=el("div","row");row.style.justifyContent="center";
  row.appendChild(makeBtn("⬅ "+L("上一句","Previous"),"blue small",function(){
-  sentenceToken++;showScreen("sentences",function(s){buildSentences(s,idx-1);});
+  sentenceToken++;showScreen("sentences",function(s){buildSentences(s,pos-1);});
  }));
  row.appendChild(makeBtn("🔊 "+L("读给我听","Read to me"),"purple small",readSentence));
  var readItBtn=makeBtn("⭐ "+L("我读完啦！","I read it!"),"pink small",function(){
@@ -626,7 +726,7 @@ function buildSentences(scr,idx){
  readItBtn.id="sentence-read-it";
  row.appendChild(readItBtn);
  row.appendChild(makeBtn(L("下一句","Next")+" ➡","green small",function(){
-  sentenceToken++;showScreen("sentences",function(s){buildSentences(s,idx+1);});
+  sentenceToken++;showScreen("sentences",function(s){buildSentences(s,pos+1);});
  }));
  scr.appendChild(row);
  /* v2.1: no auto-read. The child tries first; "Read to me" is help,

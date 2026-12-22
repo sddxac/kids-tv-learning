@@ -123,8 +123,10 @@ function readWhyCard(idx){
   /* fallback only if bundled clip fails: online/device TTS per mode */
   if(langMode()==="zh")return speakRaw(card[2]+" "+card[3],"zh");
   if(langMode()==="en")return speakRaw(card[5]+" "+card[6],"en");
-  return speakRaw(card[5]+" "+card[6],"en").then(function(){
-   return speakRaw(card[2]+" "+card[3],"zh",speechToken);});
+  var first=speakRaw(card[5]+" "+card[6],"en"),tok=speechToken;
+  return first.then(function(){
+   if(tok!==speechToken)return false;
+   return speakRaw(card[2]+" "+card[3],"zh",tok);});
  }).then(function(ok){
   /* v1.8: listening to the end earns 1 star per card per day. */
   if(ok)awardWhyStar(idx);
@@ -267,6 +269,22 @@ function allTopics(){
  });
  return out;
 }
+/* Explore bundled-audio index (v2.2) — DETERMINISTIC, audio generation
+   must use exactly this order: exploreTopicsFlat() is EXPLORE_TOPICS
+   flattened category by category in declaration order (animals 40,
+   plants 15, sky/earth 20, body 8, transport 12, food 10, places 10,
+   music/sport 8, technology 8, weather/seasons 8 = 139 topics),
+   topics in array order within each category. idx is 0-based:
+   0=大熊猫, 39=螃蟹, 40=向日葵, 138=风. Clips are
+   explore-<idx>-en.mp3 / explore-<idx>-zh.mp3, each reading
+   "<fun fact> <think question>" in that language (title shown on screen). */
+function exploreTopicsFlat(){return allTopics();}
+function exploreTopicIndex(title){
+ var flat=exploreTopicsFlat();
+ for(var i=0;i<flat.length;i++)
+  if(flat[i].title===title)return i;
+ return -1;
+}
 function buildExploreCats(scr){
  topBar(scr,"🌍 "+L("探索世界","Explore the World"));
  scr.appendChild(el("p","subtitle",LB("选一个类别，看看世界上有趣的东西！（内容来自维基百科，建议家长陪读）",
@@ -387,20 +405,35 @@ function buildExploreTopic(scr,title){
    var seq=langs.filter(function(l){return wikiTexts[l];});
    if(!seq.length)return;
    var first=seq[0];
-   speak((first==="en"?(EXPLORE_EN[title]||title):title)+". "+
-    wikiTexts[first],first).then(function(){
-     if(seq.length>1&&currentScreen==="explore-topic")
-      speakRaw(title+"。"+wikiTexts[seq[1]],seq[1],speechToken);
+   var wikiFirst=speak((first==="en"?(EXPLORE_EN[title]||title):title)+". "+
+    wikiTexts[first],first),wikiTok=speechToken;
+   wikiFirst.then(function(){
+     if(seq.length>1&&currentScreen==="explore-topic"&&
+        wikiTok===speechToken)
+      speakRaw(title+"。"+wikiTexts[seq[1]],seq[1],wikiTok);
     });
    return;
   }
   var zh=title+"。"+factText.zh+" "+thinkText.zh;
   var en=(EXPLORE_EN[title]||title)+". "+factText.en+" "+thinkText.en;
-  if(mode==="zh")speak(zh,"zh");
-  else if(mode==="en")speak(en,"en");
-  else speak(en,"en").then(function(){
-   if(currentScreen==="explore-topic")speakRaw(zh,"zh",speechToken);
-  });
+  var idx=exploreTopicIndex(title);
+  function readLang(lang){
+   var text=(lang==="zh")?zh:en;
+   if(idx<0)return speak(text,lang);
+   return playClip("explore-"+idx+"-"+lang,function(){
+    /* clip missing/failed: online TTS, then device voice */
+    return speakRaw(text,lang);
+   });
+  }
+  if(mode==="zh")readLang("zh");
+  else if(mode==="en")readLang("en");
+  else{
+   var enRead=readLang("en"),enTok=clipToken;
+   enRead.then(function(){
+    if(currentScreen==="explore-topic"&&enTok===clipToken)
+     readLang("zh");
+   });
+  }
  }
  var row=el("div","row");row.style.justifyContent="center";
  row.style.marginTop="2vh";

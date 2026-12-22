@@ -29,7 +29,7 @@ setTimeout(async () => {
     ['sounds', w.buildSoundCards, '.sound-card', 4],
     ['maths', w.buildMathsMenu, '.menu-tile', 14],
     ['thinking', w.buildThinkingMenu, '.menu-tile', null],
-    ['books', w.buildBooksMenu, '.book-card', 5],
+    ['books', w.buildBooksMenu, '.book-card', 13],
     ['why', w.buildWhyMenu, '.why-card', 8],
     ['stickers', w.buildStickers, '.sound-card', 30],
     ['explore-cats', w.buildExploreCats, '.menu-tile', 10]
@@ -371,13 +371,15 @@ setTimeout(async () => {
   assert('explore read button exists', !!readBtn);
   ocalls.length = 0;
   readBtn.click();
-  const expEn = ocalls.find(c => c[0] === 'speakOnline');
-  assert('explore EN via speakOnline', !!expEn && expEn[2] === 'en');
-  w.__onlineTtsDone(expEn[3], true);
+  const expEn = ocalls.find(c => c[0] === 'playClips');
+  assert('explore EN via bundled clip explore-0-en', !!expEn &&
+    JSON.parse(expEn[1]).includes('explore-0-en'));
+  w.__clipSeqDone(expEn[2], true);
   await new Promise(r => setTimeout(r, 100));
-  const expZh = ocalls.filter(c => c[0] === 'speakOnline')[1];
-  assert('explore ZH chained via speakOnline', !!expZh && expZh[2] === 'zh');
-  if (expZh) w.__onlineTtsDone(expZh[3], true);
+  const expZh = ocalls.filter(c => c[0] === 'playClips')[1];
+  assert('explore ZH chained via bundled clip explore-0-zh', !!expZh &&
+    JSON.parse(expZh[1]).includes('explore-0-zh'));
+  if (expZh) w.__clipSeqDone(expZh[2], true);
   assert('explore no device-TTS primary',
     !ocalls.some(c => c[0] === 'deviceSpeak'));
   // parent area rate selector renders 3 focusable options, selected=normal
@@ -888,7 +890,7 @@ setTimeout(async () => {
   assert('v2 why quiz correct after wrong = no first-try star',
     w.progress.stars === starsQ);
   // book quiz + tap words
-  assert('v2.1 book quiz data 5 books x3 questions x3 options', w.BOOK_QUIZ.length === 5 &&
+  assert('v2.2 book quiz data 13 books x3 questions x3 options', w.BOOK_QUIZ.length === 13 &&
     w.BOOK_QUIZ.every(book => book.length === 3 && book.every(q =>
       q[2].length === 3 && q[2].filter(o => o[3]).length === 1)));
   w.showScreen('reader-offline', s2 => w.buildOfflineReader(s2, 0, 0, false));
@@ -956,6 +958,7 @@ setTimeout(async () => {
       sen[0].replace(/\.$/,'').split(' ').every(decodable) &&
       fs.existsSync(audioDir + 'sentence-' + i + '.mp3') &&
       fs.statSync(audioDir + 'sentence-' + i + '.mp3').size > 1000));
+  w.store.set('ktv-unlock-all', true);
   w.showScreen('sentences', s2 => w.buildSentences(s2, 0));
   assert('v2 sentences screen word chips',
     d.querySelectorAll('.sentence-word').length >= 5);
@@ -1139,6 +1142,7 @@ setTimeout(async () => {
   // active reading: no auto-read star, I-read-it once/day
   w.progress.sentenceDays = {date:'', items:[]};
   const starsSent = w.progress.stars;
+  w.store.set('ktv-unlock-all', true);
   w.showScreen('sentences', s2 => w.buildSentences(s2, 0));
   await wait(900);
   assert('v2.1 sentences no auto-read star',
@@ -1180,6 +1184,140 @@ setTimeout(async () => {
     seenQ.add(d.querySelector('.question').textContent);
   }
   assert('v2.1 book quiz rotates questions', seenQ.size >= 2);
+
+
+  // ---- v2.2 read-aloud + phonics + books ----
+  // option speech: programmatic focus silent, user move speaks after debounce
+  w.setLangMode('both');
+  w.showScreen('why-quiz-test', scr => {
+    const b1 = w.makeBtn('蓝光被空气散射', 'blue', () => {});
+    w.setOptionSpeech(b1, '蓝光被空气散射', 'Blue light is scattered by the air',
+      'whyquiz-0-a-zh', 'whyquiz-0-a-en');
+    const b2 = w.makeBtn('天空是蓝色的颜料', 'green', () => {});
+    w.setOptionSpeech(b2, '天空是蓝色的颜料', 'The sky is blue paint',
+      'whyquiz-0-b-zh', 'whyquiz-0-b-en');
+    scr.appendChild(b1); scr.appendChild(b2);
+    w.setFocus(b1); // programmatic: must stay silent
+  });
+  ocalls.length = 0;
+  await wait(600);
+  assert('v2.2 programmatic focus option speech silent',
+    !ocalls.some(c => c[0] === 'playClips' || c[0] === 'speakOnline'));
+  const optBtns = [...d.querySelectorAll('.btn')];
+  w.setFocus(optBtns[1], true); // user move
+  await wait(600);
+  assert('v2.2 user-move option speech plays clips EN+ZH',
+    ocalls.some(c => c[0] === 'playClips' &&
+      JSON.parse(c[1]).includes('whyquiz-0-b-en') &&
+      JSON.parse(c[1]).includes('whyquiz-0-b-zh')));
+  // label split: no setOptionSpeech(b,label,label) left in thinking/adventure
+  for (const f of ['thinking.js', 'adventure.js']) {
+    const src2 = fs.readFileSync(www + f, 'utf8');
+    assert('v2.2 ' + f + ' no label,label option speech',
+      !src2.includes('setOptionSpeech(b,label,label)'));
+  }
+  // num100 options silent: build maths num100 question, options carry no speech data
+  w.showScreen('maths-q', scr => w.buildMathsGame(scr, 'num100', 0, 0));
+  const numOpts = [...d.querySelectorAll('.option,.btn')];
+  assert('v2.2 num100 options have no option speech',
+    numOpts.every(b => !b.dataset.optZh && !b.dataset.optEn &&
+      !b.dataset.optClipZh && !b.dataset.optNarrZh));
+  // explore clips exist for all 139 topics EN+ZH
+  const audioDir22 = www + 'audio/';
+  let exploreOk = true;
+  for (let i = 0; i < 139; i++) {
+    for (const l of ['en', 'zh']) {
+      const fp = audioDir22 + 'explore-' + i + '-' + l + '.mp3';
+      if (!fs.existsSync(fp) || fs.statSync(fp).size < 1000) exploreOk = false;
+    }
+  }
+  assert('v2.2 explore clips 278 exist >1KB', exploreOk);
+  assert('v2.2 explore index 0=panda 138=wind',
+    w.exploreTopicIndex('大熊猫') === 0 && w.exploreTopicIndex('风') === 138);
+  // island mastery: blending counts + accuracy rule
+  w.store.set('ktv-unlock-all', false);
+  w.progress.played.items = {};
+  // word:sat units s,a,t ; give s evidence only via blending words
+  w.progress.played.items['word:sat'] = {a: 3, c: 3};
+  const sStats = w.soundMasteryStats('s');
+  assert('v2.2 blending counts toward island mastery',
+    !!sStats && sStats.c >= 3 && sStats.acc >= 0.7);
+  w.progress.played.items['sound:s'] = {a: 10, c: 2};
+  const sStats2 = w.soundMasteryStats('s');
+  assert('v2.2 mastery accuracy rule blocks lucky guesses',
+    sStats2.acc < 0.7);
+  // sentences filtered to unlocked sounds
+  w.progress.played.items = {};
+  w.store.set('ktv-phonics-migrated', 1);
+  const avail1 = w.availableSentences();
+  assert('v2.2 sentences filtered when only set1 unlocked',
+    avail1.length < w.SENTENCES.length || w.unlockedSetCount() > 1);
+  w.store.set('ktv-unlock-all', true);
+  assert('v2.2 unlock-all gives all sentences',
+    w.availableSentences().length === w.SENTENCES.length);
+  w.store.set('ktv-unlock-all', false);
+  // tricky /z/ words
+  assert('v2.2 is/has/his/as are tricky words',
+    ['is','has','his','as'].every(x => w.TRICKY_WORDS.includes(x)));
+  for (const x of ['is','has','his','as']) {
+    assert('v2.2 tricky clip exists ' + x,
+      fs.existsSync(audioDir22 + 'tricky-' + x + '.mp3'));
+  }
+  // decodable books: 13 total, new 8 levels + clips + quiz
+  assert('v2.2 offline books = 13', w.OFFLINE_BOOKS.length === 13);
+  const newBooks = w.OFFLINE_BOOKS.slice(5);
+  assert('v2.2 decodable book levels 2/3/3',
+    newBooks.filter(b => b.level === 'set12').length === 2 &&
+    newBooks.filter(b => b.level === 'phase2').length === 3 &&
+    newBooks.filter(b => b.level === 'phase3').length === 3);
+  let bookClipsOk = true;
+  for (let bi = 5; bi < 13; bi++) for (let pi = 0; pi < 6; pi++)
+    for (const l of ['en','zh']) {
+      const fp = audioDir22 + 'book-' + bi + '-' + pi + '-' + l + '.mp3';
+      if (!fs.existsSync(fp) || fs.statSync(fp).size < 1000) bookClipsOk = false;
+    }
+  assert('v2.2 decodable book clips 96 exist', bookClipsOk);
+  assert('v2.2 decodable books quiz 3 each',
+    newBooks.every((b, i) => (w.BOOK_QUIZ[5 + i] || []).length === 3));
+  // grapheme coverage per level (DP segmentation)
+  const LEVEL_G = {
+    set12: 's a t p i n m d'.split(' '),
+    phase2: 's a t p i n m d g o c k ck e u r h b f ff l ll ss'.split(' '),
+    phase3: ('s a t p i n m d g o c k ck e u r h b f ff l ll ss ' +
+      'j v w x y z zz qu ch sh th ng ai ee igh oa oo ar or ur ow oi ear air ure er').split(' ')
+  };
+  const TRICKY_OK22 = new Set(w.TRICKY_WORDS.map(x => x.toLowerCase()));
+  function decodable22(word, graphemes) {
+    word = word.toLowerCase().replace(/[^a-z]/g, '');
+    if (!word || TRICKY_OK22.has(word)) return true;
+    const dp = [true];
+    for (let i = 1; i <= word.length; i++) {
+      dp[i] = graphemes.some(g => i >= g.length && dp[i - g.length] &&
+        word.slice(i - g.length, i) === g);
+    }
+    return !!dp[word.length];
+  }
+  let graphemeOk = true, badWord = '';
+  newBooks.forEach(b => {
+    const texts = [b.title].concat(b.pages.map(pg => pg[1]));
+    texts.forEach(t => t.split(/\s+/).forEach(wd => {
+      if (!decodable22(wd, LEVEL_G[b.level])) { graphemeOk = false; badWord = wd; }
+    }));
+  });
+  assert('v2.2 decodable books grapheme coverage ' + badWord, graphemeOk);
+  // native hardening static checks
+  const javaSrc = fs.readFileSync(path.join(__dirname, '..',
+    'app/src/main/java/com/kidstv/learning/MainActivity.java'), 'utf8');
+  assert('v2.2 webview file access hardened',
+    javaSrc.includes('setAllowFileAccessFromFileURLs(false)') &&
+    javaSrc.includes('setAllowUniversalAccessFromFileURLs(false)') &&
+    javaSrc.includes('MIXED_CONTENT_NEVER_ALLOW'));
+  assert('v2.2 redirect allowlist manual handling',
+    javaSrc.includes('setInstanceFollowRedirects(false)'));
+  assert('v2.2 epub caps + zip-slip',
+    /MAX.*ENTR|entries/i.test(javaSrc) && javaSrc.includes('getCanonicalPath'));
+  assert('v2.2 online TTS race token',
+    /onlineGen/.test(javaSrc));
 
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {

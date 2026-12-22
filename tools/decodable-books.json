@@ -1,0 +1,290 @@
+[
+ {
+  "titleEn": "Sam sat",
+  "level": "set12",
+  "pages": [
+   [
+    "🪑",
+    "Sam sat at a mat.",
+    "山姆坐在垫子旁。"
+   ],
+   [
+    "👦",
+    "Dan sat at a mat.",
+    "丹坐在垫子旁。"
+   ],
+   [
+    "🐜",
+    "An ant sat at a mat.",
+    "一只蚂蚁坐在垫子旁。"
+   ],
+   [
+    "👧",
+    "Pam sat at a mat.",
+    "帕姆坐在垫子旁。"
+   ],
+   [
+    "🧒",
+    "Tim sat at a mat.",
+    "蒂姆坐在垫子旁。"
+   ],
+   [
+    "😴",
+    "Nap, nap, nap!",
+    "睡午觉啦，睡午觉啦！"
+   ]
+  ]
+ },
+ {
+  "titleEn": "Tim taps",
+  "level": "set12",
+  "pages": [
+   [
+    "🧒",
+    "I am Tim.",
+    "我是蒂姆。"
+   ],
+   [
+    "🥫",
+    "I tap a tin.",
+    "我敲一敲罐子。"
+   ],
+   [
+    "🍳",
+    "I tap a pan.",
+    "我敲一敲平底锅。"
+   ],
+   [
+    "🧘",
+    "I pat a mat.",
+    "我拍一拍垫子。"
+   ],
+   [
+    "👦",
+    "Dan taps a tin.",
+    "丹敲一敲罐子。"
+   ],
+   [
+    "🥁",
+    "Tap, tap, tap!",
+    "敲，敲，敲！"
+   ]
+  ]
+ },
+ {
+  "titleEn": "Tom and a duck",
+  "level": "phase2",
+  "pages": [
+   [
+    "🦆",
+    "Tom has a duck.",
+    "汤姆有一只鸭子。"
+   ],
+   [
+    "🦆🟤",
+    "The duck is in mud.",
+    "鸭子在泥里。"
+   ],
+   [
+    "🦆💨",
+    "The duck runs.",
+    "鸭子跑起来。"
+   ],
+   [
+    "🏃",
+    "Tom runs.",
+    "汤姆也跑起来。"
+   ],
+   [
+    "🦆🛁",
+    "The duck hops into a tub.",
+    "鸭子跳进浴盆里。"
+   ],
+   [
+    "😅🟤",
+    "Tom is in mud.",
+    "汤姆也在泥里。"
+   ]
+  ]
+ },
+ {
+  "titleEn": "Ned and a bug",
+  "level": "phase2",
+  "pages": [
+   [
+    "🍞",
+    "Ned has a bun.",
+    "内德有一个小面包。"
+   ],
+   [
+    "🥤",
+    "Ned has a cup.",
+    "内德有一个杯子。"
+   ],
+   [
+    "🐛🥤",
+    "A bug is in the cup.",
+    "一只虫子在杯子里。"
+   ],
+   [
+    "😠",
+    "Ned is mad.",
+    "内德生气了。"
+   ],
+   [
+    "🐛💨",
+    "The bug runs.",
+    "虫子跑掉啦。"
+   ],
+   [
+    "🤗",
+    "Mum hugs Ned.",
+    "妈妈抱抱内德。"
+   ]
+  ]
+ },
+ {
+  "titleEn": "A red sock",
+  "level": "phase2",
+  "pages": [
+   [
+    "🧦",
+    "Kit has a red sock.",
+    "基特有一只红袜子。"
+   ],
+   [
+    "🦆",
+    "A duck tugs the sock.",
+    "一只鸭子拉住袜子。"
+   ],
+   [
+    "🧒",
+    "Kit tugs the sock.",
+    "基特也拉住袜子。"
+   ],
+   [
+    "🧦",
+    "Tug, tug, tug!",
+    "拉呀，拉呀，拉！"
+   ],
+   [
+    "🦆🧦",
+    "The duck runs.",
+    "鸭子跑起来。"
+   ],
+   [
+    "😊",
+    "Kit has a sock. The duck has a sock.",
+    "基特有一只袜子，鸭子也有一只袜子。"
+   ]
+  ]
+ },
+ {
+  "titleEn": "A snail in the rain",
+  "level": "phase3",
+  "pages": [
+   [
+    "🐌🌧️",
+    "A snail is in the rain.",
+    "一只蜗牛在雨里。"
+   ],
+   [
+    "🐌🌳",
+    "The snail is on a tree.",
+    "蜗牛在树上。"
+   ],
+   [
+    "🐝",
+    "I see a bee.",
+    "我看见一只蜜蜂。"
+   ],
+   [
+    "🌳🐝",
+    "The bee is in a tree.",
+    "蜜蜂在树上。"
+   ],
+   [
+    "☀️",
+    "No rain!",
+    "雨停啦！"
+   ],
+   [
+    "🐌🎵🐝",
+    "The snail and the bee sing.",
+    "蜗牛和蜜蜂一起唱歌。"
+   ]
+  ]
+ },
+ {
+  "titleEn": "Jack and a boat",
+  "level": "phase3",
+  "pages": [
+   [
+    "⛵",
+    "Jack has a boat.",
+    "杰克有一条船。"
+   ],
+   [
+    "🌊⛵",
+    "The boat is on a river.",
+    "船在河上。"
+   ],
+   [
+    "🐠",
+    "Jack sees a fish.",
+    "杰克看见一条鱼。"
+   ],
+   [
+    "🦆",
+    "A duck is in the river.",
+    "一只鸭子在河里。"
+   ],
+   [
+    "🎵",
+    "Jack sings a song.",
+    "杰克唱起歌来。"
+   ],
+   [
+    "🌙🛏️",
+    "The moon is up. Jack is in bed.",
+    "月亮升起来了，杰克上床睡觉啦。"
+   ]
+  ]
+ },
+ {
+  "titleEn": "The queen and a ring",
+  "level": "phase3",
+  "pages": [
+   [
+    "👑💍",
+    "The queen has a ring.",
+    "女王有一枚戒指。"
+   ],
+   [
+    "📦",
+    "The ring is not in a box.",
+    "戒指不在盒子里。"
+   ],
+   [
+    "😢",
+    "The queen is sad.",
+    "女王很难过。"
+   ],
+   [
+    "🐱🪑",
+    "A cat is on a chair.",
+    "一只猫在椅子上。"
+   ],
+   [
+    "💍🪑",
+    "The ring is on the chair!",
+    "戒指在椅子上！"
+   ],
+   [
+    "🤗",
+    "The queen hugs the cat.",
+    "女王抱抱小猫。"
+   ]
+  ]
+ }
+]

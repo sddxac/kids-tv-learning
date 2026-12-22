@@ -36,13 +36,22 @@ function itemStats(key){
  if(!it||!it.a)return null;
  return {a:it.a,c:it.c,acc:it.c/it.a};
 }
+/* Unified mastery rule (v2.2), shared by the island map, adaptive
+   weighting and the parent summary: >=2 first-try correct AND >=70%
+   first-try accuracy. For sounds, Listen and Blending evidence is
+   combined (soundMasteryStats in phonics.js; adventure Listen/Blend
+   record the same sound:/word: keys, so they count too). */
 function isMastered(key){
- var s=itemStats(key);
- return !!(s&&s.c>=3&&s.acc>=0.8);
+ var s=(key&&key.indexOf("sound:")===0&&
+        typeof soundMasteryStats==="function")?
+  soundMasteryStats(key.slice(6)):itemStats(key);
+ return !!(s&&s.c>=2&&s.acc>=0.7);
 }
 /* Weak items come back more often; mastered less; never zero. */
 function weaknessWeight(key){
- var s=itemStats(key);
+ var s=(key&&key.indexOf("sound:")===0&&
+        typeof soundMasteryStats==="function")?
+  soundMasteryStats(key.slice(6)):itemStats(key);
  if(!s)return 2;
  if(isMastered(key))return 0.4;
  return 1+3*(1-s.acc);
@@ -71,9 +80,12 @@ function recordBookRead(){
 }
 function progressSummary(){
  var p=ensurePlayed(),mastered=[],tricky=[];
+ if(typeof ALL_SOUNDS!=="undefined")
+  ALL_SOUNDS.forEach(function(x){
+   if(isMastered("sound:"+x[0]))mastered.push(x[0]);
+  });
  Object.keys(p.items).forEach(function(k){
   var s=itemStats(k); if(!s)return;
-  if(k.indexOf("sound:")===0&&isMastered(k))mastered.push(k.slice(6));
   if(s.a>=3&&s.acc<0.6)tricky.push({key:k,acc:s.acc,a:s.a});
  });
  tricky.sort(function(x,y){return x.acc-y.acc;});
@@ -330,7 +342,7 @@ function adventureNext(correctFirst){
  st.idx++;
  showScreen("adventure",buildAdventure);
 }
-function adventureOptions(body,options,ansValue,onFirst,onCorrect,optNarrFn){
+function adventureOptions(body,options,ansValue,onFirst,onCorrect,optNarrFn,optSpeechFn){
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
  var answered=false,tried=false,firstCorrect=false;
@@ -340,10 +352,11 @@ function adventureOptions(body,options,ansValue,onFirst,onCorrect,optNarrFn){
   var value=isObj?o.value:o;
   var b=el("button","option focusable");
   b.innerHTML=isObj&&o.html?o.html:esc(label);
-  if(optNarrFn){var on3=optNarrFn(value);
+  if(optSpeechFn)optSpeechFn(b,o,value,label);
+  else if(optNarrFn){var on3=optNarrFn(value);
    if(on3)setOptionNarr(b,on3.zh,on3.en,on3.sayZh,on3.sayEn);}
-  else if(typeof label==="string"&&/[A-Za-z\u4e00-\u9fff]/.test(label)&&label.length>1)
-   setOptionSpeech(b,label,label);
+  else if(typeof thinkOptionSpeech==="function")
+   thinkOptionSpeech(b,label,value);
   b.addEventListener("click",function(){
    if(answered)return;
    var correct=String(value)===String(ansValue);
@@ -415,13 +428,17 @@ function adventureListen(body){
   function(){playClip("pure-"+target[0],target[1]+". "+target[1]);}));
  body.appendChild(hear);
  adventureOptions(body,options.map(function(o){
-  return {value:o[0],html:'<span style="font-size:4.4vw">'+o[3]+
+  return {value:o[0],word:o[2],
+   html:'<span style="font-size:4.4vw">'+o[3]+
    '</span><span class="sub">'+esc(o[2])+"</span>"};
  }),target[0],function(correct){
   recordResult("sound:"+target[0],correct);
  },function(){
   playClipSeq(["yes","sound-"+target[0]],
    "Yes! "+target[0]+" is for "+target[2]);
+ },null,function(b,o){
+  if(typeof setListenPictureSpeech==="function")
+   setListenPictureSpeech(b,o.word);
  });
  setTimeout(function(){
   playClip("pure-"+target[0],target[1]+". "+target[1]);

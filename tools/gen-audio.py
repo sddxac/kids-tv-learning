@@ -232,6 +232,34 @@ for i, q in enumerate(WHY_QUIZ):
     jobs[f"whyquiz-{i}-a-en.mp3"] = (q[4], "avocado_v2:paloma", "en_GB")
     jobs[f"whyquiz-{i}-b-en.mp3"] = (q[5], "avocado_v2:paloma", "en_GB")
 
+
+# --- v2.2: explore fact+question bundled clips (139 topics x EN/ZH) ---
+with open(os.path.join(ROOT, "tools/explore-facts.json"), encoding="utf-8") as _f:
+    _explore = _json.load(_f)
+assert len(_explore["order"]) == 139
+for i, title in enumerate(_explore["order"]):
+    zh_fact, zh_q, en_fact, en_q = _explore["facts"][title]
+    jobs[f"explore-{i}-zh.mp3"] = (zh_fact + zh_q, ZH_VOICE, "zh")
+    jobs[f"explore-{i}-en.mp3"] = (en_fact + " " + en_q, "avocado_v2:paloma", "en_GB")
+
+# --- v2.2: 8 decodable books narration (books 5-12, 6 pages, EN/ZH) ---
+with open(os.path.join(ROOT, "tools/decodable-books.json"), encoding="utf-8") as _f:
+    _dbooks = _json.load(_f)
+assert len(_dbooks) == 8
+for bi, book in enumerate(_dbooks):
+    assert len(book["pages"]) == 6
+    for pi, page in enumerate(book["pages"]):
+        jobs[f"book-{bi+5}-{pi}-en.mp3"] = (page[1], "avocado_v2:paloma", "en_GB")
+        jobs[f"book-{bi+5}-{pi}-zh.mp3"] = (page[2], ZH_VOICE, "zh")
+
+# --- v2.2: new tricky words is/has/his/as (s = /z/) ---
+for w in ["is", "has", "his", "as"]:
+    jobs[f"tricky-{w}.mp3"] = (f"{w.capitalize()}. {w.capitalize()}.", "avocado_v2:paloma", "en_GB")
+
+
+jobs["book-5-5-en.mp3"] = ("Everyone is sleepy now. It is time to have a little nap.", "avocado_v2:paloma", "en_GB")
+jobs["book-8-5-en.mp3"] = ("Mum gives Ned a hug.", "avocado_v2:paloma", "en_GB")
+
 assert len(SOUNDS) == 49 and len(CVC) == 63 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
 print(f"{len(jobs)} clips to generate")
 

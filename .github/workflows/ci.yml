@@ -1,0 +1,23 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  dom-test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      # No package-lock.json is committed, so npm ci cannot be used;
+      # jsdom itself is pinned to an exact version in package.json.
+      - name: Install test dependencies
+        run: npm install --no-audit --no-fund
+      - name: Run DOM tests
+        run: npm test

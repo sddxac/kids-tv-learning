@@ -56,6 +56,70 @@ function thinkSideOptions(sameZh){
  ]);
 }
 function thinkSideZh(side){return side==="left"?"左边":"右边";}
+/* Option read-aloud (v2.2): labels are built per language mode
+   ("pink · 粉色" in both mode, one language otherwise), so split them
+   back into separate ZH/EN text — never feed the combined label to
+   both voices. Where a bundled m-* phrase clip exists (colours,
+   shapes, animals/items, categories, positions, numbers) use it via
+   setOptionNarr, with the split text as TTS fallback. Also used by
+   adventure.js for its thinking steps. */
+var THINK_OPT_CLIPS={};
+[["colour-pink","粉色","pink"],["colour-blue","蓝色","blue"],
+ ["colour-green","绿色","green"],["colour-orange","橙色","orange"],
+ ["colour-purple","紫色","purple"],
+ ["shape-circle","圆形","circle"],["shape-square","正方形","square"],
+ ["shape-triangle","三角形","triangle"],
+ ["shape-rectangle","长方形","rectangle"],["shape-star","星形","star"],
+ ["shape-heart","心形","heart"],["shape-diamond","菱形","diamond"],
+ ["shape-oval","椭圆形","oval"],
+ ["animal-bird","小鸟","bird"],["animal-butterfly","蝴蝶","butterfly"],
+ ["animal-cat","小猫","cat"],["animal-balloon","气球","balloon"],
+ ["animal-dog","小狗","dog"],["animal-star","星星","star"],
+ ["animal-fish","小鱼","fish"],["animal-apple","苹果","apple"],
+ ["animal-tree","大树","tree"],
+ ["item-apple","苹果","apple"],["item-banana","香蕉","banana"],
+ ["item-milk","牛奶","milk"],["item-bread","面包","bread"],
+ ["item-egg","鸡蛋","egg"],["item-cake","蛋糕","cake"],
+ ["item-ball","皮球","ball"],["item-book","书","book"],
+ ["item-pencil","铅笔","pencil"],["item-sticker","贴纸","sticker"],
+ ["cat-fruit","水果","fruit"],["cat-animals","动物","animals"],
+ ["cat-vehicles","交通工具","vehicles"],
+ ["cat-vegetables","蔬菜","vegetables"],
+ ["cat-instruments","乐器","instruments"],["cat-clothes","衣服","clothes"],
+ ["pos-left","左边","left"],["pos-middle","中间","middle"],
+ ["pos-right","右边","right"]
+].forEach(function(row){
+ /* first row for a word wins (animal-apple before item-apple) */
+ if(!THINK_OPT_CLIPS[row[1]])THINK_OPT_CLIPS[row[1]]=row;
+ if(!THINK_OPT_CLIPS[row[2].toLowerCase()])
+  THINK_OPT_CLIPS[row[2].toLowerCase()]=row;
+});
+function thinkOptionSpeech(btn,label,value){
+ if(typeof label!=="string"||typeof setOptionSpeech!=="function")
+  return false;
+ /* strip leading emoji/symbols ("👈 Left · 左边", "🍎 Fruit · 水果") */
+ var clean=label.replace(/^[^A-Za-z0-9\u4e00-\u9fff]+/,"").trim();
+ if(!clean)return false;
+ var num=(typeof value==="number")?value:
+  (/^\d+$/.test(String(value))&&/^\d+/.test(clean)?+value:null);
+ if(num!==null&&typeof setOptionNarr==="function"){
+  setOptionNarr(btn,[{n:num}],[{n:num}],String(num),
+   THINK_NUM_WORDS[num]||String(num));
+  return true;
+ }
+ var zh="",en="",parts=clean.split(" · ");
+ if(parts.length===2){en=parts[0].trim();zh=parts[1].trim();}
+ else if(/[\u4e00-\u9fff]/.test(clean))zh=clean;
+ else en=clean;
+ var row=THINK_OPT_CLIPS[zh]||THINK_OPT_CLIPS[en.toLowerCase()];
+ if(row&&typeof setOptionNarr==="function"){
+  setOptionNarr(btn,[row[0]],[row[0]],row[1],row[2]);
+  return true;
+ }
+ if(zh||en){setOptionSpeech(btn,zh,en);return true;}
+ return false;
+}
+
 function thinkSideEn(side){return side==="left"?"the left side":"the right side";}
 function thinkRepeat(emoji,n,perRow){
  var out="";
@@ -613,8 +677,7 @@ function buildThinkGame(scr,kind,round,score){
   if(String(label).length>16)b.style.fontSize="1.8vw";
   else if(String(label).length>10)b.style.fontSize="2.1vw";
   var value=isObj?o.value:o;
-  if(typeof label==="string"&&/[A-Za-z\u4e00-\u9fff]/.test(label)&&label.length>1)
-   setOptionSpeech(b,label,label);
+  thinkOptionSpeech(b,label,value);
   b.addEventListener("click",function(){
    if(answered)return;
    if(!tried){tried=true;recordResult("think:"+kind,String(value)===String(q.ans));}
