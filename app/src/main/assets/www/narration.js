@@ -179,7 +179,16 @@ var MATHS_PHRASES = {
 "item-ball": ["皮球", "ball"],
 "item-book": ["书", "book"],
 "item-pencil": ["铅笔", "pencil"],
-"item-sticker": ["贴纸", "sticker"]
+"item-sticker": ["贴纸", "sticker"],
+"hint-listen-sound": ["听一听这个声音", "Listen to this sound"],
+"hint-sound-out": ["一个一个音慢慢拼", "Say each sound slowly"],
+"hint-count-slow": ["用手指一个一个慢慢数", "Count them slowly, one by one"],
+"hint-count-on": ["从大数开始，往后数", "Start with the bigger number and count on"],
+"hint-tens-first": ["先看几个十，再看几个一", "Look at the tens first, then the ones"],
+"hint-clock-hands": ["短针指着几，就是几点", "The short hand tells the hour"],
+"hint-look-diff": ["仔细看，找一找不一样的地方", "Look carefully. What is different?"],
+"hint-card-fact": ["想一想刚才卡片里说的话", "Think about what the card told us"],
+"hint-one-gone": ["帮你去掉一个不对的", "I took away one that is not right"]
 };
 /*MATHS_PHRASES_END*/
 function phraseClip(key,lang){
@@ -248,4 +257,27 @@ function replayRow(onReplay){
  row.style.justifyContent="center";row.style.margin="0 0 1.2vh";
  row.appendChild(makeBtn("🔊 "+L("再听一次","Hear it again"),"purple small",onReplay));
  return row;
+}
+
+/* Wrong-answer hints (v2.3): concrete help instead of only
+   "try again". First miss = spoken/visual hint; second miss =
+   stronger hint + one wrong option eliminated (dimmed/disabled).
+   The answer is never given away on the first miss. */
+function hintSpeak(fb,phraseKey,zh,en){
+ if(fb)fb.textContent="💡 "+L(zh,en);
+ narrate([phraseKey],[phraseKey],zh,en);
+}
+function eliminateOneWrong(buttons,isCorrectFn,clickedBtn){
+ for(var i=0;i<buttons.length;i++){
+  var b=buttons[i];
+  if(b===clickedBtn||b.disabled||b.classList.contains("wrong")||
+     b.classList.contains("eliminated"))continue;
+  if(isCorrectFn(b))continue;
+  b.disabled=true;
+  b.classList.add("eliminated");
+  b.style.opacity="0.25";
+  b.style.textDecoration="line-through";
+  return true;
+ }
+ return false;
 }

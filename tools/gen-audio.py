@@ -258,7 +258,6 @@ for w in ["is", "has", "his", "as"]:
 
 
 jobs["book-5-5-en.mp3"] = ("Everyone is sleepy now. It is time to have a little nap.", "avocado_v2:paloma", "en_GB")
-jobs["book-8-5-en.mp3"] = ("Mum gives Ned a hug.", "avocado_v2:paloma", "en_GB")
 
 assert len(SOUNDS) == 49 and len(CVC) == 63 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
 print(f"{len(jobs)} clips to generate")

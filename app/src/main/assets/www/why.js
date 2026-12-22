@@ -221,8 +221,13 @@ function buildWhyQuiz(panel,idx,onCorrect){
     if(onCorrect)advanceLater(onCorrect,2200);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
-    fb.textContent=L("再想一想 💪","Try again 💪");
-    narrate(["try-again"],["try-again"],"再想一想","Try again");
+    var card=WHY_CARDS[idx];
+    var factZh=card?card[3].split("。")[0]+"。":"";
+    var factEn=card?card[6].split(". ")[0]+".":"";
+    fb.textContent="💡 "+L("想一想刚才卡片里说的话："+factZh,
+     "Think about what the card told us: "+factEn);
+    narrate(["hint-card-fact"],["hint-card-fact"],
+     "想一想刚才卡片里说的话","Think about what the card told us");
    }
   });
   row.appendChild(b);

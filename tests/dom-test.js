@@ -597,7 +597,7 @@ setTimeout(async () => {
   for (const b of listenOpts) { b.click(); if (w.progress.stars > starsBefore) break; }
   listenOpts.forEach(b => { b.click(); b.click(); });
   assert('listen double-tap = 1 star only', w.progress.stars === starsBefore + 1);
-  await wait(1900); /* let the single advance happen */
+  for(let i=0;i<50&&!/Score: 1|得分: 1/.test(d.body.textContent);i++)await wait(200); /* advance waits for feedback narration (v2.3), bounded */
   assert('listen advanced exactly one round',
     d.body.textContent.includes('Score: 1') || d.body.textContent.includes('得分: 1') ||
     d.body.textContent.includes('得分：1') || /Score. 1/.test(d.body.textContent));
@@ -1318,6 +1318,103 @@ setTimeout(async () => {
     /MAX.*ENTR|entries/i.test(javaSrc) && javaSrc.includes('getCanonicalPath'));
   assert('v2.2 online TTS race token',
     /onlineGen/.test(javaSrc));
+
+
+  /* ---- v2.3 polish ---- */
+  // permanent island unlocks: earn Set 2, then tank accuracy, stays open
+  w.store.set('ktv-unlock-all', false);
+  w.store.set('ktv-unlocked-sets', 0);
+  w.SOUND_SETS[0].sounds.slice(0,3).forEach(x=>{
+    w.recordResult('sound:'+x[0], true);
+    w.recordResult('sound:'+x[0], true);
+  });
+  const unlockedAfterMastery = w.unlockedSetCount();
+  assert('v2.3 mastering set1 opens set2', unlockedAfterMastery >= 2);
+  for(let i=0;i<30;i++) w.SOUND_SETS[0].sounds.forEach(x=>
+    w.recordResult('sound:'+x[0], false));
+  assert('v2.3 islands never re-lock after accuracy drop',
+    w.unlockedSetCount() >= unlockedAfterMastery &&
+    w.store.get('ktv-unlocked-sets',0) >= unlockedAfterMastery);
+  // longest-grapheme segmentation
+  assert('v2.3 blendUnits air/chair/hair longest-first',
+    JSON.stringify(w.blendUnits('air'))==='["air"]' &&
+    JSON.stringify(w.blendUnits('chair'))==='["ch","air"]' &&
+    JSON.stringify(w.blendUnits('hair'))==='["h","air"]' &&
+    JSON.stringify(w.blendUnits('ear'))==='["ear"]' &&
+    JSON.stringify(w.blendUnits('cure'))==='["c","ure"]' &&
+    JSON.stringify(w.blendUnits('night'))==='["n","igh","t"]');
+  let segOk=true;
+  w.CVC_WORDS.concat(w.PHASE4_WORDS).forEach(x=>{
+    if(w.blendUnits(x[0]).join('')!==x[0]) segOk=false;
+  });
+  assert('v2.3 all blend words segment and rejoin', segOk);
+  // book level validation incl suffix /z/
+  const badBooks = w.OFFLINE_BOOKS.filter(b=>b.level && !w.bookLevelValid(b));
+  assert('v2.3 every decodable book within labelled level ' +
+    badBooks.map(b=>b.title).join(','), badBooks.length===0);
+  assert('v2.3 runs/hugs/tugs no longer in phase2 books',
+    !w.OFFLINE_BOOKS.some(b=>b.level==='phase2' &&
+      b.pages.some(pg=>/\b(runs|hugs|tugs)\b/.test(pg[1]))));
+  // continue reading / favourites / page memory
+  w.store.set('ktv-book-state', null);
+  w.showScreen('reader-offline', s=>w.buildOfflineReader(s, 7, 3, false));
+  assert('v2.3 reader remembers page',
+    w.rememberedPage('off:7')===3 &&
+    w.continueReadingEntry().page===3);
+  w.go('books', w.buildBooksMenu);
+  assert('v2.3 shelf continue button', !!d.querySelector('#continue-reading-btn'));
+  assert('v2.3 shelf favourite hearts',
+    d.querySelectorAll('.fav-heart').length >= 13);
+  const heart = d.querySelector('.fav-heart[data-fav-key="off:7"]');
+  heart.click();
+  assert('v2.3 favourite toggle persists', w.isFavouriteBook('off:7'));
+  w.go('home', w.buildHome);
+  assert('v2.3 home continue button', !!d.querySelector('#home-continue-btn'));
+  // wrong-answer hints: maths miss shows hint, 2nd miss eliminates one
+  w.showScreen('maths-count', s=>w.buildMathsGame(s,'count',0,0));
+  let mOpts=[...d.querySelectorAll('.option')];
+  let mWrong=mOpts.filter(b=>b.dataset.value!==undefined);
+  // click wrong options until hint appears (skip the correct one by fb)
+  let hintSeen=false, eliminated=false;
+  for(const b of mOpts){
+    const starsB=w.progress.stars;
+    b.click();
+    if(w.progress.stars>starsB) break; /* that was correct */
+    if(d.body.textContent.includes('💡')) hintSeen=true;
+    if(d.querySelector('.option.eliminated')) eliminated=true;
+    if(hintSeen && eliminated) break;
+  }
+  assert('v2.3 maths wrong answer shows concrete hint', hintSeen);
+  // elimination unit check (deterministic): never eliminates correct
+  const mkBtn=v=>{const b=d.createElement('button');
+    b.dataset.value=v;b.className='option';d.body.appendChild(b);return b;};
+  const eBtns=[mkBtn('1'),mkBtn('2'),mkBtn('3')];
+  eBtns[0].classList.add('wrong');
+  const didElim=w.eliminateOneWrong(eBtns,
+    x=>x.dataset.value==='3', eBtns[0]);
+  assert('v2.3 second miss eliminates one wrong option',
+    didElim && eBtns[1].classList.contains('eliminated') &&
+    !eBtns[2].disabled);
+  eBtns.forEach(b=>b.remove());
+  // why quiz hint points back to card fact
+  const panel=d.createElement('div'); d.body.appendChild(panel);
+  w.buildWhyQuiz(panel, 0, null);
+  const qOpts=[...panel.querySelectorAll('.why-quiz-option')];
+  const wrongOpt=qOpts.find(b=>!b.textContent.includes(w.WHY_QUIZ[0][1]) &&
+    !b.textContent.includes(w.WHY_QUIZ[0][4]));
+  wrongOpt.click();
+  assert('v2.3 why quiz hint references card fact',
+    panel.textContent.includes('💡'));
+  panel.remove();
+  // hint clips exist
+  const hintClips=['hint-listen-sound','hint-sound-out','hint-count-slow',
+    'hint-count-on','hint-tens-first','hint-clock-hands','hint-look-diff',
+    'hint-card-fact'];
+  assert('v2.3 hint clips bundled zh+en', hintClips.every(k=>
+    ['zh','en'].every(lang=>{
+      const f=audioDir+'m-'+k+'-'+lang+'.mp3';
+      return fs.existsSync(f)&&fs.statSync(f).size>1000;
+    })));
 
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {

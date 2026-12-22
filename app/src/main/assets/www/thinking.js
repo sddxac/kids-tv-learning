@@ -669,7 +669,7 @@ function buildThinkGame(scr,kind,round,score){
  }
  scr.appendChild(replayRow(sayQuestion));
  var row2=el("div","row");row2.style.justifyContent="center";
- var fb=el("div","feedback","");var answered=false,tried=false;
+ var fb=el("div","feedback","");var answered=false,tried=false,misses=0,optBtns=[];
  q.options.forEach(function(o){
   var isObj=(typeof o==="object");
   var label=isObj?o.label:o;
@@ -677,6 +677,7 @@ function buildThinkGame(scr,kind,round,score){
   if(String(label).length>16)b.style.fontSize="1.8vw";
   else if(String(label).length>10)b.style.fontSize="2.1vw";
   var value=isObj?o.value:o;
+  b.dataset.value=String(value);optBtns.push(b);
   thinkOptionSpeech(b,label,value);
   b.addEventListener("click",function(){
    if(answered)return;
@@ -697,8 +698,12 @@ function buildThinkGame(scr,kind,round,score){
     },delay);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
-    fb.textContent=thinkL("再仔细看看 👀","Look carefully 👀");
-    thinkSpeak("再仔细看看","Look carefully",["look-carefully"]);
+    misses++;
+    if(misses>=2)eliminateOneWrong(optBtns,function(x){
+     return x.dataset.value===String(q.ans);},b);
+    qDiv.style.outline=".5vw solid #ffd166";
+    hintSpeak(fb,"hint-look-diff","仔细看，找一找不一样的地方",
+     "Look carefully. What is different?");
    }
   });
   row2.appendChild(b);

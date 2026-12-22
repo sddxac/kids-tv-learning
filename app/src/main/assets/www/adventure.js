@@ -342,15 +342,16 @@ function adventureNext(correctFirst){
  st.idx++;
  showScreen("adventure",buildAdventure);
 }
-function adventureOptions(body,options,ansValue,onFirst,onCorrect,optNarrFn,optSpeechFn){
+function adventureOptions(body,options,ansValue,onFirst,onCorrect,optNarrFn,optSpeechFn,hintFn){
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
- var answered=false,tried=false,firstCorrect=false;
+ var answered=false,tried=false,firstCorrect=false,misses=0,optBtns=[];
  options.forEach(function(o){
   var isObj=(typeof o==="object"&&o!==null&&"value" in o);
   var label=isObj?o.label:String(o);
   var value=isObj?o.value:o;
   var b=el("button","option focusable");
+  b.dataset.value=String(value);optBtns.push(b);
   b.innerHTML=isObj&&o.html?o.html:esc(label);
   if(optSpeechFn)optSpeechFn(b,o,value,label);
   else if(optNarrFn){var on3=optNarrFn(value);
@@ -370,8 +371,12 @@ function adventureOptions(body,options,ansValue,onFirst,onCorrect,optNarrFn,optS
     advanceLater(function(){adventureNext(firstCorrect);},1600);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
-    fb.textContent=L("再试一次 💪","Try again 💪");
-    narrate(["try-again"],["try-again"],"再试一次","Try again");
+    misses++;
+    if(misses>=2)eliminateOneWrong(optBtns,function(x){
+     return x.dataset.value===String(ansValue);},b);
+    if(hintFn)hintFn(misses,fb);
+    else hintSpeak(fb,"hint-look-diff",
+     "仔细看，找一找不一样的地方","Look carefully. What is different?");
    }
   });
   row.appendChild(b);
@@ -406,6 +411,10 @@ function adventureBlend(body){
  },function(){
   blendPlayToken++;
   playClipSeq(["yes","word-"+target[0]],"Yes! "+target[0]);
+ },null,null,function(misses,fb){
+  hintSpeak(fb,"hint-sound-out","一个一个音慢慢拼",
+   "Say each sound slowly");
+  playBlendUnits(units,null,chips);
  });
  setTimeout(function(){
   if(currentScreen==="adventure")playBlendUnits(units,null,chips);
@@ -439,6 +448,11 @@ function adventureListen(body){
  },null,function(b,o){
   if(typeof setListenPictureSpeech==="function")
    setListenPictureSpeech(b,o.word);
+ },function(misses,fb){
+  hintSpeak(fb,"hint-listen-sound","听一听这个声音",
+   "Listen to this sound");
+  setTimeout(function(){
+   playClip("pure-"+target[0],target[1]+". "+target[1]);},900);
  });
  setTimeout(function(){
   playClip("pure-"+target[0],target[1]+". "+target[1]);
@@ -455,7 +469,10 @@ function adventureMaths(body,kind){
   var aZh=["correct","answer-is"].concat(q.ansNarrZh||q.ansNarr||[]);
   var aEn=["correct","answer-is"].concat(q.ansNarrEn||q.ansNarr||[]);
   narrate(aZh,aEn,"答对啦！","Yes! "+(q.ansSay||""));
- },function(v){return mathsOptNarr(kind,v);});
+ },function(v){return mathsOptNarr(kind,v);},null,function(misses,fb){
+  var hint=mathsHint(kind);
+  hintSpeak(fb,hint[0],hint[1],hint[2]);
+ });
  setTimeout(sayQ,450);
 }
 function adventureThink(body,kind){

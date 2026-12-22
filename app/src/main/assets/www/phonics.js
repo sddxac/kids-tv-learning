@@ -186,8 +186,10 @@ function listenOptions(target,poolSounds){
    stop = s-t-o-p, black = b-l-a-ck, milk = m-i-l-k: every consonant
    is heard separately. Only true digraphs (one sound, two/three
    letters) stay as units. */
-var BLEND_DIGRAPHS=["igh","sh","ch","th","ck","ng","qu",
- "oo","ee","ai","oa","ow","oi","ar","or","ur","er","ear","air","ure",
+/* Longest grapheme first (v2.3): air/ear/ure/igh must win over
+   ai/ea/ur/i, or chair splits as ch-ai-r and sounds wrong. */
+var BLEND_DIGRAPHS=["igh","ear","air","ure","sh","ch","th","ck","ng","qu",
+ "oo","ee","ai","oa","ow","oi","ar","or","ur","er",
  "gg","ll","ss","ff","zz"];
 function blendUnits(word){
  var units=[],i=0;
@@ -273,6 +275,12 @@ function unlockedSetCount(){
  }
  var count=Math.max(1,migrated||0);
  while(count<SOUND_SETS.length&&setMastered(count-1))count++;
+ /* Permanent unlocks (v2.3): persist the highest island ever opened.
+    Accuracy dropping later only weights revision (weightedPick) --
+    earned islands are never taken away / re-locked. */
+ var earned=store.get("ktv-unlocked-sets",0)||0;
+ count=Math.max(count,Math.min(earned,SOUND_SETS.length));
+ if(count>earned)store.set("ktv-unlocked-sets",count);
  return Math.min(count,SOUND_SETS.length);
 }
 function unlockedSounds(){
@@ -433,9 +441,10 @@ function buildBlendGame(scr,round,score,words,gameId,title){
  scr.appendChild(hear);
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
- var answered=false,tried=false;
+ var answered=false,tried=false,misses=0,optBtns=[];
  options.forEach(function(o){
   var b=el("button","option focusable");
+  b.dataset.value=o[0];optBtns.push(b);
   b.innerHTML='<span style="font-size:4vw">'+o[1]+'</span><span>'+esc(o[0])+"</span>";
   b.addEventListener("click",function(){
    if(answered)return;
@@ -449,8 +458,12 @@ function buildBlendGame(scr,round,score,words,gameId,title){
     advanceLater(function(){showScreen(scrId,function(s){buildBlendGame(s,round+1,score+1,words,gameId,title);});},1500);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
-    fb.textContent=L("再试一次 💪","Try again! 💪");
-    playClip("try-again","Try again");
+    misses++;
+    if(misses>=2)eliminateOneWrong(optBtns,function(x){
+     return x.dataset.value===target[0];},b);
+    hintSpeak(fb,"hint-sound-out","一个一个音慢慢拼",
+     "Say each sound slowly");
+    playBlendUnits(units,null,chips);
    }
   });
   row.appendChild(b);
@@ -491,9 +504,10 @@ function buildListenGame(scr,round,score){
  scr.appendChild(hear);
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
- var answered=false,tried=false;
+ var answered=false,tried=false,misses=0,optBtns=[];
  options.forEach(function(o){
   var b=el("button","option focusable");
+  b.dataset.value=o[0];optBtns.push(b);
   b.innerHTML='<span style="font-size:4.4vw">'+o[3]+'</span><span class="sub">'+esc(o[2])+"</span>";
   setListenPictureSpeech(b,o[2]);
   b.addEventListener("click",function(){
@@ -507,8 +521,13 @@ function buildListenGame(scr,round,score){
     advanceLater(function(){showScreen("listen",function(s){buildListenGame(s,round+1,score+1);});},1700);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
-    fb.textContent=L("再听一听 👂","Listen again! 👂");
-    playClip("pure-"+target[0],target[1]+". "+target[1]);
+    misses++;
+    if(misses>=2)eliminateOneWrong(optBtns,function(x){
+     return x.dataset.value===target[0];},b);
+    hintSpeak(fb,"hint-listen-sound","听一听这个声音",
+     "Listen to this sound");
+    setTimeout(function(){
+     playClip("pure-"+target[0],target[1]+". "+target[1]);},900);
    }
   });
   row.appendChild(b);

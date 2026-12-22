@@ -338,12 +338,13 @@ function buildMathsGame(scr,kind,round,score){
  scr.appendChild(replayRow(sayQuestion));
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");
- var answered=false,tried=false;
+ var answered=false,tried=false,misses=0,optBtns=[];
  q.options.forEach(function(o){
   var isObj=(typeof o==="object");
   var label=isObj?o.label:String(o);
   var value=isObj?o.value:o;
   var b=el("button","option focusable",esc(label));
+  b.dataset.value=String(value);optBtns.push(b);
   var on2=mathsOptNarr(kind,value);
   if(on2)setOptionNarr(b,on2.zh,on2.en,on2.sayZh,on2.sayEn);
   b.addEventListener("click",function(){
@@ -359,12 +360,31 @@ function buildMathsGame(scr,kind,round,score){
      narrateDelay(aZh,aEn));
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
-    fb.textContent=L("再想一想，你可以的 💪","Try again, you can do it 💪");
-    narrate(["try-again"],["try-again"],"再想一想","Try again");
+    misses++;
+    if(misses>=2)eliminateOneWrong(optBtns,function(x){
+     return x.dataset.value===String(q.ans);},b);
+    var hint=mathsHint(kind);
+    hintSpeak(fb,hint[0],hint[1],hint[2]);
+    if(kind==="count"||kind.indexOf("add")===0||kind.indexOf("sub")===0)
+     qd.style.outline=".5vw solid #ffd166";
    }
   });
   row.appendChild(b);
  });
  scr.appendChild(row);scr.appendChild(fb);
  setTimeout(sayQuestion,450);
+}
+
+/* Concrete maths hint per game kind (v2.3): [phraseKey, zh, en]. */
+function mathsHint(kind){
+ if(kind==="count")return ["hint-count-slow",
+  "用手指一个一个慢慢数","Count them slowly, one by one"];
+ if(kind==="place")return ["hint-tens-first",
+  "先看几个十，再看几个一","Look at the tens first, then the ones"];
+ if(kind==="clock"||kind==="clockq")return ["hint-clock-hands",
+  "短针指着几，就是几点","The short hand tells the hour"];
+ if(kind==="compare"||kind==="num100")return ["hint-tens-first",
+  "先看十位，十位大的数更大","Look at the tens first. More tens means bigger"];
+ return ["hint-count-on",
+  "从大数开始，往后数","Start with the bigger number and count on"];
 }

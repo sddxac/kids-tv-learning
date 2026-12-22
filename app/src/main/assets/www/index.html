@@ -833,9 +833,16 @@ function overlayActive(){return !!overlayRoot();}
    into the game) and no overlay is showing (pause until dismissed). */
 function advanceLater(fn,delay){
  var seq=screenSeq;
+ var deadline=Date.now()+(delay||0)+8000; /* bounded narration wait */
  function attempt(){
   if(seq!==screenSeq)return;
   if(overlayActive()){setTimeout(attempt,400);return;}
+  /* v2.3: never advance over feedback/explanation narration
+     (Adventure maths/thinking explanations were cut at ~1.6s).
+     Wait for protected audio to finish, bounded by the deadline
+     so a failed/hung playback still advances. */
+  if(typeof protectedAudioCount==="number"&&protectedAudioCount>0&&
+     Date.now()<deadline){setTimeout(attempt,300);return;}
   fn();
  }
  setTimeout(attempt,delay||0);

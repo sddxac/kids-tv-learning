@@ -26,6 +26,17 @@ function buildHome(scr){
  advBtn.id="adventure-btn";advBtn.style.fontSize="2.3vw";
  advBtn.style.padding="1.8vh 4vw";
  advRow.appendChild(advBtn);
+ /* Continue reading (v2.3): resume last book at remembered page. */
+ if(typeof continueReadingEntry==="function"){
+  var cont=continueReadingEntry();
+  if(cont){
+   var contBtn=makeBtn("▶️ "+L("继续阅读","Continue")+" "+cont.cover,
+    "green",function(){sndPop();cont.open();});
+   contBtn.id="home-continue-btn";
+   contBtn.style.fontSize="2vw";contBtn.style.padding="1.8vh 2.6vw";
+   advRow.appendChild(contBtn);
+  }
+ }
  scr.appendChild(advRow);
  var grid=el("div","");grid.id="home-grid";
  var tiles=[
@@ -117,8 +128,8 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v2.1</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v2.1</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v2.3</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v2.3</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -185,7 +196,7 @@ function buildCredits(scr){
   showModal(L("确定要清除星星和进度吗？","Clear all stars and progress?"),[
    {label:L("取消","Cancel"),"cls":"green",fn:function(){}},
    {label:L("确定清除","Clear"),"cls":"pink",fn:function(){
-     progress={stars:0,played:{items:{},diff:{},booksRead:0,week:{key:"",stars:0}},starDays:{date:"",counts:{}},whyDays:{date:"",cards:[]},sentenceDays:{date:"",items:[]}};stickerQueue=[];starCapNoted={};saveProgress();updateStarBadges();
+     progress={stars:0,played:{items:{},diff:{},booksRead:0,week:{key:"",stars:0}},starDays:{date:"",counts:{}},whyDays:{date:"",cards:[]},sentenceDays:{date:"",items:[]}};stickerQueue=[];starCapNoted={};store.set("ktv-unlocked-sets",0);store.set("ktv-phonics-migrated",null);store.set("ktv-book-state",null);saveProgress();updateStarBadges();
      showModal(L("已清除，重新开始集星星吧！⭐","Cleared. Start collecting stars again! ⭐"),
       [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
    }}]);

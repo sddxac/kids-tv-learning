@@ -62,8 +62,8 @@ var OFFLINE_BOOKS=[
   level:"phase2",levelZh:"Phase 2 拼读",levelEn:"Phase 2 sounds",pages:[
   ["🦆","Tom has a duck.","汤姆有一只鸭子。"],
   ["🦆🟤","The duck is in mud.","鸭子在泥里。"],
-  ["🦆💨","The duck runs.","鸭子跑起来。"],
-  ["🏃","Tom runs.","汤姆也跑起来。"],
+  ["🦆💨","The duck can run.","鸭子跑起来。"],
+  ["🏃","Tom can run.","汤姆也跑起来。"],
   ["🦆🛁","The duck hops into a tub.","鸭子跳进浴盆里。"],
   ["😅🟤","Tom is in mud.","汤姆也在泥里。"]]},
  {title:"Ned and a bug",zhTitle:"内德和虫子",cover:"🐛",color:"#84cc16",
@@ -72,15 +72,15 @@ var OFFLINE_BOOKS=[
   ["🥤","Ned has a cup.","内德有一个杯子。"],
   ["🐛🥤","A bug is in the cup.","一只虫子在杯子里。"],
   ["😠","Ned is mad.","内德生气了。"],
-  ["🐛💨","The bug runs.","虫子跑掉啦。"],
-  ["🤗","Mum hugs Ned.","妈妈抱抱内德。"]]},
+  ["🐛💨","The bug can run.","虫子跑掉啦。"],
+  ["🤗","Mum can hug Ned.","妈妈抱抱内德。"]]},
  {title:"A red sock",zhTitle:"红袜子",cover:"🧦",color:"#ef4444",
   level:"phase2",levelZh:"Phase 2 拼读",levelEn:"Phase 2 sounds",pages:[
   ["🧦","Kit has a red sock.","基特有一只红袜子。"],
-  ["🦆","A duck tugs the sock.","一只鸭子拉住袜子。"],
-  ["🧒","Kit tugs the sock.","基特也拉住袜子。"],
+  ["🦆","A duck can tug the sock.","一只鸭子拉住袜子。"],
+  ["🧒","Kit can tug the sock.","基特也拉住袜子。"],
   ["🧦","Tug, tug, tug!","拉呀，拉呀，拉！"],
-  ["🦆🧦","The duck runs.","鸭子跑起来。"],
+  ["🦆🧦","The duck can run.","鸭子跑起来。"],
   ["😊","Kit has a sock. The duck has a sock.","基特有一只袜子，鸭子也有一只袜子。"]]},
  {title:"A snail in the rain",zhTitle:"雨中的蜗牛",cover:"🐌",color:"#10b981",
   level:"phase3",levelZh:"Phase 3 拼读",levelEn:"Phase 3 sounds",pages:[
@@ -126,6 +126,123 @@ function bookLevelHint(b){
  if(unlockedSetCount()>=info.requiredSets)return "";
  return L("🔒 先点亮更多发音小岛，读起来更轻松（也可以先看）",
           "🔒 Light up more sound islands first — or peek now!");
+}
+/* Book-level validation (v2.3): every word in a decodable book must
+   be soundable with graphemes taught at its labelled level, including
+   suffix pronunciation (final -s saying /z/ needs the z island, so
+   runs/hugs/tugs are NOT Phase 2 -- those pages now read "can run"
+   etc.). Tricky words are exempt (taught as whole words). The DOM
+   test enforces required <= labelled for every book, no exceptions. */
+function levelGraphemes(level){
+ var info=BOOK_LEVELS[level];if(!info)return null;
+ var ok={};
+ for(var i=0;i<info.requiredSets&&i<SOUND_SETS.length;i++)
+  SOUND_SETS[i].sounds.forEach(function(x){ok[x[0]]=true;});
+ return ok;
+}
+function bookRequiredSounds(b){
+ var req={};
+ (b.pages||[]).forEach(function(p){
+  String(p[1]).toLowerCase().replace(/[^a-z\s'-]/g," ").split(/\s+/)
+   .forEach(function(w){
+    if(!w)return;
+    if(typeof TRICKY_WORDS!=="undefined"&&
+       TRICKY_WORDS.some(function(x){return x.toLowerCase()===w;}))return;
+    var units=(typeof wordSoundUnits==="function"&&wordSoundUnits(w))||
+              blendUnits(w);
+    units.forEach(function(u){req[u==="gg"?"g":u]=true;});
+   });
+ });
+ return Object.keys(req);
+}
+function bookLevelValid(b){
+ if(!b.level)return true;
+ var ok=levelGraphemes(b.level);if(!ok)return false;
+ return bookRequiredSounds(b).every(function(g){return ok[g];});
+}
+/* Continue reading + favourites + remembered page (v2.3), persisted
+   in ktv-book-state: {last, positions:{key:page}, favs:[key],
+   online:{key:bookMeta}}. Keys: "off:<idx>" / "on:<epubUrl>".
+   Migration-safe: missing/corrupt state reads as empty. */
+function bookState(){
+ var st=store.get("ktv-book-state",null);
+ if(!st||typeof st!=="object")st={};
+ if(!st.positions)st.positions={};
+ if(!st.favs)st.favs=[];
+ if(!st.online)st.online={};
+ return st;
+}
+function saveBookState(st){store.set("ktv-book-state",st);}
+function offlineBookKey(idx){return "off:"+idx;}
+function onlineBookKey(b){return "on:"+(b.epub||b.title);}
+function rememberBookPosition(key,page,onlineMeta){
+ var st=bookState();
+ st.positions[key]=page;
+ st.last={key:key,page:page};
+ if(onlineMeta)st.online[key]=onlineMeta;
+ saveBookState(st);
+}
+function rememberedPage(key){
+ var st=bookState();
+ return st.positions[key]||0;
+}
+function isFavouriteBook(key){return bookState().favs.indexOf(key)>=0;}
+function toggleFavouriteBook(key,onlineMeta){
+ var st=bookState(),i=st.favs.indexOf(key);
+ if(i>=0)st.favs.splice(i,1);else st.favs.push(key);
+ if(onlineMeta)st.online[key]=onlineMeta;
+ saveBookState(st);
+ return i<0;
+}
+function continueReadingEntry(){
+ var st=bookState();
+ if(!st.last||!st.last.key)return null;
+ var key=st.last.key,page=st.positions[key]||0;
+ if(key.indexOf("off:")===0){
+  var idx=+key.slice(4),b=OFFLINE_BOOKS[idx];
+  if(!b)return null;
+  if(page>=b.pages.length)page=b.pages.length-1;
+  return {key:key,page:page,cover:b.cover,
+   zhTitle:b.zhTitle,enTitle:b.title,
+   open:function(){go("reader-offline",function(s){
+    buildOfflineReader(s,idx,page,false);});}};
+ }
+ var meta=st.online[key];
+ if(!meta)return null;
+ return {key:key,page:page,cover:"🌐",
+  zhTitle:meta.title,enTitle:meta.title,
+  open:function(){go("reader-online",function(s){
+   buildOnlineReader(s,meta,page);});}};
+}
+function favouriteBooks(){
+ var st=bookState(),out=[];
+ st.favs.forEach(function(key){
+  if(key.indexOf("off:")===0){
+   var idx=+key.slice(4);
+   if(OFFLINE_BOOKS[idx])out.push({key:key,idx:idx,book:OFFLINE_BOOKS[idx]});
+  }else if(st.online[key]){
+   out.push({key:key,online:st.online[key]});
+  }
+ });
+ return out;
+}
+function favHeartBtn(key,onlineMeta){
+ var b=el("button","focusable fav-heart",
+  isFavouriteBook(key)?"❤️":"🤍");
+ b.dataset.favKey=key;
+ b.setAttribute("aria-label",L("收藏","Favourite"));
+ b.style.cssText="position:absolute;top:.6vh;right:.6vw;z-index:3;"+
+  "background:rgba(255,255,255,.9);border:none;border-radius:50%;"+
+  "font-size:1.9vw;width:3.4vw;height:3.4vw;line-height:1;cursor:pointer";
+ b.addEventListener("click",function(ev){
+  if(ev&&ev.stopPropagation)ev.stopPropagation();
+  var on=toggleFavouriteBook(key,onlineMeta);
+  b.textContent=on?"❤️":"🤍";sndPop();
+  showToast(on?L("❤️ 收藏啦！在书架的「我的收藏」里找它",
+                 "❤️ Saved to My Favourites"):
+               L("已取消收藏","Removed from favourites"),3500);
+ });
+ return b;
 }
 /* Tap-a-word sound-out (phonics.js soundOutWord) only sounds out words
    in DECODABLE_WORDS; register the decodable books' words so tapping
@@ -331,9 +448,28 @@ function buildBookQuiz(scr,bookIdx,quizIdx){
   if(currentScreen==="book-quiz")speakMode(quiz[0],quiz[1]);
  },500);
 }
+var booksShelfFilter="all"; /* all | fav */
 function buildBooksMenu(scr){
  topBar(scr,"📚 "+L("绘本阅读","Picture Books"));
+ var cont=continueReadingEntry();
+ if(cont){
+  var contRow=el("div","row");contRow.style.justifyContent="center";
+  contRow.style.marginBottom="1.2vh";
+  var contBtn=makeBtn("▶️ "+L("继续阅读","Continue reading")+"："+
+   cont.cover+" "+L(cont.zhTitle,cont.enTitle)+
+   " · "+L("第 "+(cont.page+1)+" 页","page "+(cont.page+1)),"pink",
+   function(){sndPop();cont.open();});
+  contBtn.id="continue-reading-btn";
+  contRow.appendChild(contBtn);
+  scr.appendChild(contRow);
+ }
  var row=el("div","row");row.style.marginBottom="1.6vh";
+ row.appendChild(makeBtn("❤️ "+L("我的收藏","My Favourites")+
+  (booksShelfFilter==="fav"?" ✓":""),
+  booksShelfFilter==="fav"?"pink":"ghost",function(){
+   booksShelfFilter=booksShelfFilter==="fav"?"all":"fav";
+   showScreen("books",buildBooksMenu);
+  }));
  row.appendChild(makeBtn("🌐 "+L("在线绘本","Online Books"),"green",function(){go("books-online",buildOnlineBooks);}));
  row.appendChild(makeBtn("🔄 "+L("换一批","New Books"),"blue",function(){
    store.set("ktv-book-seed",rand(1000000));
@@ -341,8 +477,17 @@ function buildBooksMenu(scr){
  }));
  scr.appendChild(row);
  scr.appendChild(el("p","subtitle",LB("下面是离线小绘本（没网也能看，中英双语，内置朗读）：","Offline mini-books below (no internet needed, bilingual, built-in narration):")));
- var grid=el("div","grid");
+ var grid=el("div","grid");grid.id="offline-book-grid";
+ var favKeys={};
+ favouriteBooks().forEach(function(f){favKeys[f.key]=true;});
+ if(booksShelfFilter==="fav"&&!favouriteBooks().length){
+  grid.appendChild(el("div","subtitle",LB(
+   "还没有收藏的书。点书角上的 🤍 就能收藏！",
+   "No favourites yet. Tap the 🤍 on a book to save it!")));
+ }
  OFFLINE_BOOKS.forEach(function(b,idx){
+  if(booksShelfFilter==="fav"&&!favKeys[offlineBookKey(idx)])return;
+  var wrapCard=el("div","");wrapCard.style.position="relative";
   var btn=el("button","book-card focusable");
   var levelLine=b.level?LB(esc(b.levelZh),esc(b.levelEn))+" · ":"";
   var hint=bookLevelHint(b);
@@ -351,10 +496,36 @@ function buildBooksMenu(scr){
    (hint?'<div class="bp">'+esc(hint)+"</div>":"");
   btn.addEventListener("click",function(){
    sndPop();
-   go("reader-offline",function(s){buildOfflineReader(s,idx,0,false);});
+   var startPage=Math.min(rememberedPage(offlineBookKey(idx)),
+    b.pages.length-1);
+   go("reader-offline",function(s){
+    buildOfflineReader(s,idx,startPage,false);});
   });
-  grid.appendChild(btn);
+  wrapCard.appendChild(btn);
+  wrapCard.appendChild(favHeartBtn(offlineBookKey(idx)));
+  grid.appendChild(wrapCard);
  });
+ /* favourite online books also live on this shelf */
+ if(booksShelfFilter==="fav"){
+  favouriteBooks().forEach(function(f){
+   if(!f.online)return;
+   var b=f.online;
+   var wrapCard=el("div","");wrapCard.style.position="relative";
+   var btn=el("button","book-card focusable");
+   btn.innerHTML=(b.thumb?'<img src="'+esc(b.thumb)+'" alt="">':
+    '<div style="font-size:5.4vw">🌐</div>')+
+    '<div class="bt">'+esc(b.title)+'</div>'+
+    '<div class="bp">'+esc(b.publisher||"")+"</div>";
+   btn.addEventListener("click",function(){
+    sndPop();
+    go("reader-online",function(s){
+     buildOnlineReader(s,b,rememberedPage(f.key));});
+   });
+   wrapCard.appendChild(btn);
+   wrapCard.appendChild(favHeartBtn(f.key,b));
+   grid.appendChild(wrapCard);
+  });
+ }
  scr.appendChild(grid);
  scr.appendChild(el("div","footer-note",L("在线绘本来自 Global Digital Library / StoryWeaver（CC BY 开放许可），每本书都标注来源。","Online books from Global Digital Library / StoryWeaver (CC BY), each credited.")));
 }
@@ -421,11 +592,22 @@ function readerControls(scr,opts){
  autoBtn.setAttribute("aria-pressed",autoTurnOn()?"true":"false");
  row.appendChild(autoBtn);
  row.appendChild(makeBtn(L("下一页","Next")+" ➡","green small",opts.next));
+ if(opts.favKey){
+  var favBtn=makeBtn((isFavouriteBook(opts.favKey)?"❤️ ":"🤍 ")+
+   L("收藏","Favourite"),"ghost small",function(){
+    var on=toggleFavouriteBook(opts.favKey,opts.favMeta);
+    favBtn.textContent=(on?"❤️ ":"🤍 ")+L("收藏","Favourite");
+    sndPop();
+   });
+  favBtn.id="reader-fav-btn";
+  row.appendChild(favBtn);
+ }
  return row;
 }
 var readerAutoToken=0;
 function buildOfflineReader(scr,bookIdx,page,zhOn){
  var book=OFFLINE_BOOKS[bookIdx];
+ rememberBookPosition(offlineBookKey(bookIdx),page);
  topBar(scr,"📖 "+L(book.zhTitle,book.title));
  var p=book.pages[page];
  var wrap=el("div","row grow");wrap.style.alignItems="center";wrap.style.justifyContent="center";wrap.style.gap="3vw";
@@ -449,6 +631,7 @@ function buildOfflineReader(scr,bookIdx,page,zhOn){
  }
  function advance(){if(page<book.pages.length-1)goPage(page+1);else finishBook();}
  scr.appendChild(readerControls(scr,{
+  favKey:offlineBookKey(bookIdx),
   zhOn:zhOn,
   prev:function(){cancelAutoTurn();if(page>0)goPage(page-1);},
   next:function(){cancelAutoTurn();advance();},
@@ -552,15 +735,19 @@ function buildOnlineBooks(scr){
   body.appendChild(head);
   var grid=el("div","grid");
   list.forEach(function(b){
+   var wrapCard=el("div","");wrapCard.style.position="relative";
    var btn=el("button","book-card focusable");
    btn.innerHTML='<img src="'+esc(b.thumb)+'" alt="">'+
     '<div class="bt">'+esc(b.title)+'</div>'+
     '<div class="bp">'+esc(b.publisher)+" · "+esc(b.level)+"</div>";
    btn.addEventListener("click",function(){
     sndPop();
-    go("reader-online",function(s){buildOnlineReader(s,b,0);});
+    go("reader-online",function(s){
+     buildOnlineReader(s,b,rememberedPage(onlineBookKey(b)));});
    });
-   grid.appendChild(btn);
+   wrapCard.appendChild(btn);
+   wrapCard.appendChild(favHeartBtn(onlineBookKey(b),b));
+   grid.appendChild(wrapCard);
   });
   body.appendChild(grid);
   body.appendChild(el("div","footer-note",L("来源：Global Digital Library / StoryWeaver · 许可 CC BY（署名）· 点开一本书开始读","Source: Global Digital Library / StoryWeaver · CC BY · Tap a book to start reading")));
@@ -693,6 +880,9 @@ function buildOnlineReader(scr,book,page){
   var pages=validateBookPages(rawPages,book.title);
   if(!pages.length){unreadable();return;}
   if(page<0)page=0;if(page>=pages.length)page=pages.length-1;
+  rememberBookPosition(onlineBookKey(book),page,
+   {title:book.title,publisher:book.publisher,license:book.license,
+    level:book.level,thumb:book.thumb,epub:book.epub,h5p:book.h5p||[]});
   var p=pages[page];
   body.innerHTML="";
   var wrap=el("div","row");wrap.style.alignItems="center";wrap.style.justifyContent="center";wrap.style.gap="3vw";
@@ -723,6 +913,10 @@ function buildOnlineReader(scr,book,page){
    return speak(p.text,"en"); /* online TTS first, device fallback */
   }
   body.appendChild(readerControls(body,{
+   favKey:onlineBookKey(book),
+   favMeta:{title:book.title,publisher:book.publisher,
+    license:book.license,level:book.level,thumb:book.thumb,
+    epub:book.epub,h5p:book.h5p||[]},
    prev:function(){cancelAutoTurn();if(page>0)goPage(page-1);},
    next:function(){cancelAutoTurn();advance();},
    read:function(){armAutoTurn(readPage(),advance);}
