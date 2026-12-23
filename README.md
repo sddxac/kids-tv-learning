@@ -23,14 +23,19 @@ and books that do not read as English are refused with a friendly message.
 
 No ads, no login, no analytics. Progress (stars/stickers) stays on device.
 
-Latest APK: `releases/kids-tv-learning-v2.8.apk`
+Latest APK (Android TV / box / phone): https://github.com/sddxac/kids-tv-learning/releases/latest/download/kids-tv-learning.apk
 
-Updates: from v2.5 the home screen has a "Check for updates" button
-(button only, no automatic checking). It reads `releases/version.json`
-from this repo, downloads the new APK and hands it to the system
-installer, which asks the user to confirm. Future releases must update
-`releases/version.json` (versionCode/versionName/apkFile/apkSize/notes)
-alongside the APK in `releases/`.
+Updates: the home screen has a "Check for updates" button, and from
+v2.8 the app also quietly checks once a day on launch and shows a home
+banner when a new version exists. It reads `releases/version.json`
+from this repo, downloads the APK from the GitHub Release asset
+(`apkUrl`) and hands it to the system installer, which asks the user
+to confirm. Future releases: publish a GitHub Release tagged `vX.Y`
+with the APK asset named `kids-tv-learning.apk` (fixed name keeps the
+latest-download link stable), and update `releases/version.json`
+(versionCode/versionName/apkFile/apkUrl/apkSize/notes). The APK copy
+in `releases/` is transitional for pre-v2.9 updaters and can be
+removed from the next version.
 
 ## Web version (free, no install)
 

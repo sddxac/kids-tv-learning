@@ -1,8 +1,9 @@
 {
-  "versionCode": 19,
-  "versionName": "2.8",
-  "apkFile": "kids-tv-learning-v2.8.apk",
+  "versionCode": 20,
+  "versionName": "2.9",
+  "apkFile": "kids-tv-learning-v2.9.apk",
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v2.9/kids-tv-learning.apk",
   "apkSize": 28637098,
-  "notesZh": "修复电视裁边：全站安全边距加大、主页瘦身，检查更新按钮不再被屏幕边缘裁掉；启动时每天静默检查一次更新，有新版主页顶部显示横幅，点横幅即可更新（安装仍需确认）。",
-  "notesEn": "Fixes TV overscan cropping: larger safe margins and a slimmer home screen so the update button is no longer cut off; quietly checks for updates once a day on launch and shows a home banner when a new version exists (install still needs your confirmation)."
+  "notesZh": "下载方式升级：以后新版通过 GitHub Releases 发布，应用内更新从 Release 下载。功能与 v2.8 相同。",
+  "notesEn": "APK distribution moves to GitHub Releases; in-app updates now download from the Release asset. Same features as v2.8."
 }

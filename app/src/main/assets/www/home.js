@@ -256,6 +256,17 @@ function updateTtsStatus(){
    which always asks the user to confirm. */
 var UPDATE_JSON_URL="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/version.json";
 var UPDATE_APK_BASE="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/";
+/* v2.9: APKs now ship as GitHub Release assets (download counts visible,
+   repo stops growing). version.json carries apkUrl; only this repo's
+   release-download prefix is trusted, else fall back to apkFile. */
+var UPDATE_APK_URL_PREFIX="https://github.com/sddxac/kids-tv-learning/releases/download/";
+function updateApkUrl(remote){
+ if(remote&&typeof remote.apkUrl==="string"&&
+    remote.apkUrl.indexOf(UPDATE_APK_URL_PREFIX)===0&&
+    /^[A-Za-z0-9._\/-]+\.apk$/.test(remote.apkUrl.slice(UPDATE_APK_URL_PREFIX.length)))
+  return remote.apkUrl;
+ return UPDATE_APK_BASE+remote.apkFile;
+}
 var updateBusy=false;
 var updateCheckSeq=0; /* v2.7: Cancel invalidates the in-flight check */
 var updateDownloadSeq=0; /* v2.7: cancel-download token */
@@ -386,7 +397,7 @@ function downloadUpdate(remote){
   }
  };
  try{
-  nativeBridge.downloadUpdate(UPDATE_APK_BASE+remote.apkFile,
+  nativeBridge.downloadUpdate(updateApkUrl(remote),
    remote.apkSize||0,id);
  }catch(e){cbMap[id]('{"error":"bridge"}');}
 }

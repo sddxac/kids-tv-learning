@@ -113,7 +113,11 @@ public class MainActivity extends Activity {
             // 302-redirects to raw.githubusercontent.com, which serves
             // the file directly (no objects/release-assets host).
             "raw.githubusercontent.com",
-            "github.com"
+            "github.com",
+            // v2.9: APKs are GitHub Release assets. Verified 2026-12-23:
+            // github.com/.../releases/download/... 302-redirects to
+            // release-assets.githubusercontent.com (signed URL).
+            "release-assets.githubusercontent.com"
     };
 
     @Override

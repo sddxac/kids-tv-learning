@@ -1860,6 +1860,18 @@ setTimeout(async () => {
   [...d.querySelectorAll('#modal-btns button')].find(b=>b.textContent.includes('打开原书页面')).click();
   await wait(30);
   assert('web original book opens GDL page', openedUrl==='https://content.digitallibrary.io/en/book/test/');
+  // v2.9: update APK from GitHub Release asset (apkUrl), fallback apkFile
+  assert('v2.9 apkUrl release asset preferred',
+    w.updateApkUrl({apkFile:'kids-tv-learning-v2.9.apk',
+      apkUrl:'https://github.com/sddxac/kids-tv-learning/releases/download/v2.9/kids-tv-learning.apk'})
+      === 'https://github.com/sddxac/kids-tv-learning/releases/download/v2.9/kids-tv-learning.apk');
+  assert('v2.9 apkUrl foreign host rejected, falls back',
+    w.updateApkUrl({apkFile:'kids-tv-learning-v2.9.apk',
+      apkUrl:'https://evil.example/releases/download/v2.9/kids-tv-learning.apk'})
+      === 'https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/kids-tv-learning-v2.9.apk');
+  assert('v2.9 no apkUrl falls back to folder',
+    w.updateApkUrl({apkFile:'kids-tv-learning-v2.9.apk'})
+      .endsWith('/releases/kids-tv-learning-v2.9.apk'));
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
     !e.includes('Not implemented') && !e.includes('Could not load') &&
