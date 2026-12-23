@@ -249,6 +249,7 @@ function startBreakTimer(){
 function showBreakScreen(){
  if(breakShowing)return;
  breakShowing=true;
+ if(typeof setMusicPaused==="function")setMusicPaused(true);
  stopSpeak();
  if(typeof cancelAutoTurn==="function")cancelAutoTurn();
  var old=document.getElementById("break-screen");if(old)old.remove();
@@ -274,6 +275,7 @@ function showBreakScreen(){
  row.appendChild(contBtn);
  row.appendChild(makeBtn("🏠 "+L("回首页休息","Rest at home"),"blue",function(){
   ov.remove();breakShowing=false;breakElapsedMs=0;breakLastTick=Date.now();
+  if(typeof setMusicPaused==="function")setMusicPaused(false);
   goHome();
  }));
  box.appendChild(row);
@@ -291,6 +293,7 @@ function breakParentGate(ov){
  parentGateCheck(function(){
   if(ov&&ov.parentNode)ov.remove();
   breakShowing=false;breakElapsedMs=0;breakLastTick=Date.now();
+  if(typeof setMusicPaused==="function")setMusicPaused(false);
   var items=focusables();if(items.length)setFocus(items[0]);
  });
 }

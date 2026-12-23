@@ -137,8 +137,8 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v2.6</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v2.6</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v2.7</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v2.7</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -192,7 +192,7 @@ function buildCredits(scr){
  var musicBtn=makeBtn((musicOn?"🎵 ":"🔇 ")+
   L("背景音乐","Music")+" "+(musicOn?L("开","On"):L("关","Off")),
   musicOn?"green small":"ghost small",function(){
-   setMusicOn(!musicOn);showScreen("home",buildHome);});
+   setMusicOn(!musicOn);showScreen("credits",buildCredits);});
  musicBtn.id="music-toggle-btn";
  musicBtn.setAttribute("aria-pressed",musicOn?"true":"false");
  rateRow.appendChild(musicBtn);
@@ -245,6 +245,8 @@ function updateTtsStatus(){
 var UPDATE_JSON_URL="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/version.json";
 var UPDATE_APK_BASE="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/";
 var updateBusy=false;
+var updateCheckSeq=0; /* v2.7: Cancel invalidates the in-flight check */
+var updateDownloadSeq=0; /* v2.7: cancel-download token */
 function currentAppVersion(){
  if(nativeBridge&&nativeBridge.appVersion){
   try{var v=JSON.parse(nativeBridge.appVersion());
@@ -259,6 +261,7 @@ function updateState(cur,remote){
  return remote.versionCode>cur.versionCode?"newer":"latest";
 }
 window.__updateProgress=function(pct){
+ if(!updateBusy)return; /* cancelled download: ignore late progress */
  var t=document.getElementById("modal-text");
  if(t)t.textContent=L("正在下载新版… ","Downloading update… ")+pct+"%";
 };
@@ -266,9 +269,11 @@ function checkForUpdates(){
  if(updateBusy)return;
  sndPop();
  var cur=currentAppVersion();
+ var seq=++updateCheckSeq;
  showModal(L("正在检查更新…（当前 v","Checking for updates… (current v")+cur.versionName+"）",
-  [{label:L("取消","Cancel"),cls:"green",fn:function(){}}]);
+  [{label:L("取消","Cancel"),cls:"green",fn:function(){updateCheckSeq++;}}]);
  nativeFetch(UPDATE_JSON_URL).then(function(remote){
+  if(seq!==updateCheckSeq)return; /* cancelled: ignore late result */
   var state=updateState(cur,remote);
   if(state==="invalid")throw new Error("bad version file");
   if(state==="latest"){
@@ -286,6 +291,7 @@ function checkForUpdates(){
      fn:function(){downloadUpdate(remote);}},
     {label:L("以后再说","Later"),cls:"ghost",fn:function(){}}]);
  }).catch(function(){
+  if(seq!==updateCheckSeq)return; /* cancelled: ignore late failure */
   showModal(L("😕 检查更新失败，请确认电视已联网后再试。",
               "😕 Update check failed. Please check the TV is online and try again."),
    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
@@ -308,10 +314,17 @@ function downloadUpdate(remote){
   return;
  }
  updateBusy=true;
+ var dseq=++updateDownloadSeq;
  showModal(L("正在下载新版… 0%","Downloading update… 0%"),
-  [{label:L("请稍等…","Please wait…"),cls:"ghost",fn:function(){}}]);
+  [{label:L("取消下载","Cancel download"),cls:"ghost",fn:function(){
+     updateDownloadSeq++;updateBusy=false;
+     if(nativeBridge.cancelUpdateDownload)
+      try{nativeBridge.cancelUpdateDownload();}catch(e){}
+     showToast(L("已取消下载","Download cancelled"));
+   }}]);
  var id="cb"+(++cbSeq);
  cbMap[id]=function(payload){
+  if(dseq!==updateDownloadSeq)return; /* cancelled: no surprise modal */
   updateBusy=false;
   var ok=false;
   try{ok=!!JSON.parse(payload).ok;}catch(e){}

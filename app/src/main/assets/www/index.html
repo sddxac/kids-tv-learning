@@ -44,7 +44,9 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3
 .btn.green{background:#2fbf71;box-shadow:0 .7vh 0 #1d8a4f}
 .btn.pink{background:#ef5da8;box-shadow:0 .7vh 0 #b93a7d}
 .btn.purple{background:#8b5cf6;box-shadow:0 .7vh 0 #6538c9}
-.btn.ghost{background:rgba(255,255,255,.16);box-shadow:0 .7vh 0 rgba(0,0,0,.3)}
+.btn.ghost{background:rgba(255,255,255,.16);color:#fff;box-shadow:0 .7vh 0 rgba(0,0,0,.3)}
+/* v2.7: ghost buttons on light surfaces (modal card, white cards) need dark text */
+#modal-box .btn.ghost,.card .btn.ghost{background:#e6ebf7;color:#2b3550;box-shadow:0 .7vh 0 #b9c4dd}
 .btn.small{font-size:1.45vw;padding:1.1vh 1.6vw;border-radius:1.2vw}
 .row{display:flex;gap:1.4vw;flex-wrap:wrap}
 .grow{flex:1}
@@ -147,8 +149,10 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
  display:none;align-items:center;justify-content:center;z-index:120}
 #modal.show{display:flex}
 #modal-box{background:#fff;color:#223;border-radius:2.2vw;padding:4vh 4vw;max-width:62vw;text-align:center;
- box-shadow:0 2vh 5vh rgba(0,0,0,.5)}
-#modal-text{font-size:2.2vw;font-weight:bold;line-height:1.5;margin-bottom:3vh;white-space:pre-line}
+ box-shadow:0 2vh 5vh rgba(0,0,0,.5);max-height:88vh;display:flex;flex-direction:column}
+#modal-text{font-size:2.2vw;font-weight:bold;line-height:1.5;margin-bottom:3vh;white-space:pre-line;
+ overflow-y:auto;min-height:0}
+#modal-btns{flex:0 0 auto}
 .confetti{position:fixed;top:-4vh;z-index:110;pointer-events:none;animation:fall linear forwards}
 .confetti.shape{width:1.5vw;height:1.5vw}
 .confetti.circle{border-radius:50%}
@@ -558,9 +562,10 @@ function sndSticker(){[784,988,1175,1568].forEach(function(f,i){
    never talks over the teacher voice. */
 var musicOn=store.get("ktv-music",false)===true;
 var musicTimer=null,musicStep=0,musicGain=null;
+var musicPaused=false; /* v2.7: break screen pauses music */
 var MUSIC_NOTES=[523,587,659,784,880,784,659,587,523,587,659,587,440,523,587,523];
 function musicTick(){
- if(!musicOn)return;
+ if(!musicOn||musicPaused)return;
  var c=ac();if(!c)return;
  if(!musicGain){musicGain=c.createGain();musicGain.gain.value=0.05;
   musicGain.connect(c.destination);}
@@ -588,7 +593,16 @@ function musicTick(){
 function setMusicOn(on){
  musicOn=!!on;store.set("ktv-music",musicOn);
  if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
- if(musicOn){ac();musicTick();musicTimer=setInterval(musicTick,620);}
+ if(musicOn&&!musicPaused){ac();musicTick();musicTimer=setInterval(musicTick,620);}
+}
+/* v2.7: pause/resume for the eye-rest break screen; resumes only if
+   music was on (musicOn itself is untouched, so the toggle state and
+   persisted preference survive the break). */
+function setMusicPaused(p){
+ musicPaused=!!p;
+ if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
+ if(musicPaused){if(musicGain)musicGain.gain.value=0;}
+ else if(musicOn){ac();musicTick();musicTimer=setInterval(musicTick,620);}
 }
 if(musicOn)setTimeout(function(){setMusicOn(true);},800);
 /* Reduced motion: honour the device setting (CSS handles the rest). */
@@ -1241,6 +1255,8 @@ function showModal(text,buttons){
  var box=$("#modal-btns");box.innerHTML="";
  buttons.forEach(function(b){
   var btn=makeBtn(b.label,b.cls||"",function(){closeModal();if(b.fn)b.fn();});
+  if(b.disabled){btn.disabled=true;btn.classList.remove("focusable");
+   btn.setAttribute("aria-disabled","true");}
   box.appendChild(btn);
  });
  $("#modal").classList.add("show");

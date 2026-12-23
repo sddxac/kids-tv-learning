@@ -1640,6 +1640,80 @@ setTimeout(async () => {
     dom2.window.langMode() === 'en' &&
     dom2.window.speechRate() === 0.8);
   dom2.window.close();
+
+  // v2.7: modal ghost button must not be white-on-white
+  assert('v2.7 modal ghost contrast rule', html.includes('#modal-box .btn.ghost') && html.includes('color:#2b3550'));
+  w.showModal('test',[{label:'Later',cls:'ghost',fn:function(){}}]);
+  const gb=w.document.querySelector('#modal-btns .btn.ghost');
+  assert('v2.7 modal ghost button labelled', !!gb && gb.textContent==='Later');
+  w.closeModal();
+  // v2.7 (4): modal height cap + scrollable text, buttons pinned
+  assert('v2.7 modal max-height + scrollable text CSS',
+    html.includes('max-height:88vh') && html.includes('overflow-y:auto') &&
+    html.includes('#modal-btns{flex:0 0 auto}'));
+  // v2.7 (2): disabled modal button excluded from focus
+  w.showModal('wait',[{label:'Please wait',cls:'ghost',disabled:true,fn:function(){}}]);
+  const disBtn=d.querySelector('#modal-btns button');
+  assert('v2.7 disabled modal button not focusable',
+    disBtn.disabled && !disBtn.classList.contains('focusable') &&
+    !w.focusables().includes(disBtn));
+  w.closeModal();
+  // v2.7 (3): check-update Cancel ignores late result
+  w.nativeBridge = {
+    appVersion: () => JSON.stringify({versionCode:17, versionName:'2.6'}),
+    canInstallUpdates: () => true,
+    fetchText: (url, id) => setTimeout(() => w.__nativeCb(id, JSON.stringify(
+      {versionCode:18, versionName:'2.7', apkFile:'kids-tv-learning-v2.7.apk',
+       apkSize:1, notesZh:'x', notesEn:'x'})), 60),
+    downloadUpdate: () => {}, cancelUpdateDownload: () => {}
+  };
+  w.checkForUpdates();
+  const cancelBtn=[...d.querySelectorAll('#modal-btns button')][0];
+  cancelBtn.click();
+  await wait(160);
+  assert('v2.7 cancelled check shows no late dialog',
+    !d.getElementById('modal').classList.contains('show'));
+  // v2.7 (2): real cancel download — native cancel called, late
+  // callback/progress produce no surprise modal
+  let cancelCalled=false, dlCbId=null;
+  w.nativeBridge.downloadUpdate=(url,size,id)=>{dlCbId=id;};
+  w.nativeBridge.cancelUpdateDownload=()=>{cancelCalled=true;};
+  w.downloadUpdate({apkFile:'kids-tv-learning-v2.7.apk', apkSize:1});
+  await wait(20);
+  const dlCancel=[...d.querySelectorAll('#modal-btns button')]
+    .find(b=>b.textContent.includes('取消下载')||b.textContent.includes('Cancel download'));
+  assert('v2.7 downloading dialog has cancel button (not Please wait)',
+    !!dlCancel && dlCancel.classList.contains('focusable'));
+  dlCancel.click();
+  assert('v2.7 cancel calls native + clears busy',
+    cancelCalled && w.updateBusy===false &&
+    !d.getElementById('modal').classList.contains('show'));
+  w.__updateProgress(80);
+  w.__nativeCb(dlCbId, JSON.stringify({cancelled:true}));
+  await wait(30);
+  assert('v2.7 late download callback shows no modal',
+    !d.getElementById('modal').classList.contains('show'));
+  // v2.7 (5): parent-area music toggle stays in parent area
+  w.showScreen('credits', w.buildCredits);
+  const pmBtn=d.getElementById('music-toggle-btn');
+  const musicWas=w.musicOn;
+  pmBtn.click(); await wait(30);
+  assert('v2.7 parent music toggle stays in credits',
+    w.currentScreen==='credits' && w.musicOn===!musicWas &&
+    !!d.getElementById('music-toggle-btn'));
+  w.setMusicOn(musicWas);
+  // v2.7 (6): break screen pauses music, resume restores if was on
+  w.setMusicOn(true);
+  w.breakElapsedMs=0; w.showBreakScreen(); await wait(20);
+  assert('v2.7 break screen pauses music',
+    w.musicPaused===true && w.musicTimer===null && w.musicOn===true);
+  const homeRestBtn=[...d.querySelectorAll('#break-screen button')]
+    .find(b=>b.textContent.includes('回首页')||b.textContent.includes('Rest at home'));
+  homeRestBtn.click(); await wait(20);
+  assert('v2.7 leaving break resumes music',
+    w.musicPaused===false && w.musicTimer!==null);
+  w.setMusicOn(false);
+  assert('v2.7 music off stays off after break cycle', w.musicTimer===null);
   w.nativeBridge = null;
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

@@ -1,8 +1,8 @@
 {
-  "versionCode": 17,
-  "versionName": "2.6",
-  "apkFile": "kids-tv-learning-v2.6.apk",
+  "versionCode": 18,
+  "versionName": "2.7",
+  "apkFile": "kids-tv-learning-v2.7.apk",
   "apkSize": 28628634,
-  "notesZh": "趣味升级：离线绘本全部换成手绘风场景插图，吉祥物会眨眼跳跃挥手，界面改暖色手绘风，音效更丰富，还有可选背景音乐（主页开关，默认关）。",
-  "notesEn": "Fun upgrade: hand-drawn-style scene illustrations for all offline books, animated mascot (blink, jump, wave), warm hand-drawn UI, richer sound effects, and optional background music (home toggle, off by default)."
+  "notesZh": "修复弹窗白板按钮；下载更新可真取消，检查更新取消后不再突然弹窗；弹窗高度自适应；家长区音乐开关不跳页；护眼休息时暂停背景音乐。",
+  "notesEn": "Fixes white-on-white dialog buttons; update download can really be cancelled and a cancelled check no longer pops up later; dialogs fit the screen; parent-area music toggle stays put; background music pauses on the eye-rest break screen."
 }

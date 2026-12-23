@@ -46,6 +46,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
@@ -78,6 +79,9 @@ public class MainActivity extends Activity {
     // abort instead of racing the new narration. JS navigation already
     // cancels via showScreen -> stopSpeak -> Bridge.stopSpeak.
     private final AtomicInteger onlineGen = new AtomicInteger(0);
+    // v2.7: real cancel for update download.
+    private final AtomicBoolean updateCancelled = new AtomicBoolean(false);
+    private volatile HttpURLConnection updateConn = null;
     private volatile MediaPlayer onlinePlayer = null;
     private final Object onlineLock = new Object();
     private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
@@ -809,6 +813,7 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void fetchText(final String url, final String callbackId) {
+            updateCancelled.set(false);
             new Thread(new Runnable() {
                 @Override public void run() {
                     try {
@@ -914,6 +919,13 @@ public class MainActivity extends Activity {
         // verify size, then hand it to the system installer. Android
         // always asks the user to confirm the install itself.
         @JavascriptInterface
+        public void cancelUpdateDownload() {
+            updateCancelled.set(true);
+            HttpURLConnection c = updateConn;
+            if (c != null) try { c.disconnect(); } catch (Exception ignored) {}
+        }
+
+        @JavascriptInterface
         public void downloadUpdate(final String url, final long expectedSize,
                                    final String callbackId) {
             new Thread(new Runnable() {
@@ -927,6 +939,12 @@ public class MainActivity extends Activity {
                                 "KidsTVLearning update check",
                                 "application/vnd.android.package-archive, */*",
                                 null, 20000, 120000);
+                        updateConn = c;
+                        if (updateCancelled.get()) {
+                            c.disconnect();
+                            sendCallback(callbackId, "{\"cancelled\":true}");
+                            return;
+                        }
                         int code = c.getResponseCode();
                         if (code < 200 || code >= 300) {
                             sendCallback(callbackId, "{\"error\":\"HTTP " + code + "\"}");
@@ -940,6 +958,11 @@ public class MainActivity extends Activity {
                         byte[] buf = new byte[65536];
                         int n; long done = 0; int lastPct = -1;
                         while ((n = in.read(buf)) > 0) {
+                            if (updateCancelled.get()) {
+                                fos.close(); in.close(); out.delete();
+                                sendCallback(callbackId, "{\"cancelled\":true}");
+                                return;
+                            }
                             done += n;
                             if (done > 200L * 1024 * 1024) {
                                 fos.close(); in.close(); out.delete();
@@ -956,6 +979,11 @@ public class MainActivity extends Activity {
                             }
                         }
                         fos.close(); in.close();
+                        if (updateCancelled.get()) {
+                            out.delete();
+                            sendCallback(callbackId, "{\"cancelled\":true}");
+                            return;
+                        }
                         if (expectedSize > 0 && out.length() != expectedSize) {
                             out.delete();
                             sendCallback(callbackId, "{\"error\":\"size mismatch\"}");
@@ -965,8 +993,16 @@ public class MainActivity extends Activity {
                         launchInstaller(out);
                         sendCallback(callbackId, "{\"ok\":true}");
                     } catch (Exception e) {
-                        sendCallback(callbackId, "{\"error\":"
-                                + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
+                        if (updateCancelled.get()) {
+                            try { new File(getCacheDir(), ApkProvider.FILE_NAME).delete(); }
+                            catch (Exception ignored) {}
+                            sendCallback(callbackId, "{\"cancelled\":true}");
+                        } else {
+                            sendCallback(callbackId, "{\"error\":"
+                                    + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
+                        }
+                    } finally {
+                        updateConn = null;
                     }
                 }
             }).start();
