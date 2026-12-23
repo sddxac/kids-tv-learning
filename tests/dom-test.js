@@ -3,7 +3,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const www = path.join(__dirname, '..', 'app/src/main/assets/www') + '/';
 let html = fs.readFileSync(www + 'index.html', 'utf8');
-for (const f of ['phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'adventure.js', 'home.js']) {
+for (const f of ['art.js', 'phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'adventure.js', 'home.js']) {
   html = html.replace('<script src="' + f + '"></script>',
     '<script>' + fs.readFileSync(www + f, 'utf8') + '</script>');
 }
@@ -814,7 +814,7 @@ setTimeout(async () => {
   w.mascotReact('cheer');
   assert('v1.9 mascot cheer pop visible',
     d.querySelector('#mascot-pop').style.display==='block' &&
-    d.querySelector('#mascot-pop').innerHTML.includes('⭐'));
+    d.querySelector('#mascot-pop').innerHTML.includes('mascot-wave'));
   w.mascotReact('think');
   assert('v1.9 mascot think mood', w.mascotMood==='think');
   // adventure end-to-end (mock clicks: try options until correct)
@@ -1565,6 +1565,59 @@ setTimeout(async () => {
     d.getElementById('modal-text').textContent.includes('允许') ||
     d.getElementById('modal-text').textContent.includes('permission'));
   w.closeModal();
+
+
+  /* ---- v2.6 fun/polish: illustrations, mascot, music, sounds ---- */
+  w.goHome();
+  assert('v2.6 home tiles use illustrated SVG icons',
+    d.querySelectorAll('.home-tile .tile-icon').length === 5);
+  let sceneOk = true, sceneCount = 0;
+  w.OFFLINE_BOOKS.forEach((b, bi) => b.pages.forEach((pg, pi) => {
+    const svg = w.bookScene(bi, pi); sceneCount++;
+    const shapes = (svg.match(/<(circle|ellipse|path|rect|line)/g) || []).length;
+    if (!svg.includes('class="book-scene"') || shapes < 18 ||
+        !svg.includes('scene-hero')) sceneOk = false;
+  }));
+  assert('v2.6 every offline book page has a scene illustration (' +
+    sceneCount + ' pages)', sceneOk && sceneCount === 78);
+  w.showScreen('reader', s2 => w.buildOfflineReader(s2, 0, 2, false));
+  assert('v2.6 reader shows scene, not lone emoji',
+    !!d.querySelector('.book-scene') && !d.querySelector('.page-emoji'));
+  w.go('books', w.buildBooksMenu);
+  assert('v2.6 shelf covers are scene art',
+    d.querySelectorAll('.book-cover-art .book-scene').length === 13);
+  assert('v2.6 mascot moods animated classes',
+    w.mascotSvg('happy').includes('mascot-eyes') &&
+    w.mascotSvg('cheer').includes('mascot-wave') &&
+    w.mascotSvg('think').includes('mascot-think'));
+  assert('v2.6 chest svg animated lid+coins',
+    w.chestSvg().includes('chest-lid') && w.chestSvg().includes('chest-coins'));
+  w.goHome();
+  const musicBtn = d.getElementById('music-toggle-btn');
+  assert('v2.6 music toggle on home, default off',
+    !!musicBtn && w.musicOn === false &&
+    musicBtn.getAttribute('aria-pressed') === 'false');
+  w.setMusicOn(true);
+  assert('v2.6 music toggle persists on',
+    w.musicOn === true &&
+    JSON.parse(w.localStorage.getItem('ktv-music')) === true);
+  w.setMusicOn(false);
+  assert('v2.6 music toggle persists off',
+    w.musicOn === false &&
+    JSON.parse(w.localStorage.getItem('ktv-music')) === false);
+  assert('v2.6 sound variety functions exist',
+    ['sndPop','sndCorrect','sndWrong','sndCelebrate','sndFlip',
+     'sndStar','sndChest','sndSticker'].every(f => typeof w[f] === 'function'));
+  const idxHtml = fs.readFileSync(www + 'index.html', 'utf8');
+  assert('v2.6 reduced-motion honoured in CSS',
+    idxHtml.includes('prefers-reduced-motion') &&
+    idxHtml.includes('body.reduced-motion'));
+  assert('v2.6 no blue-purple template gradient / paper hills bg',
+    !idxHtml.includes('#5b8dd9') && idxHtml.includes('radial-gradient'));
+  w.confetti(24);
+  assert('v2.6 confetti shape variety',
+    d.querySelectorAll('.confetti.shape').length > 0);
+  d.querySelectorAll('.confetti').forEach(c => c.remove());
 
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {

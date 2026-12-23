@@ -407,7 +407,8 @@ function buildBookQuiz(scr,bookIdx,quizIdx){
  var quiz=quizzes[quizIdx%quizzes.length];
  topBar(scr,"🎯 "+L(book.zhTitle,book.title));
  var wrap=el("div","center grow");
- wrap.appendChild(el("div","page-emoji",book.cover));
+ var quizArt=el("div","book-scene-wrap");quizArt.innerHTML=bookCoverScene(bookIdx);
+ quizArt.style.maxWidth="30vw";wrap.appendChild(quizArt);
  wrap.appendChild(el("div","question",LB(esc(quiz[0]),esc(quiz[1]))));
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");fb.id="book-quiz-fb";
@@ -491,7 +492,7 @@ function buildBooksMenu(scr){
   var btn=el("button","book-card focusable");
   var levelLine=b.level?LB(esc(b.levelZh),esc(b.levelEn))+" · ":"";
   var hint=bookLevelHint(b);
-  btn.innerHTML='<div style="font-size:5.4vw;background:'+b.color+';border-radius:.9vw;padding:2.4vh 0">'+b.cover+'</div>'+
+  btn.innerHTML='<div class="book-cover-art" style="background:'+b.color+';border-radius:.9vw;padding:.6vh .4vw">'+bookCoverScene(idx)+'</div>'+
    '<div class="bt">'+LB(esc(b.zhTitle),esc(b.title))+'</div><div class="bp">'+levelLine+b.pages.length+" "+L("页","pages")+"</div>"+
    (hint?'<div class="bp">'+esc(hint)+"</div>":"");
   btn.addEventListener("click",function(){
@@ -611,7 +612,9 @@ function buildOfflineReader(scr,bookIdx,page,zhOn){
  topBar(scr,"📖 "+L(book.zhTitle,book.title));
  var p=book.pages[page];
  var wrap=el("div","row grow");wrap.style.alignItems="center";wrap.style.justifyContent="center";wrap.style.gap="3vw";
- var left=el("div","center");left.appendChild(el("div","page-emoji",p[0]));
+ var left=el("div","center");
+ var scene=el("div","book-scene-wrap");scene.innerHTML=bookScene(bookIdx,page);
+ left.appendChild(scene);
  var right=el("div","");right.style.maxWidth="46vw";
  var mode=langMode();
  if(mode!=="zh"){

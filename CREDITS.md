@@ -33,10 +33,16 @@
   Dolch words are public domain. No commercial scheme material copied.
 
 ## Assets
-- Mascot: original inline SVG. Icons in UI: system emoji characters
-  (rendered by device font). Launcher icon/banner: generated locally with
-  PIL + Noto Serif CJK (OFL). No OpenMoji/Kenney assets bundled in v1.
-- Sound effects: synthesized with WebAudio.
+- Mascot, home-tile icons and offline-book illustrations (v2.6):
+  original hand-drawn-style inline SVG written for this app
+  (`assets/www/art.js`); remaining UI glyphs are system emoji.
+  Launcher icon/banner: generated locally with PIL + Noto Serif CJK (OFL).
+  No OpenMoji/Kenney assets bundled: kenney.nl refused the download
+  (HTTP 403, 2026-12-23) and a GitHub mirror failed a security check,
+  so no third-party art/audio was used.
+- Sound effects + background music (v2.6): original WebAudio synthesis
+  (pop variants, arpeggios, boing, sparkle, fanfare, page flip, and a
+  music-box pentatonic loop, off by default, ducks under narration).
 - Phonics speech (v1.1+): pre-generated British English audio clips bundled
   in `assets/www/audio/` (49 sound cards, 49 pure sounds, 60 CVC words,
   12 tricky words, 4 phrases; generated with Muse TTS voice

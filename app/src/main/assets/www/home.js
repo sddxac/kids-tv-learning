@@ -40,16 +40,16 @@ function buildHome(scr){
  scr.appendChild(advRow);
  var grid=el("div","");grid.id="home-grid";
  var tiles=[
-  ["🔤","自然拼读","Phonics","听音 · 拼读游戏","Sounds · Blending games","linear-gradient(160deg,#ff8c42,#f45d22)",function(){go("phonics",buildPhonicsMenu);}],
-  ["🔢","小学数学","Maths","数数 · 加减 · 钟表","Counting · Sums · Clock","linear-gradient(160deg,#3d8bfd,#1f5fc0)",function(){go("maths",buildMathsMenu);}],
-  ["🧠","数学思维","Thinking","规律 · 记忆 · 迷宫","Patterns · Memory · Maze","linear-gradient(160deg,#8b5cf6,#6538c9)",function(){go("thinking",buildThinkingMenu);}],
-  ["📚","绘本阅读","Picture Books","在线新书 + 离线绘本","Online + offline books","linear-gradient(160deg,#2fbf71,#1d8a4f)",function(){go("books",buildBooksMenu);}],
-  ["❓","十万个为什么","Why?","问答 + 探索世界","Questions + Explore","linear-gradient(160deg,#ef5da8,#b93a7d)",function(){go("why",buildWhyMenu);}]
+  ["phonics","自然拼读","Phonics","听音 · 拼读游戏","Sounds · Blending games","linear-gradient(160deg,#ff9e57,#f45d22)",function(){go("phonics",buildPhonicsMenu);}],
+  ["maths","小学数学","Maths","数数 · 加减 · 钟表","Counting · Sums · Clock","linear-gradient(160deg,#4da3ff,#1f5fc0)",function(){go("maths",buildMathsMenu);}],
+  ["thinking","数学思维","Thinking","规律 · 记忆 · 迷宫","Patterns · Memory · Maze","linear-gradient(160deg,#a06cd5,#6538c9)",function(){go("thinking",buildThinkingMenu);}],
+  ["books","绘本阅读","Picture Books","在线新书 + 离线绘本","Online + offline books","linear-gradient(160deg,#3ecf7f,#1d8a4f)",function(){go("books",buildBooksMenu);}],
+  ["why","十万个为什么","Why?","问答 + 探索世界","Questions + Explore","linear-gradient(160deg,#f27bb5,#b93a7d)",function(){go("why",buildWhyMenu);}]
  ];
  tiles.forEach(function(t){
   var b=el("button","home-tile focusable");
   b.style.background=t[5];
-  b.innerHTML='<div class="icon">'+t[0]+'</div><div class="name">'+LB(t[1],t[2])+'</div>'+
+  b.innerHTML='<div class="icon">'+tileIcon(t[0])+'</div><div class="name">'+LB(t[1],t[2])+'</div>'+
    '<div class="desc">'+LB(t[3],t[4])+"</div>";
   b.addEventListener("click",function(){sndPop();t[6]();});
   grid.appendChild(b);
@@ -80,6 +80,13 @@ function buildHome(scr){
  rateRow.style.gap="1.5vw";rateRow.style.marginBottom="1.2vh";
  rateRow.appendChild(el("div","",LB("朗读语速","Speech rate")));
  rateRow.appendChild(rateSelector());
+ var musicBtn=makeBtn((musicOn?"🎵 ":"🔇 ")+
+  L("背景音乐","Music")+" "+(musicOn?L("开","On"):L("关","Off")),
+  musicOn?"green small":"ghost small",function(){
+   setMusicOn(!musicOn);showScreen("home",buildHome);});
+ musicBtn.id="music-toggle-btn";
+ musicBtn.setAttribute("aria-pressed",musicOn?"true":"false");
+ rateRow.appendChild(musicBtn);
  scr.appendChild(rateRow);
  var foot=el("div","row");foot.style.justifyContent="center";
  foot.appendChild(makeBtn("🏆 "+L("我的贴纸","My Stickers"),"purple small",function(){go("stickers",buildStickers);}));
@@ -130,8 +137,8 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v2.5</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v2.5</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v2.6</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v2.6</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -139,8 +146,8 @@ function buildCredits(scr){
    "· Explore: hand-written fun facts for 139 topics (work offline); 'Read with a grown-up' shows Chinese/English Wikipedia summaries, CC BY-SA 3.0, credited on each page."],
   ["· Phonics 顺序：Letters and Sounds 经典顺序；单词为常见可拼读词（Dyslexia Steps CC BY 4.0 / Dolch 公版）。未复制商业教材。",
    "· Phonics order: classic Letters and Sounds; decodable words (Dyslexia Steps CC BY 4.0 / Dolch public domain). No commercial scheme copied."],
-  ["· 离线绘本与十万个为什么问答（中英）：本应用原创，事实经核对、表述保守。图标为 emoji 与自绘 SVG；音效由 WebAudio 合成。",
-   "· Offline books and Why? Q&A (Chinese + English): original to this app, facts checked. Icons are emoji and hand-drawn SVG; effects are WebAudio."],
+  ["· 离线绘本与十万个为什么问答（中英）：本应用原创，事实经核对、表述保守。图标与离线绘本插图为本应用原创手绘风 SVG；音效与背景音乐由 WebAudio 原创合成。",
+   "· Offline books and Why? Q&A (Chinese + English): original to this app, facts checked. Icons and offline-book illustrations are original hand-drawn-style SVG; effects and background music are original WebAudio."],
   ["· <b>内置朗读</b>：Phonics 发音、离线绘本、十万个为什么问答均为预生成音频（中英双语），离线可用，不依赖设备语音包。在线绘本与探索世界用在线朗读（需联网，失败自动改用设备语音）；数学/思维讲解为内置音频。",
    "· <b>Bundled narration</b>: Phonics, offline books and Why? cards use pre-generated audio (Chinese + English), offline, no voice pack needed. Online books and Explore use online narration (needs internet, falls back to device voice); maths/thinking prompts are bundled audio."],
   ["<b>使用提示</b>","<b>Tips</b>"],
@@ -182,6 +189,13 @@ function buildCredits(scr){
  rateRow.style.marginTop="1.2vh";rateRow.style.gap="1.5vw";
  rateRow.appendChild(el("div","",LB("朗读语速","Speech rate")));
  rateRow.appendChild(rateSelector());
+ var musicBtn=makeBtn((musicOn?"🎵 ":"🔇 ")+
+  L("背景音乐","Music")+" "+(musicOn?L("开","On"):L("关","Off")),
+  musicOn?"green small":"ghost small",function(){
+   setMusicOn(!musicOn);showScreen("home",buildHome);});
+ musicBtn.id="music-toggle-btn";
+ musicBtn.setAttribute("aria-pressed",musicOn?"true":"false");
+ rateRow.appendChild(musicBtn);
  scr.appendChild(rateRow);
  var row=el("div","row");row.style.justifyContent="center";row.style.marginTop="1.6vh";
  row.appendChild(makeBtn("🔊 "+L("声音测试","Sound Test"),"green small",function(){

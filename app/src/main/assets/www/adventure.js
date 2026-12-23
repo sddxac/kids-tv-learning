@@ -146,30 +146,38 @@ function mathsResult(kind,firstTryCorrect){
 
 /* ---- mascot reactions ---- */
 function mascotSvg(mood){
- var eyes,mouth,extra="";
+ var eyes,mouth,extra="",armR="";
  if(mood==="cheer"){
   eyes='<path d="M54 94 Q68 80 82 94" fill="none" stroke="#28303c" stroke-width="8" stroke-linecap="round"/>'
       +'<path d="M118 94 Q132 80 146 94" fill="none" stroke="#28303c" stroke-width="8" stroke-linecap="round"/>';
   mouth='<path d="M60 124 Q100 170 140 124 Q100 142 60 124" fill="#b45000"/>';
-  extra='<text x="18" y="52" font-size="30">⭐</text><text x="158" y="52" font-size="30">⭐</text>';
+  extra='<path d="M24 34 l4 12 12 4-12 4-4 12-4-12-12-4 12-4Z" fill="#ffd60a"/>'
+       +'<path d="M176 30 l4 12 12 4-12 4-4 12-4-12-12-4 12-4Z" fill="#ef476f"/>';
+  armR='<g class="mascot-wave"><path d="M172 118 q30-16 34-48" stroke="#e68c00" stroke-width="15" fill="none" stroke-linecap="round"/>'
+      +'<circle cx="208" cy="64" r="13" fill="#ffd166" stroke="#e68c00" stroke-width="5"/></g>';
  }else if(mood==="think"){
-  eyes='<circle cx="68" cy="92" r="10" fill="#28303c"/><circle cx="132" cy="92" r="10" fill="#28303c"/>'
+  eyes='<g class="mascot-eyes"><circle cx="68" cy="92" r="10" fill="#28303c"/><circle cx="132" cy="92" r="10" fill="#28303c"/></g>'
       +'<path d="M52 72 Q68 64 84 70" fill="none" stroke="#b45000" stroke-width="6" stroke-linecap="round"/>'
       +'<path d="M116 70 Q132 64 148 72" fill="none" stroke="#b45000" stroke-width="6" stroke-linecap="round"/>';
   mouth='<path d="M78 140 Q100 132 122 140" fill="none" stroke="#b45000" stroke-width="8" stroke-linecap="round"/>';
-  extra='<text x="152" y="48" font-size="34">💭</text>';
- }else{ /* happy */
-  eyes='<circle cx="68" cy="92" r="11" fill="#28303c"/><circle cx="132" cy="92" r="11" fill="#28303c"/>'
-      +'<circle cx="72" cy="88" r="4" fill="#fff"/><circle cx="136" cy="88" r="4" fill="#fff"/>';
+  extra='<circle cx="164" cy="62" r="9" fill="#dff4ff"/><circle cx="182" cy="42" r="14" fill="#dff4ff"/>'
+       +'<circle cx="196" cy="20" r="18" fill="#dff4ff"/>'
+       +'<text x="196" y="30" font-size="26" font-weight="bold" text-anchor="middle" fill="#4361ee">?</text>';
+ }else{ /* happy: blinking eyes */
+  eyes='<g class="mascot-eyes"><circle cx="68" cy="92" r="11" fill="#28303c"/><circle cx="132" cy="92" r="11" fill="#28303c"/>'
+      +'<circle cx="72" cy="88" r="4" fill="#fff"/><circle cx="136" cy="88" r="4" fill="#fff"/></g>';
   mouth='<path d="M64 128 Q100 162 136 128" fill="none" stroke="#b45000" stroke-width="8" stroke-linecap="round"/>';
  }
- return '<svg viewBox="0 0 200 200" width="100%" height="100%">'
+ return '<svg class="mascot-art mascot-'+mood+'" viewBox="0 0 220 210" width="100%" height="100%">'
+  +'<g class="mascot-body">'
+  +'<path d="M30 122 q-24 10-28 34" stroke="#e68c00" stroke-width="15" fill="none" stroke-linecap="round"/>'
+  +(armR||'<path d="M172 122 q24 10 28 34" stroke="#e68c00" stroke-width="15" fill="none" stroke-linecap="round"/>')
   +'<circle cx="100" cy="105" r="82" fill="#ffd166" stroke="#e68c00" stroke-width="7"/>'
   +'<path d="M100 23 q6-20 26-22" fill="none" stroke="#2fbf71" stroke-width="8" stroke-linecap="round"/>'
   +'<ellipse cx="138" cy="14" rx="20" ry="11" fill="#2fbf71" transform="rotate(-24 138 14)"/>'
   +eyes+mouth
   +'<ellipse cx="42" cy="122" rx="15" ry="10" fill="#ff9696"/><ellipse cx="158" cy="122" rx="15" ry="10" fill="#ff9696"/>'
-  +extra+'</svg>';
+  +'</g>'+extra+'</svg>';
 }
 var mascotMood="happy",mascotTimer=null;
 function mascotReact(mood){
@@ -534,7 +542,7 @@ function buildAdventureFinish(scr){
  var st=adventureState||{score:0,steps:[]};
  topBar(scr,"🗺️ "+L("今日冒险","Today's Adventure"));
  var c=el("div","center grow");
- c.innerHTML='<div class="big-emoji">🧰✨</div><div class="question">'+
+ c.innerHTML='<div class="chest-wrap">'+chestSvg()+'</div><div class="question">'+
   LB("宝箱打开啦！你完成了今日冒险！","The treasure chest is open! Adventure complete!")+
   "</div>";
  var row=el("div","row");row.style.justifyContent="center";
@@ -544,7 +552,7 @@ function buildAdventureFinish(scr){
   function(){adventureState=null;
    showScreen("adventure",buildAdventure);}));
  c.appendChild(row);scr.appendChild(c);
- celebrate(5,"","adventure");
+ celebrate(5,"","adventure");sndChest();
  mascotReact("cheer");
  var mode=langMode();
  playClipSeq(mode==="zh"?["adventure-done-zh"]:

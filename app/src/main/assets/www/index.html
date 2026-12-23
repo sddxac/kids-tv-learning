@@ -6,14 +6,26 @@
 <title>儿童学习乐园</title>
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#1b2a6b;
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
  font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;color:#fff}
 #bg{position:fixed;left:0;top:0;width:100%;height:100%;
- background:linear-gradient(160deg,#1b2a6b 0%,#27408f 45%,#3a5fb8 75%,#5b8dd9 100%)}
+ background:
+  radial-gradient(circle at 12% 18%,rgba(255,209,102,.28) 0 9vw,transparent 10vw),
+  radial-gradient(circle at 88% 12%,rgba(239,93,168,.22) 0 8vw,transparent 9vw),
+  radial-gradient(circle at 82% 88%,rgba(76,201,240,.20) 0 10vw,transparent 11vw),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 2px,transparent 2px 7px),
+  linear-gradient(160deg,#33244d 0%,#27436e 48%,#1f5f6e 100%)}
+#bg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:13vh;
+ background:radial-gradient(ellipse 22vw 9vh at 8% 108%,#3f7d4e 62%,transparent 63%),
+  radial-gradient(ellipse 30vw 11vh at 42% 112%,#356b43 62%,transparent 63%),
+  radial-gradient(ellipse 26vw 10vh at 78% 108%,#3f7d4e 62%,transparent 63%),
+  radial-gradient(ellipse 20vw 8vh at 102% 110%,#2f5d3a 62%,transparent 63%);opacity:.85}
 .star-bg{position:absolute;color:#ffe9a8;opacity:.75;animation:twinkle 2.6s ease-in-out infinite}
 @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:.95;transform:scale(1.15)}}
 #app{position:fixed;left:0;top:0;width:100%;height:100%;padding:2.2vh 3.2vw}
 .screen{position:absolute;left:3.2vw;right:3.2vw;top:2.2vh;bottom:2.2vh;display:none;flex-direction:column}
+.screen.active{animation:screen-in .34s cubic-bezier(.2,1.4,.4,1)}
+@keyframes screen-in{from{opacity:0;transform:translateX(3.2vw) scale(.985)}to{opacity:1;transform:none}}
 .screen.active{display:flex}
 h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3vh 0 rgba(0,0,0,.25);letter-spacing:.05em}
 .subtitle{font-size:1.5vw;opacity:.92;margin:0 0 1.6vh}
@@ -21,7 +33,10 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3
 .badge{background:rgba(255,255,255,.16);border:.25vw solid rgba(255,255,255,.35);border-radius:2vw;
  padding:.5vh 1.4vw;font-size:1.5vw;font-weight:bold}
 .focusable{cursor:pointer;outline:none;transition:transform .13s ease,box-shadow .13s ease,background .13s ease}
-.focusable.focused{transform:scale(1.07);box-shadow:0 0 0 .45vw #ffd166,0 1.2vh 3vh rgba(0,0,0,.45);z-index:5;position:relative}
+.focusable.focused{transform:scale(1.07) rotate(-.6deg);box-shadow:0 0 0 .45vw #ffd166,0 0 0 .72vw rgba(255,255,255,.85),0 1.2vh 3vh rgba(0,0,0,.45);z-index:5;position:relative;animation:focus-bounce .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes focus-bounce{0%{transform:scale(1)}55%{transform:scale(1.13) rotate(.8deg)}100%{transform:scale(1.07) rotate(-.6deg)}}
+.btn:active,.home-tile:active,.menu-tile:active,.option:active,.sound-card:active,.book-card:active{transform:scale(.94) rotate(.5deg)!important}
+.btn,.home-tile,.menu-tile,.card,.option,.sound-card,.book-card,.why-card{border-radius:1.8vw .7vw 1.9vw .8vw/.9vw 1.9vw .8vw 1.8vw}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:.7vw;background:#ff8c42;color:#fff;
  border:none;border-radius:1.6vw;padding:1.6vh 2.2vw;font-size:1.9vw;font-weight:bold;
  box-shadow:0 .7vh 0 #c65d1a;font-family:inherit}
@@ -40,7 +55,9 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3
 #home-grid{display:flex;gap:1.6vw;flex:1;align-items:stretch;padding:1vh 0 2vh}
 .home-tile{flex:1;border-radius:2vw;display:flex;flex-direction:column;align-items:center;justify-content:center;
  gap:1.2vh;text-align:center;padding:2vh 1vw;color:#fff;border:none;font-family:inherit}
-.home-tile .icon{font-size:5.2vw;line-height:1.1;animation:bob 2.8s ease-in-out infinite}
+.home-tile{border:.32vw dashed rgba(255,255,255,.75);box-shadow:0 1vh 0 rgba(0,0,0,.28),inset 0 0 0 .5vw rgba(255,255,255,.14)}
+.home-tile .icon{line-height:1;animation:bob 2.8s ease-in-out infinite}
+.tile-icon{width:7.2vw;height:7.2vw;filter:drop-shadow(0 .7vh 0 rgba(0,0,0,.22))}
 .home-tile .name{font-size:2.1vw;font-weight:bold;line-height:1.25}
 .home-tile .desc{font-size:1.15vw;opacity:.95;line-height:1.4}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.1vh)}}
@@ -79,6 +96,33 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3
 #reader-img{max-height:62vh;max-width:52vw;border-radius:1.6vw;box-shadow:0 1.2vh 3vh rgba(0,0,0,.4);background:#fff}
 #reader-text{font-size:2.3vw;line-height:1.55;font-weight:bold}
 .page-emoji{font-size:11vw;line-height:1.2;animation:bob 3.4s ease-in-out infinite}
+.book-scene{width:min(42vw,86vh);max-width:88vw;height:auto;border:.45vw solid #fff3d6;border-radius:2vw .9vw 2.1vw 1vw/1vw 2.1vw .9vw 2vw;box-shadow:0 1.4vh 3.4vh rgba(0,0,0,.42);background:#fff8e1}
+.book-cover-art .book-scene{width:100%;border-width:.28vw;box-shadow:none}
+#offline-book-grid{overflow-y:auto;flex:1;padding-bottom:1vh;scrollbar-width:none}
+#offline-book-grid::-webkit-scrollbar{display:none}
+.scene-float{animation:scene-float 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes scene-float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-9px) rotate(1.5deg)}}
+.chest-art{width:24vw;max-width:70vw;height:auto}
+.chest-lid{transform-box:fill-box;transform-origin:12% 92%;animation:chest-open 1.15s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes chest-open{0%{transform:rotate(0)}55%{transform:rotate(-34deg)}100%{transform:rotate(-27deg)}}
+.chest-coins{animation:coins-pop 1s .25s cubic-bezier(.2,1.7,.4,1) both;transform-box:fill-box;transform-origin:center}
+@keyframes coins-pop{0%{transform:translateY(26px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.sticker-album{background:rgba(255,243,214,.14);border:.3vw dashed rgba(255,255,255,.5);border-radius:1.8vw;padding:1.4vh 1vw;margin-bottom:1.6vh}
+.sticker-card{box-shadow:inset 0 0 0 .35vw #ffe9a8,0 .7vh 0 rgba(0,0,0,.25)}
+.mascot-art{overflow:visible}
+.mascot-body{transform-box:fill-box;transform-origin:50% 88%;animation:mascot-bob 2.8s ease-in-out infinite}
+.mascot-cheer .mascot-body{animation:mascot-jump .62s cubic-bezier(.2,1.6,.4,1) 3}
+.mascot-think .mascot-body{animation:mascot-tilt 1.6s ease-in-out infinite}
+.mascot-eyes{transform-box:fill-box;transform-origin:center;animation:mascot-blink 4.2s infinite}
+.mascot-wave{transform-box:fill-box;transform-origin:8% 92%;animation:mascot-wave .5s ease-in-out 6 alternate}
+@keyframes mascot-bob{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-4%) scale(.99,1.02)}}
+@keyframes mascot-jump{0%,100%{transform:translateY(0) scale(1.06,.92)}45%{transform:translateY(-13%) scale(.94,1.08)}}
+@keyframes mascot-tilt{0%,100%{transform:rotate(-3.5deg)}50%{transform:rotate(3.5deg)}}
+@keyframes mascot-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes mascot-wave{from{transform:rotate(-14deg)}to{transform:rotate(20deg)}}
+.fly-star{position:fixed;z-index:140;pointer-events:none;font-size:3vw;line-height:1;filter:drop-shadow(0 .4vh 0 rgba(0,0,0,.3))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 /* why */
 .why-card{width:21.5vw;min-height:20vh;background:#fff;color:#223;border:none;border-radius:1.8vw;
  font-family:inherit;padding:2vh 1.6vw;text-align:left;display:flex;flex-direction:column;gap:1vh}
@@ -106,6 +150,10 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3
  box-shadow:0 2vh 5vh rgba(0,0,0,.5)}
 #modal-text{font-size:2.2vw;font-weight:bold;line-height:1.5;margin-bottom:3vh;white-space:pre-line}
 .confetti{position:fixed;top:-4vh;z-index:110;pointer-events:none;animation:fall linear forwards}
+.confetti.shape{width:1.5vw;height:1.5vw}
+.confetti.circle{border-radius:50%}
+.confetti.ribbon{width:.7vw;height:2.6vw;border-radius:.4vw}
+.confetti.star{clip-path:polygon(50% 0,63% 36%,100% 36%,70% 58%,81% 100%,50% 74%,19% 100%,30% 58%,0 36%,37% 36%)}
 @keyframes fall{to{transform:translateY(112vh) rotate(720deg)}}
 .big-emoji{font-size:6vw;line-height:1.2}
 .credits{font-size:1.35vw;line-height:1.65;overflow:hidden}
@@ -311,7 +359,7 @@ function showNextStickerReveal(){
  box.appendChild(okBtn);
  ov.appendChild(box);
  document.body.appendChild(ov);
- confetti(46);sndCelebrate();
+ confetti(52);sndSticker();
  setFocus(okBtn);
  var mode=langMode();
  var slug=st[6]||idx;
@@ -337,8 +385,27 @@ function addStars(n,gameId){
  }
  var before=progress.stars;
  progress.stars+=awarded;saveProgress();updateStarBadges();
+ if(awarded>0){sndStar();flyStarToCounter();}
  if(awarded>0)queueStickerReveals(before,progress.stars);
  return awarded;
+}
+function flyStarToCounter(){
+ try{
+  var badge=document.querySelector(".star-count");
+  if(!badge||!badge.getBoundingClientRect)return;
+  var r=badge.getBoundingClientRect();
+  var star=el("div","fly-star","⭐");
+  star.style.left="50vw";star.style.top="46vh";
+  document.body.appendChild(star);
+  var dx=(r.left+r.width/2)-window.innerWidth/2;
+  var dy=(r.top+r.height/2)-window.innerHeight*0.46;
+  if(star.animate)star.animate([
+   {transform:"translate(-50%,-50%) scale(.5) rotate(0deg)",opacity:1},
+   {transform:"translate(calc(-50% + "+(dx*0.55)+"px),calc(-50% + "+(dy*0.7-70)+"px)) scale(1.35) rotate(160deg)",opacity:1,offset:.55},
+   {transform:"translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px)) scale(.55) rotate(320deg)",opacity:.9}
+  ],{duration:820,easing:"cubic-bezier(.2,.8,.3,1)"});
+  setTimeout(function(){star.remove();},880);
+ }catch(e){}
 }
 function updateStarBadges(){
  $$(".star-count").forEach(function(e){e.textContent="⭐ "+progress.stars;});
@@ -433,26 +500,100 @@ function speakMode(zh,en){
  });
 }
 
-/* ============ sound (WebAudio synth) ============ */
+/* ============ sound (original WebAudio synth, v2.6 variety) ============
+   All effects are synthesized here for this app (no third-party audio
+   files): pop variants, correct arpeggio + sparkle, gentle boing,
+   star sparkle, chest/sticker fanfare, page flip. Kenney CC0 was the
+   first choice but kenney.nl refused the download (403) and the GitHub
+   mirror failed a security check, so nothing third-party is bundled. */
 var audioCtx=null;
 function ac(){if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
  if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume();return audioCtx;}
-function tone(freq,dur,type,delay,vol){
+function tone(freq,dur,type,delay,vol,slideTo){
  var c=ac();if(!c)return;
  var o=c.createOscillator(),g=c.createGain();
- o.type=type||"sine";o.frequency.value=freq;
- var t=c.currentTime+(delay||0);
+ o.type=type||"sine";var t=c.currentTime+(delay||0);
+ o.frequency.setValueAtTime(freq,t);
+ if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
  g.gain.setValueAtTime(0.0001,t);
  g.gain.exponentialRampToValueAtTime(vol||0.18,t+0.02);
  g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
  o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+0.05);
 }
-function sndPop(){tone(620,0.12,"sine",0,0.12);tone(930,0.1,"sine",0.05,0.08);}
-function sndMove(){tone(440,0.06,"sine",0,0.045);}
-function sndCorrect(){[523,659,784,1047].forEach(function(f,i){tone(f,0.22,"triangle",i*0.09,0.16);});}
-function sndWrong(){tone(220,0.25,"sine",0,0.1);tone(185,0.3,"sine",0.12,0.09);}
-function sndCelebrate(){[523,659,784,1047,784,1047,1319].forEach(function(f,i){tone(f,0.3,"triangle",i*0.12,0.16);});}
-function sndFlip(){tone(350,0.09,"triangle",0,0.08);tone(520,0.09,"triangle",0.06,0.07);}
+function noiseBurst(dur,delay,vol,filterFreq){
+ var c=ac();if(!c||!c.createBuffer)return;
+ var len=Math.max(1,Math.floor(c.sampleRate*dur));
+ var buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
+ for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+ var src=c.createBufferSource();src.buffer=buf;
+ var f=c.createBiquadFilter();f.type="bandpass";f.frequency.value=filterFreq||900;f.Q.value=0.8;
+ var g=c.createGain(),t=c.currentTime+(delay||0);
+ g.gain.setValueAtTime(vol||0.08,t);
+ g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ src.connect(f);f.connect(g);g.connect(c.destination);src.start(t);
+}
+function sndPop(){var base=560+Math.random()*220;
+ tone(base,0.11,"sine",0,0.11,base*1.55);
+ tone(base*1.5,0.09,"triangle",0.045,0.07);}
+function sndMove(){tone(430+Math.random()*70,0.055,"sine",0,0.035,560);}
+function sndCorrect(){[523,659,784].forEach(function(f,i){tone(f,0.2,"triangle",i*0.08,0.15);});
+ tone(1047,0.34,"sine",0.24,0.16);tone(1568,0.28,"sine",0.32,0.08);
+ noiseBurst(0.18,0.22,0.025,5200);}
+function sndWrong(){tone(300,0.34,"sine",0,0.1,150);
+ tone(210,0.3,"triangle",0.1,0.07,140);}
+function sndCelebrate(){[523,659,784,1047,784,1047,1319,1568].forEach(function(f,i){
+  tone(f,0.3,"triangle",i*0.11,0.15);});
+ noiseBurst(0.5,0.1,0.03,4200);}
+function sndFlip(){noiseBurst(0.22,0,0.07,1100);noiseBurst(0.18,0.09,0.05,1700);}
+function sndStar(){tone(1319,0.16,"sine",0,0.1);tone(1760,0.24,"sine",0.07,0.1);
+ tone(2349,0.3,"sine",0.15,0.07);}
+function sndChest(){tone(392,0.22,"triangle",0,0.14);tone(523,0.22,"triangle",0.14,0.14);
+ tone(659,0.4,"triangle",0.28,0.16);noiseBurst(0.6,0.3,0.035,3600);
+ [1047,1319,1568].forEach(function(f,i){tone(f,0.34,"sine",0.42+i*0.1,0.1);});}
+function sndSticker(){[784,988,1175,1568].forEach(function(f,i){
+  tone(f,0.26,"triangle",i*0.1,0.14);});noiseBurst(0.4,0.15,0.03,4800);}
+/* Gentle background music (v2.6): original music-box pentatonic loop,
+   OFF by default, toggle on home, persisted ktv-music. Ducks to near
+   silence while narration/clips play (protectedAudioCount), so it
+   never talks over the teacher voice. */
+var musicOn=store.get("ktv-music",false)===true;
+var musicTimer=null,musicStep=0,musicGain=null;
+var MUSIC_NOTES=[523,587,659,784,880,784,659,587,523,587,659,587,440,523,587,523];
+function musicTick(){
+ if(!musicOn)return;
+ var c=ac();if(!c)return;
+ if(!musicGain){musicGain=c.createGain();musicGain.gain.value=0.05;
+  musicGain.connect(c.destination);}
+ var speaking=(typeof protectedAudioCount==="number"&&protectedAudioCount>0);
+ musicGain.gain.value=speaking?0.008:0.05;
+ if(!speaking){
+  var f=MUSIC_NOTES[musicStep%MUSIC_NOTES.length];
+  var o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
+  o.type="sine";o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.5,t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+1.15);
+  o.connect(g);g.connect(musicGain);o.start(t);o.stop(t+1.25);
+  if(musicStep%4===0){
+   var o2=c.createOscillator(),g2=c.createGain();
+   o2.type="triangle";o2.frequency.value=f/2;
+   g2.gain.setValueAtTime(0.0001,t);
+   g2.gain.exponentialRampToValueAtTime(0.22,t+0.04);
+   g2.gain.exponentialRampToValueAtTime(0.0001,t+1.8);
+   o2.connect(g2);g2.connect(musicGain);o2.start(t);o2.stop(t+1.9);
+  }
+ }
+ musicStep++;
+}
+function setMusicOn(on){
+ musicOn=!!on;store.set("ktv-music",musicOn);
+ if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
+ if(musicOn){ac();musicTick();musicTimer=setInterval(musicTick,620);}
+}
+if(musicOn)setTimeout(function(){setMusicOn(true);},800);
+/* Reduced motion: honour the device setting (CSS handles the rest). */
+try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+ document.body.classList.add("reduced-motion");}catch(e){}
 
 /* ============ TTS + native bridge + bundled clips ============ */
 var nativeBridge=(typeof AndroidBridge!=="undefined")?AndroidBridge:null;
@@ -1118,19 +1259,23 @@ function showExitConfirm(){
  ]);
 }
 function confetti(n){
- var icons=["⭐","🎉","🌟","🎈","✨","🏆"];
+ var colors=["#ffd166","#ef476f","#4cc9f0","#57cc6a","#c77dff","#ff8c42"];
+ var shapes=["circle","ribbon","star",""];
  for(var i=0;i<(n||36);i++){
-  var c=el("div","confetti",pick(icons));
+  var shape=pick(shapes),c;
+  if(shape){c=el("div","confetti shape "+shape);
+   c.style.background=pick(colors);}
+  else{c=el("div","confetti",pick(["⭐","🎉","🌟","🎈","✨","🏆","💛","🦋"]));
+   c.style.fontSize=(1.6+Math.random()*2.2)+"vw";}
   c.style.left=rand(96)+"vw";
-  c.style.fontSize=(1.6+Math.random()*2.2)+"vw";
   c.style.animationDuration=(1.8+Math.random()*1.8)+"s";
   c.style.animationDelay=(Math.random()*0.5)+"s";
   document.body.appendChild(c);
-  (function(node){setTimeout(function(){node.remove();},4200);})(c);
+  (function(node){setTimeout(function(){node.remove();},4400);})(c);
  }
 }
 function celebrate(stars,msg,gameId){
- addStars(stars||1,gameId);sndCelebrate();confetti(40);
+ addStars(stars||1,gameId);sndCelebrate();confetti(46);
 }
 var MASCOT_SVG='<svg viewBox="0 0 200 200" width="100%" height="100%">'
  +'<circle cx="100" cy="105" r="82" fill="#ffd166" stroke="#e68c00" stroke-width="7"/>'
@@ -1142,6 +1287,7 @@ var MASCOT_SVG='<svg viewBox="0 0 200 200" width="100%" height="100%">'
  +'<ellipse cx="42" cy="122" rx="15" ry="10" fill="#ff9696"/><ellipse cx="158" cy="122" rx="15" ry="10" fill="#ff9696"/>'
  +'</svg>';
 </script>
+<script src="art.js"></script>
 <script src="phonics.js"></script>
 <script src="narration.js"></script>
 <script src="maths.js"></script>

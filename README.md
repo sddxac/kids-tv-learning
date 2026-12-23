@@ -23,7 +23,7 @@ and books that do not read as English are refused with a friendly message.
 
 No ads, no login, no analytics. Progress (stars/stickers) stays on device.
 
-Latest APK: `releases/kids-tv-learning-v2.5.apk`
+Latest APK: `releases/kids-tv-learning-v2.6.apk`
 
 Updates: from v2.5 the home screen has a "Check for updates" button
 (button only, no automatic checking). It reads `releases/version.json`
