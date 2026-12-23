@@ -2121,16 +2121,24 @@ setTimeout(async () => {
     !d.getElementById('modal-text').textContent.includes('失败'));
   w.closeModal();
 
-  // ---- v3.2: English app name ----
-  assert('v3.2 web title English-first', d.title.startsWith('Kids Learning Park'));
-  const mf32 = JSON.parse(fs.readFileSync(www + 'manifest.webmanifest', 'utf8'));
-  assert('v3.2 manifest name/short_name English',
-    mf32.name.startsWith('Kids Learning Park') && mf32.short_name === 'Kids Park');
-  const man32 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
-  assert('v3.2 android label English + version 23/3.2',
-    man32.includes('android:label="Kids Learning Park"') &&
-    man32.includes('android:versionCode="23"') &&
-    man32.includes('android:versionName="3.2"'));
+  // ---- v3.3: localized app name by system/browser language ----
+  assert('v3.3 web title English for non-Chinese browser', d.title === 'Kids Learning Park');
+  assert('v3.3 title logic zh->Chinese, en/fr->English',
+    w.__localizedTitle('zh-CN').startsWith('儿童学习乐园') &&
+    w.__localizedTitle('zh-TW').startsWith('儿童学习乐园') &&
+    w.__localizedTitle('en-GB') === 'Kids Learning Park' &&
+    w.__localizedTitle('fr-FR') === 'Kids Learning Park');
+  const mf33 = JSON.parse(fs.readFileSync(www + 'manifest.webmanifest', 'utf8'));
+  assert('v3.3 manifest name/short_name English',
+    mf33.name.startsWith('Kids Learning Park') && mf33.short_name === 'Kids Park');
+  const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
+  const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
+  const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
+  assert('v3.3 android localized label + version 24/3.3',
+    man33.includes('android:label="@string/app_name"') &&
+    man33.includes('android:versionCode="24"') &&
+    man33.includes('android:versionName="3.3"') &&
+    strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

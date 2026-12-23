@@ -3,7 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>Kids Learning Park 儿童学习乐园</title>
+<title>Kids Learning Park</title>
+<script>
+// Localized app name: Chinese browser language -> Chinese first, else English.
+window.__localizedTitle=function(lang){return /^zh\b|^zh-/i.test(lang||'')?'儿童学习乐园 Kids Learning Park':'Kids Learning Park';};
+document.title=window.__localizedTitle(navigator.language);
+</script>
 <meta name="description" content="Bilingual Chinese/English learning for a 5-year-old: Phonics, maths, thinking games, picture books, Why? No ads, no login.">
 <meta name="theme-color" content="#2b2140">
 <link rel="manifest" href="manifest.webmanifest">

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Chinese system language (zh-CN, zh-TW, zh-HK, ...) -->
+    <string name="app_name">儿童学习乐园</string>
+</resources>

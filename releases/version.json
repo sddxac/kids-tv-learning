@@ -1,9 +1,9 @@
 {
-  "versionCode": 23,
-  "versionName": "3.2",
+  "versionCode": 24,
+  "versionName": "3.3",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.2/kids-tv-learning.apk",
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.3/kids-tv-learning.apk",
   "apkSize": 28727568,
-  "notesZh": "应用名称改为英文 Kids Learning Park（电视桌面、网页标题），中文名保留为副标题。",
-  "notesEn": "The app name is now in English: Kids Learning Park (TV launcher and web title), with the Chinese name kept as a subtitle."
+  "notesZh": "应用名随系统语言：中文系统显示「儿童学习乐园」，英文及其他语言显示 Kids Learning Park。网页标题同样按浏览器语言。",
+  "notesEn": "The app name now follows your system language: Chinese systems show 儿童学习乐园, English and other languages show Kids Learning Park. The web title follows the browser language too."
 }
