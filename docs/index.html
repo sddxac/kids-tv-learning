@@ -1,0 +1,1426 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>儿童学习乐园 Kids Learning Park</title>
+<meta name="description" content="Bilingual Chinese/English learning for a 5-year-old: Phonics, maths, thinking games, picture books, Why? No ads, no login.">
+<meta name="theme-color" content="#2b2140">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
+ font-family:"Noto Sans CJK SC","PingFang SC","Microsoft YaHei",sans-serif;color:#fff}
+#bg{position:fixed;left:0;top:0;width:100%;height:100%;
+ background:
+  radial-gradient(circle at 12% 18%,rgba(255,209,102,.28) 0 9vw,transparent 10vw),
+  radial-gradient(circle at 88% 12%,rgba(239,93,168,.22) 0 8vw,transparent 9vw),
+  radial-gradient(circle at 82% 88%,rgba(76,201,240,.20) 0 10vw,transparent 11vw),
+  repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 2px,transparent 2px 7px),
+  linear-gradient(160deg,#33244d 0%,#27436e 48%,#1f5f6e 100%)}
+#bg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:13vh;
+ background:radial-gradient(ellipse 22vw 9vh at 8% 108%,#3f7d4e 62%,transparent 63%),
+  radial-gradient(ellipse 30vw 11vh at 42% 112%,#356b43 62%,transparent 63%),
+  radial-gradient(ellipse 26vw 10vh at 78% 108%,#3f7d4e 62%,transparent 63%),
+  radial-gradient(ellipse 20vw 8vh at 102% 110%,#2f5d3a 62%,transparent 63%);opacity:.85}
+.star-bg{position:absolute;color:#ffe9a8;opacity:.75;animation:twinkle 2.6s ease-in-out infinite}
+@keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:.95;transform:scale(1.15)}}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;padding:2.2vh 3.2vw}
+.screen{position:absolute;left:3.2vw;right:3.2vw;top:2.2vh;bottom:2.2vh;display:none;flex-direction:column}
+.screen.active{animation:screen-in .34s cubic-bezier(.2,1.4,.4,1)}
+@keyframes screen-in{from{opacity:0;transform:translateX(3.2vw) scale(.985)}to{opacity:1;transform:none}}
+.screen.active{display:flex}
+h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3vh 0 rgba(0,0,0,.25);letter-spacing:.05em}
+.subtitle{font-size:1.5vw;opacity:.92;margin:0 0 1.6vh}
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1vh}
+.badge{background:rgba(255,255,255,.16);border:.25vw solid rgba(255,255,255,.35);border-radius:2vw;
+ padding:.5vh 1.4vw;font-size:1.5vw;font-weight:bold}
+.focusable{cursor:pointer;outline:none;transition:transform .13s ease,box-shadow .13s ease,background .13s ease}
+.focusable.focused{transform:scale(1.07) rotate(-.6deg);box-shadow:0 0 0 .45vw #ffd166,0 0 0 .72vw rgba(255,255,255,.85),0 1.2vh 3vh rgba(0,0,0,.45);z-index:5;position:relative;animation:focus-bounce .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes focus-bounce{0%{transform:scale(1)}55%{transform:scale(1.13) rotate(.8deg)}100%{transform:scale(1.07) rotate(-.6deg)}}
+.btn:active,.home-tile:active,.menu-tile:active,.option:active,.sound-card:active,.book-card:active{transform:scale(.94) rotate(.5deg)!important}
+.btn,.home-tile,.menu-tile,.card,.option,.sound-card,.book-card,.why-card{border-radius:1.8vw .7vw 1.9vw .8vw/.9vw 1.9vw .8vw 1.8vw}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:.7vw;background:#ff8c42;color:#fff;
+ border:none;border-radius:1.6vw;padding:1.6vh 2.2vw;font-size:1.9vw;font-weight:bold;
+ box-shadow:0 .7vh 0 #c65d1a;font-family:inherit}
+.btn.blue{background:#3d8bfd;box-shadow:0 .7vh 0 #1f5fc0}
+.btn.green{background:#2fbf71;box-shadow:0 .7vh 0 #1d8a4f}
+.btn.pink{background:#ef5da8;box-shadow:0 .7vh 0 #b93a7d}
+.btn.purple{background:#8b5cf6;box-shadow:0 .7vh 0 #6538c9}
+.btn.ghost{background:rgba(255,255,255,.16);color:#fff;box-shadow:0 .7vh 0 rgba(0,0,0,.3)}
+/* v2.7: ghost buttons on light surfaces (modal card, white cards) need dark text */
+#modal-box .btn.ghost,.card .btn.ghost{background:#e6ebf7;color:#2b3550;box-shadow:0 .7vh 0 #b9c4dd}
+.btn.small{font-size:1.45vw;padding:1.1vh 1.6vw;border-radius:1.2vw}
+.row{display:flex;gap:1.4vw;flex-wrap:wrap}
+.grow{flex:1}
+.center{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.card{background:rgba(255,255,255,.96);color:#223;border-radius:1.8vw;padding:2vh 2vw;
+ box-shadow:0 1vh 2.5vh rgba(0,0,0,.3)}
+/* home */
+#home-grid{display:flex;gap:1.6vw;flex:1;align-items:stretch;padding:1vh 0 2vh}
+.home-tile{flex:1;border-radius:2vw;display:flex;flex-direction:column;align-items:center;justify-content:center;
+ gap:1.2vh;text-align:center;padding:2vh 1vw;color:#fff;border:none;font-family:inherit}
+.home-tile{border:.32vw dashed rgba(255,255,255,.75);box-shadow:0 1vh 0 rgba(0,0,0,.28),inset 0 0 0 .5vw rgba(255,255,255,.14)}
+.home-tile .icon{line-height:1;animation:bob 2.8s ease-in-out infinite}
+.tile-icon{width:7.2vw;height:7.2vw;filter:drop-shadow(0 .7vh 0 rgba(0,0,0,.22))}
+.home-tile .name{font-size:2.1vw;font-weight:bold;line-height:1.25}
+.home-tile .desc{font-size:1.15vw;opacity:.95;line-height:1.4}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.1vh)}}
+#mascot{width:9vw;height:9vw;flex:none;animation:bob 3s ease-in-out infinite}
+.speech{background:#fff;color:#223;border-radius:1.6vw;padding:1.4vh 1.6vw;font-size:1.6vw;font-weight:bold;
+ position:relative;box-shadow:0 .8vh 2vh rgba(0,0,0,.25)}
+/* grids */
+.grid{display:flex;flex-wrap:wrap;gap:1.2vw;overflow:hidden;align-content:flex-start}
+.sound-card{width:12.2vw;height:19vh;background:#fff;color:#223;border:none;border-radius:1.6vw;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4vh;font-family:inherit}
+.sound-card .g{font-size:3.6vw;font-weight:bold;color:#27408f;line-height:1}
+.sound-card .e{font-size:2.6vw;line-height:1.15}
+.sound-card .w{font-size:1.35vw;font-weight:bold}
+.menu-tile{width:21vw;height:26vh;border-radius:2vw;border:none;color:#fff;font-family:inherit;
+ display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;padding:1.5vh 1vw;text-align:center}
+.menu-tile .icon{font-size:3.8vw}
+.menu-tile .name{font-size:1.9vw;font-weight:bold}
+.menu-tile .desc{font-size:1.1vw;opacity:.95;line-height:1.35}
+.option{min-width:15vw;min-height:13vh;background:#fff;color:#223;border:none;border-radius:1.8vw;
+ font-size:2.6vw;font-weight:bold;font-family:inherit;padding:1.5vh 2vw;
+ display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:.6vh}
+.option .sub{font-size:1.3vw;font-weight:normal;color:#556}
+.option.correct{background:#b8f4cf!important}
+.option.wrong{background:#ffd3d3!important;animation:shake .4s}
+@keyframes shake{0%,100%{transform:translateX(0)}25%{transform:translateX(-.6vw)}75%{transform:translateX(.6vw)}}
+.question{font-size:3vw;font-weight:bold;text-align:center;margin:1vh 0 2vh;line-height:1.35}
+.objects{font-size:3.4vw;letter-spacing:.6vw;text-align:center;line-height:1.5;max-width:88vw}
+.feedback{font-size:2.2vw;font-weight:bold;min-height:5vh;text-align:center}
+.progress-dots{font-size:1.6vw;letter-spacing:.4vw;text-align:center}
+/* books */
+.book-card{width:13.6vw;background:#fff;color:#223;border:none;border-radius:1.4vw;padding:1vh .7vw;
+ font-family:inherit;text-align:center}
+.book-card img{width:100%;height:24vh;object-fit:cover;border-radius:.9vw;background:#dde6ff}
+.book-card .bt{font-size:1.15vw;font-weight:bold;line-height:1.3;height:6.4vh;overflow:hidden;margin-top:.6vh}
+.book-card .bp{font-size:.95vw;color:#667}
+#reader-img{max-height:62vh;max-width:52vw;border-radius:1.6vw;box-shadow:0 1.2vh 3vh rgba(0,0,0,.4);background:#fff}
+#reader-text{font-size:2.3vw;line-height:1.55;font-weight:bold}
+.page-emoji{font-size:11vw;line-height:1.2;animation:bob 3.4s ease-in-out infinite}
+.book-scene{width:min(42vw,86vh);max-width:88vw;height:auto;border:.45vw solid #fff3d6;border-radius:2vw .9vw 2.1vw 1vw/1vw 2.1vw .9vw 2vw;box-shadow:0 1.4vh 3.4vh rgba(0,0,0,.42);background:#fff8e1}
+.book-cover-art .book-scene{width:100%;border-width:.28vw;box-shadow:none}
+#offline-book-grid{overflow-y:auto;flex:1;padding-bottom:1vh;scrollbar-width:none}
+#offline-book-grid::-webkit-scrollbar{display:none}
+.scene-float{animation:scene-float 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes scene-float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-9px) rotate(1.5deg)}}
+.chest-art{width:24vw;max-width:70vw;height:auto}
+.chest-lid{transform-box:fill-box;transform-origin:12% 92%;animation:chest-open 1.15s cubic-bezier(.2,1.5,.4,1) both}
+@keyframes chest-open{0%{transform:rotate(0)}55%{transform:rotate(-34deg)}100%{transform:rotate(-27deg)}}
+.chest-coins{animation:coins-pop 1s .25s cubic-bezier(.2,1.7,.4,1) both;transform-box:fill-box;transform-origin:center}
+@keyframes coins-pop{0%{transform:translateY(26px) scale(.6);opacity:0}100%{transform:none;opacity:1}}
+.sticker-album{background:rgba(255,243,214,.14);border:.3vw dashed rgba(255,255,255,.5);border-radius:1.8vw;padding:1.4vh 1vw;margin-bottom:1.6vh}
+.sticker-card{box-shadow:inset 0 0 0 .35vw #ffe9a8,0 .7vh 0 rgba(0,0,0,.25)}
+.mascot-art{overflow:visible}
+.mascot-body{transform-box:fill-box;transform-origin:50% 88%;animation:mascot-bob 2.8s ease-in-out infinite}
+.mascot-cheer .mascot-body{animation:mascot-jump .62s cubic-bezier(.2,1.6,.4,1) 3}
+.mascot-think .mascot-body{animation:mascot-tilt 1.6s ease-in-out infinite}
+.mascot-eyes{transform-box:fill-box;transform-origin:center;animation:mascot-blink 4.2s infinite}
+.mascot-wave{transform-box:fill-box;transform-origin:8% 92%;animation:mascot-wave .5s ease-in-out 6 alternate}
+@keyframes mascot-bob{0%,100%{transform:translateY(0) scale(1,1)}50%{transform:translateY(-4%) scale(.99,1.02)}}
+@keyframes mascot-jump{0%,100%{transform:translateY(0) scale(1.06,.92)}45%{transform:translateY(-13%) scale(.94,1.08)}}
+@keyframes mascot-tilt{0%,100%{transform:rotate(-3.5deg)}50%{transform:rotate(3.5deg)}}
+@keyframes mascot-blink{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.08)}}
+@keyframes mascot-wave{from{transform:rotate(-14deg)}to{transform:rotate(20deg)}}
+.fly-star{position:fixed;z-index:140;pointer-events:none;font-size:3vw;line-height:1;filter:drop-shadow(0 .4vh 0 rgba(0,0,0,.3))}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
+/* why */
+.why-card{width:21.5vw;min-height:20vh;background:#fff;color:#223;border:none;border-radius:1.8vw;
+ font-family:inherit;padding:2vh 1.6vw;text-align:left;display:flex;flex-direction:column;gap:1vh}
+.why-card .q{font-size:1.7vw;font-weight:bold;line-height:1.4}
+.why-card .cat{font-size:1.1vw;color:#fff;background:#8b5cf6;border-radius:1vw;padding:.3vh .9vw;align-self:flex-start}
+#why-answer{font-size:2vw;line-height:1.65}
+.topic-chip{background:rgba(255,255,255,.16);border:.25vw solid rgba(255,255,255,.4);color:#fff;
+ border-radius:2vw;padding:1.2vh 1.8vw;font-size:1.6vw;font-weight:bold;font-family:inherit}
+/* memory */
+.mem-card{width:11vw;height:17vh;border:none;border-radius:1.6vw;font-size:4vw;font-family:inherit;
+ background:linear-gradient(145deg,#ff8c42,#ef5da8);color:#fff}
+.mem-card.open{background:#fff}
+.mem-card.done{background:#b8f4cf}
+/* maze */
+#maze{display:grid;gap:.35vw;margin:0 auto}
+.maze-cell{width:6.2vw;height:9.5vh;border-radius:1vw;background:rgba(255,255,255,.18);
+ display:flex;align-items:center;justify-content:center;font-size:2.8vw}
+.maze-cell.wall{background:#22335f}
+.maze-cell.goal{background:#ffd166}
+/* modal / confetti */
+#modal{position:fixed;left:0;top:0;width:100%;height:100%;background:rgba(10,16,48,.72);
+ display:none;align-items:center;justify-content:center;z-index:120}
+#modal.show{display:flex}
+#modal-box{background:#fff;color:#223;border-radius:2.2vw;padding:4vh 4vw;max-width:62vw;text-align:center;
+ box-shadow:0 2vh 5vh rgba(0,0,0,.5);max-height:88vh;display:flex;flex-direction:column}
+#modal-text{font-size:2.2vw;font-weight:bold;line-height:1.5;margin-bottom:3vh;white-space:pre-line;
+ overflow-y:auto;min-height:0}
+#modal-btns{flex:0 0 auto}
+.confetti{position:fixed;top:-4vh;z-index:110;pointer-events:none;animation:fall linear forwards}
+.confetti.shape{width:1.5vw;height:1.5vw}
+.confetti.circle{border-radius:50%}
+.confetti.ribbon{width:.7vw;height:2.6vw;border-radius:.4vw}
+.confetti.star{clip-path:polygon(50% 0,63% 36%,100% 36%,70% 58%,81% 100%,50% 74%,19% 100%,30% 58%,0 36%,37% 36%)}
+@keyframes fall{to{transform:translateY(112vh) rotate(720deg)}}
+.big-emoji{font-size:6vw;line-height:1.2}
+.credits{font-size:1.35vw;line-height:1.65;overflow:hidden}
+.footer-note{font-size:1.15vw;opacity:.9;text-align:center;margin-top:1vh}
+#toast{position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);z-index:130;display:none;
+ background:rgba(20,28,70,.94);color:#ffe9a8;border:.3vw solid #ffd166;border-radius:1.6vw;
+ padding:1.6vh 2.4vw;font-size:1.5vw;font-weight:bold;max-width:80vw;text-align:center}
+.lang-switch{display:inline-flex;gap:.4vw;background:rgba(255,255,255,.16);border:.25vw solid rgba(255,255,255,.35);border-radius:2vw;padding:.45vh .5vw}
+.lang-btn{border:none;background:transparent;color:#fff;font-family:inherit;font-weight:bold;font-size:1.35vw;padding:.7vh 1.1vw;border-radius:1.6vw;cursor:pointer}
+.lang-btn.selected{background:#ffd166;color:#223}
+.lang-sub{font-size:.82em;opacity:.92}
+.loading{font-size:2.2vw;font-weight:bold;text-align:center;padding:6vh 0}
+.spin{display:inline-block;animation:spin 1.4s linear infinite;font-size:3.4vw}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* Web version: phone portrait must stay usable (APK is landscape TV).
+   vw-based TV sizes collapse in portrait, so scale up + allow scroll. */
+@media (orientation:portrait){
+ html,body{overflow:auto}
+ #app{position:relative;height:auto;min-height:100%;padding:2vh 3vw}
+ .screen{position:relative;left:0;right:0;top:0;bottom:0;min-height:96vh}
+ h1.title{font-size:6.4vw;white-space:normal}
+ .subtitle{font-size:4vw}
+ .badge{font-size:3.8vw;padding:1vh 3vw}
+ .btn{font-size:4.6vw;padding:1.8vh 5vw;border-radius:4vw}
+ .btn.small{font-size:4vw;padding:1.4vh 4vw}
+ .lang-btn{font-size:3.8vw;padding:1vh 2.6vw}
+ .topbar{flex-wrap:wrap;gap:1vh}
+ #mascot{width:20vw;height:20vw}
+ .speech{font-size:4.2vw}
+ #home-grid{flex-wrap:wrap}
+ .home-tile{flex:1 1 42%;min-height:24vh}
+ .tile-icon{width:16vw;height:16vw}
+ .home-tile .name{font-size:5vw}.home-tile .desc{font-size:3.4vw}
+ .sound-card{width:29vw;height:17vh}
+ .sound-card .g{font-size:9vw}.sound-card .e{font-size:7vw}.sound-card .w{font-size:3.8vw}
+ .menu-tile{width:44vw;height:24vh}
+ .menu-tile .icon{font-size:10vw}.menu-tile .name{font-size:4.8vw}.menu-tile .desc{font-size:3.4vw}
+ .option{min-width:40vw;min-height:12vh;font-size:6.4vw}
+ .option .sub{font-size:3.6vw}
+ .question{font-size:6.6vw}.objects{font-size:8vw}
+ .feedback{font-size:5.4vw}.progress-dots{font-size:4.4vw}
+ .book-card{width:44vw}
+ .book-card img{height:20vh}
+ .book-card .bt{font-size:3.8vw;height:auto}.book-card .bp{font-size:3.2vw}
+ .book-scene{width:92vw}
+ #reader-img{max-width:92vw;max-height:44vh}
+ #reader-text{font-size:5.6vw}
+ .page-emoji{font-size:26vw}
+ .why-card{width:92vw;min-height:16vh}
+ .why-card .q{font-size:4.8vw}.why-card .cat{font-size:3.4vw}
+ #why-answer{font-size:5vw}
+ .topic-chip{font-size:4.4vw;padding:1.4vh 4vw}
+ .mem-card{width:21vw;height:13vh;font-size:9vw}
+ .maze-cell{width:10.5vw;height:7.5vh;font-size:6vw}
+ #modal-box{max-width:94vw;padding:4vh 5vw}
+ #modal-text{font-size:5.4vw}
+ .big-emoji{font-size:16vw}
+ .credits{font-size:3.9vw;overflow-y:auto}
+ .footer-note{font-size:3.4vw}
+ #toast{font-size:4vw;max-width:92vw}
+ .loading{font-size:5.4vw}.spin{font-size:9vw}
+ .grid{overflow:visible}
+}
+</style>
+</head>
+<body>
+<div id="bg"></div>
+<div id="app"></div>
+<div id="toast"></div>
+<div id="modal"><div id="modal-box">
+  <div id="modal-text"></div>
+  <div class="row" style="justify-content:center" id="modal-btns"></div>
+</div></div>
+<script>
+"use strict";
+/* ============ utilities ============ */
+function $(sel,root){return (root||document).querySelector(sel);}
+function $$(sel,root){return Array.prototype.slice.call((root||document).querySelectorAll(sel));}
+function el(tag,cls,html){var e=document.createElement(tag);if(cls)e.className=cls;if(html!=null)e.innerHTML=html;return e;}
+function esc(s){return String(s==null?"":s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function rand(n){return Math.floor(Math.random()*n);}
+function pick(a){return a[rand(a.length)];}
+function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=rand(i+1);var t=a[i];a[i]=a[j];a[j]=t;}return a;}
+function sample(a,n){return shuffle(a).slice(0,n);}
+function range(a,b){var r=[];for(var i=a;i<=b;i++)r.push(i);return r;}
+var store={
+ get:function(k,d){try{var v=localStorage.getItem(k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+ set:function(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch(e){}}
+};
+var progress=store.get("ktv-progress",{stars:0,played:{}});
+/* v1.7 migration: keep stars/played, add per-game daily star counts. */
+if(!progress||typeof progress!=="object")progress={stars:0,played:{}};
+if(typeof progress.stars!=="number")progress.stars=0;
+if(!progress.played||typeof progress.played!=="object")progress.played={};
+if(!progress.starDays||typeof progress.starDays!=="object"||
+   typeof progress.starDays.counts!=="object"||!progress.starDays.counts)
+  progress.starDays={date:"",counts:{}};
+/* v1.8 migration: why-card stars claimed today (1 per card per day). */
+if(!progress.whyDays||typeof progress.whyDays!=="object"||
+   !Array.isArray(progress.whyDays.cards))
+  progress.whyDays={date:"",cards:[]};
+function saveProgress(){store.set("ktv-progress",progress);}
+/* Anti-farming (v1.7, cap raised v1.8): max 32 stars per game per day
+   (about two full rounds incl. celebration stars). Playing on is always
+   allowed; when capped, point the child at another game for more stars
+   (positive redirect, never "come back tomorrow"). */
+var STAR_CAP_PER_GAME_DAY=32;
+/* v2.0: 30 stickers in 3 albums. Entry: [stars,emoji,zh,en,albumZh,albumEn,slug].
+   Thresholds rise every ~10-20 stars early, then wider. Unlock state is
+   derived from total stars, so existing unlocks are preserved. */
+var STICKER_ALBUMS=[["动物朋友","Animal Friends"],["太空与自然","Space & Nature"],
+ ["交通与宝藏","Vehicles & Treasure"]];
+var STICKERS=[
+ [5,"🌱","小种子","Little Seed",1,1,"seed"],
+ [12,"🐥","小鸡","Chick",0,0,"chick"],
+ [20,"🦋","蝴蝶","Butterfly",0,0,"butterfly"],
+ [30,"🐰","小兔子","Bunny",0,0,"bunny"],
+ [42,"🦁","小狮子","Lion",0,0,"lion"],
+ [55,"🐼","大熊猫","Panda",0,0,"panda"],
+ [70,"🚀","小火箭","Rocket",1,1,"rocket"],
+ [88,"🌈","彩虹","Rainbow",1,1,"rainbow"],
+ [108,"🦊","小狐狸","Fox",0,0,"fox"],
+ [130,"🦉","猫头鹰","Owl",0,0,"owl"],
+ [155,"🚌","大巴士","Bus",2,2,"bus"],
+ [182,"🐸","小青蛙","Frog",0,0,"frog"],
+ [212,"🐧","企鹅","Penguin",0,0,"penguin"],
+ [245,"🌻","向日葵","Sunflower",1,1,"sunflower"],
+ [280,"🚂","小火车","Train",2,2,"train"],
+ [320,"✈️","小飞机","Aeroplane",2,2,"plane"],
+ [362,"⛵","小帆船","Sailboat",2,2,"boat"],
+ [408,"🐘","大象","Elephant",0,0,"elephant"],
+ [456,"🌙","月亮","Moon",1,1,"moon"],
+ [508,"⭐","星星","Star",1,1,"star"],
+ [564,"🌳","大树","Tree",1,1,"tree"],
+ [624,"🚲","自行车","Bicycle",2,2,"bicycle"],
+ [688,"🚒","消防车","Fire Engine",2,2,"fire-engine"],
+ [756,"🪐","小行星","Planet",1,1,"planet"],
+ [828,"❄️","雪花","Snowflake",1,1,"snowflake"],
+ [904,"🍂","小叶子","Leaf",1,1,"leaf"],
+ [984,"🏆","冠军杯","Champion Cup",2,2,"cup"],
+ [1068,"🦄","独角兽","Unicorn",2,2,"unicorn"],
+ [1156,"💎","小宝石","Gem",2,2,"gem"],
+ [1250,"👑","学习小国王","Learning King",2,2,"king"]
+];
+function nextSticker(){
+ var prev=0;
+ for(var i=0;i<STICKERS.length;i++){
+  if(progress.stars<STICKERS[i][0])
+   return {index:i,sticker:STICKERS[i],prev:prev,
+           need:STICKERS[i][0]-progress.stars};
+  prev=STICKERS[i][0];
+ }
+ return null;
+}
+function starToday(){
+ var d=new Date();
+ return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate();
+}
+function starsUsedToday(gameId){
+ if(progress.starDays.date!==starToday())return 0;
+ return progress.starDays.counts[gameId]||0;
+}
+/* Games the cap note can redirect to: a different, uncapped game. */
+var GAME_SUGGESTIONS=[
+ {id:"phonics-blend",zh:"拼读游戏",en:"Blending Game",icon:"🧩",
+  open:function(){go("blend",function(s){buildBlendGame(s,0,0);});}},
+ {id:"phonics-listen",zh:"听音选图",en:"Listen & Choose",icon:"👂",
+  open:function(){go("listen",function(s){buildListenGame(s,0,0);});}},
+ {id:"maths-count",zh:"小学数学",en:"Maths",icon:"🔢",
+  open:function(){go("maths",buildMathsMenu);}},
+ {id:"think-pattern",zh:"数学思维",en:"Thinking",icon:"🧠",
+  open:function(){go("thinking",buildThinkingMenu);}},
+ {id:"book-online",zh:"绘本阅读",en:"Picture Books",icon:"📚",
+  open:function(){go("books",buildBooksMenu);}},
+ {id:"why",zh:"十万个为什么",en:"Why?",icon:"❓",
+  open:function(){go("why",buildWhyMenu);}}
+];
+function suggestGame(cappedId){
+ for(var i=0;i<GAME_SUGGESTIONS.length;i++){
+  var g=GAME_SUGGESTIONS[i];
+  if(g.id!==cappedId&&starsUsedToday(g.id)<STAR_CAP_PER_GAME_DAY)return g;
+ }
+ return null;
+}
+var starCapNoted={};
+function showStarCapNote(gameId){
+ if(starCapNoted[gameId])return;
+ starCapNoted[gameId]=true;
+ var old=document.getElementById("star-cap-note");if(old)old.remove();
+ var sug=suggestGame(gameId);
+ var note=el("div","");
+ note.id="star-cap-note";
+ note.style.cssText="position:fixed;left:50%;bottom:4vh;transform:translateX(-50%);"+
+  "background:#fff;color:#27408f;border-radius:1.2vw;padding:1.4vh 2.4vw;"+
+  "font-size:1.7vw;font-weight:bold;text-align:center;z-index:95;"+
+  "box-shadow:0 .6vh 2vh rgba(0,0,0,.35);max-width:84vw";
+ note.appendChild(el("div","",LB("🦁 这个游戏的星星集满啦！",
+  "🦁 Stars for this game are full!")));
+ if(sug){
+  note.appendChild(el("div","",LB("去试试「"+sug.zh+"」，那里还有星星哦！",
+   "Try "+sug.en+" for more stars!")));
+  var goBtn=makeBtn(sug.icon+" "+L("去玩"+sug.zh,"Play "+sug.en),"green small",
+   function(){note.remove();sug.open();});
+  goBtn.id="star-cap-go";
+  note.appendChild(goBtn);
+  var keepBtn=makeBtn(L("继续玩这个","Keep playing here"),"ghost small",
+   function(){note.remove();});
+  note.appendChild(keepBtn);
+ }else{
+  note.appendChild(el("div","",LB("你今天集了好多星星，太厉害啦！还可以继续玩哦 🌈",
+   "You collected so many stars today. Amazing! You can keep playing 🌈")));
+ }
+ document.body.appendChild(note);
+ var first=$(".focusable",note);if(first)setFocus(first);
+ setTimeout(function(){if(note.parentNode){note.remove();var it=focusables();if(it.length)setFocus(it[0]);}},12000);
+}
+/* Sticker unlock reveal (v1.8): full-screen moment when addStars crosses
+   a threshold; queued if several cross at once, OK/tap to dismiss. */
+var stickerQueue=[],stickerShowing=false,stickerTimer=null;
+function queueStickerReveals(before,after){
+ STICKERS.forEach(function(st,i){
+  if(before<st[0]&&after>=st[0])stickerQueue.push(i);
+ });
+ if(stickerQueue.length&&!stickerShowing&&!stickerTimer){
+  /* brief delay so the answer feedback clip is not cut off */
+  stickerTimer=setTimeout(function(){stickerTimer=null;showNextStickerReveal();},1200);
+ }
+}
+function showNextStickerReveal(){
+ if(stickerShowing||!stickerQueue.length)return;
+ stickerShowing=true;
+ var idx=stickerQueue.shift(),st=STICKERS[idx];
+ var old=document.getElementById("sticker-reveal");if(old)old.remove();
+ var ov=el("div","");
+ ov.id="sticker-reveal";
+ ov.style.cssText="position:fixed;left:0;top:0;width:100%;height:100%;z-index:100;"+
+  "background:rgba(10,16,48,.78);display:flex;align-items:center;justify-content:center";
+ var box=el("div","");
+ box.style.cssText="background:#fff;color:#223;border-radius:2.2vw;padding:4vh 5vw;"+
+  "text-align:center;box-shadow:0 2vh 5vh rgba(0,0,0,.5);max-width:70vw";
+ box.appendChild(el("div","",'<span style="font-size:9vw;line-height:1.15">'+st[1]+"</span>"));
+ box.appendChild(el("div","question",LB("你得到了「"+st[2]+"」贴纸！",
+  "You got the "+st[3]+" sticker!")));
+ box.appendChild(el("div","subtitle","🦁 "+L("太棒啦，继续加油！","Well done! Keep going!")));
+ var okBtn=makeBtn(L("太棒了！","Hooray!")+" 🎉","green",function(){
+  ov.remove();stickerShowing=false;
+  var items=focusables();if(items.length)setFocus(items[0]);
+  if(stickerQueue.length)
+   stickerTimer=setTimeout(function(){stickerTimer=null;showNextStickerReveal();},400);
+ });
+ okBtn.id="sticker-reveal-ok";
+ box.appendChild(okBtn);
+ ov.appendChild(box);
+ document.body.appendChild(ov);
+ confetti(52);sndSticker();
+ setFocus(okBtn);
+ var mode=langMode();
+ var slug=st[6]||idx;
+ var names=mode==="zh"?["sticker-"+slug+"-zh"]:
+           mode==="en"?["sticker-"+slug+"-en"]:
+           ["sticker-"+slug+"-en","sticker-"+slug+"-zh"];
+ playClipSeq(names,function(){
+  speakMode("你得到了"+st[2]+"贴纸！","You got the "+st[3]+" sticker!");
+ });
+}
+function addStars(n,gameId){
+ n=Math.max(0,Math.floor(n||0));
+ if(!n)return 0;
+ var awarded=n;
+ if(gameId){
+  var today=starToday();
+  if(progress.starDays.date!==today)
+   progress.starDays={date:today,counts:{}};
+  var used=progress.starDays.counts[gameId]||0;
+  awarded=Math.max(0,Math.min(n,STAR_CAP_PER_GAME_DAY-used));
+  progress.starDays.counts[gameId]=used+awarded;
+  if(awarded<n)showStarCapNote(gameId);
+ }
+ var before=progress.stars;
+ progress.stars+=awarded;saveProgress();updateStarBadges();
+ if(awarded>0){sndStar();flyStarToCounter();}
+ if(awarded>0)queueStickerReveals(before,progress.stars);
+ return awarded;
+}
+function flyStarToCounter(){
+ try{
+  var badge=document.querySelector(".star-count");
+  if(!badge||!badge.getBoundingClientRect)return;
+  var r=badge.getBoundingClientRect();
+  var star=el("div","fly-star","⭐");
+  star.style.left="50vw";star.style.top="46vh";
+  document.body.appendChild(star);
+  var dx=(r.left+r.width/2)-window.innerWidth/2;
+  var dy=(r.top+r.height/2)-window.innerHeight*0.46;
+  if(star.animate)star.animate([
+   {transform:"translate(-50%,-50%) scale(.5) rotate(0deg)",opacity:1},
+   {transform:"translate(calc(-50% + "+(dx*0.55)+"px),calc(-50% + "+(dy*0.7-70)+"px)) scale(1.35) rotate(160deg)",opacity:1,offset:.55},
+   {transform:"translate(calc(-50% + "+dx+"px),calc(-50% + "+dy+"px)) scale(.55) rotate(320deg)",opacity:.9}
+  ],{duration:820,easing:"cubic-bezier(.2,.8,.3,1)"});
+  setTimeout(function(){star.remove();},880);
+ }catch(e){}
+}
+function updateStarBadges(){
+ $$(".star-count").forEach(function(e){e.textContent="⭐ "+progress.stars;});
+ var bar=document.getElementById("next-sticker-bar");
+ var txt=document.getElementById("next-sticker-text");
+ if(bar||txt){
+  var nx=nextSticker();
+  if(nx){
+   var span=nx.sticker[0]-nx.prev;
+   var pct=span>0?Math.round((progress.stars-nx.prev)/span*100):100;
+   if(bar)bar.style.width=pct+"%";
+   if(txt)txt.innerHTML=nx.sticker[1]+" "+
+    LB("再集 "+nx.need+" 颗星星，就能得到「"+nx.sticker[2]+"」贴纸！",
+       nx.need+" more star"+(nx.need===1?"":"s")+" to get the "+nx.sticker[3]+" sticker!");
+  }else{
+   if(bar)bar.style.width="100%";
+   if(txt)txt.innerHTML="👑 "+LB("贴纸全集齐啦，你是学习小国王！",
+    "All stickers collected. You are the Learning King!");
+  }
+ }
+}
+
+/* ============ app-wide language mode: zh / en / both (default both) ============ */
+var langModeValue=store.get("ktv-lang","both");
+if(["zh","en","both"].indexOf(langModeValue)<0)langModeValue="both";
+function langMode(){return langModeValue;}
+/* Speech rate (v1.5): parent setting 慢/正常/快, persisted, applies to
+   bundled clips + online TTS (native PlaybackParams) and device fallback. */
+var SPEECH_RATES={slow:0.8,normal:1.0,fast:1.25};
+var speechRateMode=store.get("ktv-rate","normal");
+if(!SPEECH_RATES[speechRateMode])speechRateMode="normal";
+function speechRate(){return SPEECH_RATES[speechRateMode];}
+function setSpeechRateMode(m){
+ if(!SPEECH_RATES[m])return;
+ speechRateMode=m;store.set("ktv-rate",m);sndPop();
+ if(currentScreen&&currentBuilder)showScreen(currentScreen,currentBuilder);
+}
+function rateSelector(){
+ var wrap=el("div","lang-switch");
+ [["slow","🐢 "+L("慢","Slow")],["normal","🔊 "+L("正常","Normal")],
+  ["fast","🐇 "+L("快","Fast")]].forEach(function(o){
+  var b=el("button","lang-btn rate-btn focusable"+(speechRateMode===o[0]?" selected":""),o[1]);
+  b.dataset.rate=o[0];
+  b.setAttribute("aria-pressed",speechRateMode===o[0]?"true":"false");
+  b.addEventListener("click",function(){setSpeechRateMode(o[0]);});
+  wrap.appendChild(b);
+ });
+ return wrap;
+}
+function L(zh,en){
+ if(langModeValue==="zh")return zh;
+ if(langModeValue==="en")return en;
+ if(!zh)return en; if(!en)return zh;
+ return en+" · "+zh;
+}
+function LB(zh,en){
+ if(langModeValue==="zh")return zh;
+ if(langModeValue==="en")return en;
+ if(!zh)return en; if(!en)return zh;
+ return en+'<br><span class="lang-sub">'+zh+"</span>";
+}
+var currentBuilder=null;
+function setLangMode(m){
+ if(["zh","en","both"].indexOf(m)<0)return;
+ langModeValue=m;store.set("ktv-lang",m);sndPop();
+ if(currentScreen&&currentBuilder)showScreen(currentScreen,currentBuilder);
+}
+function langSelector(){
+ var wrap=el("div","lang-switch");
+ [["zh","中文"],["en","English"],["both","中英对照"]].forEach(function(o){
+  var b=el("button","lang-btn focusable"+(langModeValue===o[0]?" selected":""),o[1]);
+  b.dataset.lang=o[0];
+  b.setAttribute("aria-pressed",langModeValue===o[0]?"true":"false");
+  b.addEventListener("click",function(){setLangMode(o[0]);});
+  wrap.appendChild(b);
+ });
+ return wrap;
+}
+/* Speak a prompt in the mode's language(s): both = EN then ZH (TTS queue
+   via native bridge flush would cancel, so sequence with a delay based on
+   rough length; bundled clips are preferred where they exist). */
+function speakMode(zh,en){
+ if(langModeValue==="zh"){return speak(zh,"zh");}
+ if(langModeValue==="en"){return speak(en,"en");}
+ /* both: EN then ZH, sequenced by actual narration end (v1.5 online TTS
+    reports completion), not a length estimate. Capture the token now:
+    if newer narration supersedes this, the ZH half must not talk over it. */
+ var first=speak(en,"en"),token=speechToken;
+ return first.then(function(){
+  if(token!==speechToken)return false;
+  return speakRaw(zh,"zh",token);
+ });
+}
+
+/* ============ sound (original WebAudio synth, v2.6 variety) ============
+   All effects are synthesized here for this app (no third-party audio
+   files): pop variants, correct arpeggio + sparkle, gentle boing,
+   star sparkle, chest/sticker fanfare, page flip. Kenney CC0 was the
+   first choice but kenney.nl refused the download (403) and the GitHub
+   mirror failed a security check, so nothing third-party is bundled. */
+var audioCtx=null;
+function ac(){if(!audioCtx){try{audioCtx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
+ if(audioCtx&&audioCtx.state==="suspended")audioCtx.resume();return audioCtx;}
+function tone(freq,dur,type,delay,vol,slideTo){
+ var c=ac();if(!c)return;
+ var o=c.createOscillator(),g=c.createGain();
+ o.type=type||"sine";var t=c.currentTime+(delay||0);
+ o.frequency.setValueAtTime(freq,t);
+ if(slideTo)o.frequency.exponentialRampToValueAtTime(slideTo,t+dur);
+ g.gain.setValueAtTime(0.0001,t);
+ g.gain.exponentialRampToValueAtTime(vol||0.18,t+0.02);
+ g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ o.connect(g);g.connect(c.destination);o.start(t);o.stop(t+dur+0.05);
+}
+function noiseBurst(dur,delay,vol,filterFreq){
+ var c=ac();if(!c||!c.createBuffer)return;
+ var len=Math.max(1,Math.floor(c.sampleRate*dur));
+ var buf=c.createBuffer(1,len,c.sampleRate),d=buf.getChannelData(0);
+ for(var i=0;i<len;i++)d[i]=(Math.random()*2-1)*(1-i/len);
+ var src=c.createBufferSource();src.buffer=buf;
+ var f=c.createBiquadFilter();f.type="bandpass";f.frequency.value=filterFreq||900;f.Q.value=0.8;
+ var g=c.createGain(),t=c.currentTime+(delay||0);
+ g.gain.setValueAtTime(vol||0.08,t);
+ g.gain.exponentialRampToValueAtTime(0.0001,t+dur);
+ src.connect(f);f.connect(g);g.connect(c.destination);src.start(t);
+}
+function sndPop(){var base=560+Math.random()*220;
+ tone(base,0.11,"sine",0,0.11,base*1.55);
+ tone(base*1.5,0.09,"triangle",0.045,0.07);}
+function sndMove(){tone(430+Math.random()*70,0.055,"sine",0,0.035,560);}
+function sndCorrect(){[523,659,784].forEach(function(f,i){tone(f,0.2,"triangle",i*0.08,0.15);});
+ tone(1047,0.34,"sine",0.24,0.16);tone(1568,0.28,"sine",0.32,0.08);
+ noiseBurst(0.18,0.22,0.025,5200);}
+function sndWrong(){tone(300,0.34,"sine",0,0.1,150);
+ tone(210,0.3,"triangle",0.1,0.07,140);}
+function sndCelebrate(){[523,659,784,1047,784,1047,1319,1568].forEach(function(f,i){
+  tone(f,0.3,"triangle",i*0.11,0.15);});
+ noiseBurst(0.5,0.1,0.03,4200);}
+function sndFlip(){noiseBurst(0.22,0,0.07,1100);noiseBurst(0.18,0.09,0.05,1700);}
+function sndStar(){tone(1319,0.16,"sine",0,0.1);tone(1760,0.24,"sine",0.07,0.1);
+ tone(2349,0.3,"sine",0.15,0.07);}
+function sndChest(){tone(392,0.22,"triangle",0,0.14);tone(523,0.22,"triangle",0.14,0.14);
+ tone(659,0.4,"triangle",0.28,0.16);noiseBurst(0.6,0.3,0.035,3600);
+ [1047,1319,1568].forEach(function(f,i){tone(f,0.34,"sine",0.42+i*0.1,0.1);});}
+function sndSticker(){[784,988,1175,1568].forEach(function(f,i){
+  tone(f,0.26,"triangle",i*0.1,0.14);});noiseBurst(0.4,0.15,0.03,4800);}
+/* Gentle background music (v2.6): original music-box pentatonic loop,
+   OFF by default, toggle on home, persisted ktv-music. Ducks to near
+   silence while narration/clips play (protectedAudioCount), so it
+   never talks over the teacher voice. */
+var musicOn=store.get("ktv-music",false)===true;
+var musicTimer=null,musicStep=0,musicGain=null;
+var musicPaused=false; /* v2.7: break screen pauses music */
+var MUSIC_NOTES=[523,587,659,784,880,784,659,587,523,587,659,587,440,523,587,523];
+function musicTick(){
+ if(!musicOn||musicPaused)return;
+ var c=ac();if(!c)return;
+ if(!musicGain){musicGain=c.createGain();musicGain.gain.value=0.05;
+  musicGain.connect(c.destination);}
+ var speaking=(typeof protectedAudioCount==="number"&&protectedAudioCount>0);
+ musicGain.gain.value=speaking?0.008:0.05;
+ if(!speaking){
+  var f=MUSIC_NOTES[musicStep%MUSIC_NOTES.length];
+  var o=c.createOscillator(),g=c.createGain(),t=c.currentTime;
+  o.type="sine";o.frequency.value=f;
+  g.gain.setValueAtTime(0.0001,t);
+  g.gain.exponentialRampToValueAtTime(0.5,t+0.03);
+  g.gain.exponentialRampToValueAtTime(0.0001,t+1.15);
+  o.connect(g);g.connect(musicGain);o.start(t);o.stop(t+1.25);
+  if(musicStep%4===0){
+   var o2=c.createOscillator(),g2=c.createGain();
+   o2.type="triangle";o2.frequency.value=f/2;
+   g2.gain.setValueAtTime(0.0001,t);
+   g2.gain.exponentialRampToValueAtTime(0.22,t+0.04);
+   g2.gain.exponentialRampToValueAtTime(0.0001,t+1.8);
+   o2.connect(g2);g2.connect(musicGain);o2.start(t);o2.stop(t+1.9);
+  }
+ }
+ musicStep++;
+}
+function setMusicOn(on){
+ musicOn=!!on;store.set("ktv-music",musicOn);
+ if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
+ if(musicOn&&!musicPaused){ac();musicTick();musicTimer=setInterval(musicTick,620);}
+}
+/* v2.7: pause/resume for the eye-rest break screen; resumes only if
+   music was on (musicOn itself is untouched, so the toggle state and
+   persisted preference survive the break). */
+function setMusicPaused(p){
+ musicPaused=!!p;
+ if(musicTimer){clearInterval(musicTimer);musicTimer=null;}
+ if(musicPaused){if(musicGain)musicGain.gain.value=0;}
+ else if(musicOn){ac();musicTick();musicTimer=setInterval(musicTick,620);}
+}
+if(musicOn)setTimeout(function(){setMusicOn(true);},800);
+/* Reduced motion: honour the device setting (CSS handles the rest). */
+try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").matches)
+ document.body.classList.add("reduced-motion");}catch(e){}
+
+/* ============ TTS + native bridge + bundled clips ============ */
+var nativeBridge=(typeof AndroidBridge!=="undefined")?AndroidBridge:null;
+/* Web version (GitHub Pages): no native bridge. Dynamic check so the
+   same code serves APK + web; APK-only UI hides itself when true. */
+function isWeb(){return !nativeBridge;}
+function ttsStatus(){
+ if(nativeBridge&&nativeBridge.ttsStatus){
+  try{return JSON.parse(nativeBridge.ttsStatus());}catch(e){}
+ }
+ return null;
+}
+var toastTimer=null;
+function showToast(msg,ms){
+ var t=$("#toast");if(!t)return;
+ t.textContent=msg;t.style.display="block";
+ if(toastTimer)clearTimeout(toastTimer);
+ toastTimer=setTimeout(function(){t.style.display="none";},ms||6000);
+}
+var ttsHintShown={};
+function maybeTtsHint(lang,tries){
+ /* v1 failed silently when the device had no voice data. Tell parents once.
+    If the engine is still initialising, re-check later instead of giving up
+    (v1.1 checked only at speak() time, so the hint could never trigger). */
+ if(ttsHintShown[lang])return;
+ var st=ttsStatus();
+ if(!st)return; /* browser preview: no native TTS to report on */
+ if(!st.initDone){
+  tries=tries||0;
+  if(tries<6)setTimeout(function(){maybeTtsHint(lang,tries+1);},2000);
+  return;
+ }
+ var ok=st.ready&&((lang==="zh")?st.zhAvailable:st.enAvailable);
+ if(!ok){
+  ttsHintShown[lang]=true;
+  showToast(L("👨‍👩‍👧 家长提示：这台设备缺少"+(lang==="zh"?"中文":"英文")+
+   "语音包，这部分朗读可能无声（内置朗读不受影响）。可在系统设置→文字转语音(TTS)里安装语音包，或到家长区点「声音测试」查看状态。",
+   "👨‍👩‍👧 Parent hint: this device has no "+(lang==="zh"?"Chinese":"English")+
+   " voice pack, so this narration may be silent (bundled narration is unaffected). Install a voice in Settings → Text-to-speech, or check Sound Test in the parent area."),9000);
+ }
+}
+function ttsLangOk(lang){
+ var st=ttsStatus();
+ if(!st)return true; /* browser preview */
+ if(!st.initDone)return null; /* unknown yet */
+ return !!(st.ready&&((lang==="zh")?st.zhAvailable:st.enAvailable));
+}
+/* Online TTS (v1.5): dynamic narration (online books, explore, leftover
+   dynamic text) streams from translate.google.com via the native bridge,
+   so it no longer depends on device voice packs (user's phone TTS engine
+   was silent in-app and has no Chinese voice). Text is chunked here into
+   <=180-char sentence pieces; native downloads/caches/plays them in order
+   and reports via __onlineTtsDone. Failure -> device TTS -> parent hint,
+   never silent. Bundled clips (phonics/offline books/why/maths) unchanged. */
+function chunkText(text,maxLen){
+ maxLen=maxLen||180;
+ text=String(text||"").replace(/\s+/g," ").trim();
+ if(!text)return [];
+ var sentences=text.match(/[^.!?。！？；;…]+(?:[.!?。！？；;…]+["'”’」』)]*)?/g)||[text];
+ var chunks=[],cur="";
+ function push(t){t=String(t||"").trim();if(t)chunks.push(t);}
+ function flush(){push(cur);cur="";}
+ sentences.forEach(function(sent){
+  var rest=String(sent||"").trim();
+  while(rest.length>maxLen){
+   flush();
+   var part=rest.slice(0,maxLen),cut=-1;
+   [",","，","、","：",":"," "].forEach(function(sep){
+    var i=part.lastIndexOf(sep);
+    if(i>cut)cut=i;
+   });
+   if(cut<maxLen*0.4){ /* no clause break (e.g. long CJK): hard split */
+    push(rest.slice(0,maxLen));
+    rest=rest.slice(maxLen).trim();
+   }else{
+    push(rest.slice(0,rest.charAt(cut)===" "?cut:cut+1));
+    rest=rest.slice(cut+1).trim();
+   }
+  }
+  if(!rest)return;
+  if(cur&&cur.length+1+rest.length>maxLen){flush();cur=rest;}
+  else cur=cur?cur+" "+rest:rest;
+ });
+ flush();
+ return chunks;
+}
+var speechToken=0,onlinePending={};
+window.__onlineTtsDone=function(id,ok){
+ var fn=onlinePending[id];delete onlinePending[id];if(fn)fn(!!ok);
+};
+/* Web online TTS: translate_tts sends no CORS header, so fetch() is
+   blocked, but an <audio> element may play cross-origin media without
+   CORS. Play chunks sequentially; cancel via speechToken + pause. */
+var webTtsAudio=null;
+function stopWebTts(){
+ if(webTtsAudio){try{webTtsAudio.pause();
+  webTtsAudio.removeAttribute("src");webTtsAudio.load();}catch(e){}
+  webTtsAudio=null;}
+}
+function webSpeakOnline(text,lang,token){
+ var chunks=chunkText(text,180);
+ if(!chunks.length)return Promise.resolve(false);
+ return new Promise(function(resolve){
+  var i=0;
+  function next(){
+   if(token!==speechToken){resolve(false);return;}
+   if(i>=chunks.length){resolve(true);return;}
+   var a=new Audio();
+   a.preload="auto";
+   try{a.playbackRate=speechRate();}catch(e){}
+   a.src="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+
+    (lang==="zh"?"zh-CN":"en-GB")+"&q="+encodeURIComponent(chunks[i++]);
+   webTtsAudio=a;
+   var settled=false;
+   function ok(){if(settled)return;settled=true;next();}
+   function bad(){if(settled)return;settled=true;
+    if(token!==speechToken){resolve(false);return;}
+    deviceSpeak(text,lang).then(resolve);}
+   a.addEventListener("ended",ok);
+   a.addEventListener("error",bad);
+   try{var pr=a.play();if(pr&&pr.catch)pr.catch(bad);}catch(e){bad();}
+   setTimeout(function(){if(!settled&&token===speechToken)bad();},30000);
+  }
+  next();
+ });
+}
+function deviceSpeak(text,lang){
+ /* Fallback only (online TTS failed / no bridge online support). */
+ if(nativeBridge&&nativeBridge.speak){
+  try{nativeBridge.speak(text,lang,speechRate());}catch(e){}
+  if(ttsLangOk(lang)===false)maybeTtsHint(lang);
+  return Promise.resolve(ttsLangOk(lang)!==false);
+ }
+ return new Promise(function(resolve){
+  try{
+   var u=new SpeechSynthesisUtterance(text);
+   u.lang=(lang==="zh")?"zh-CN":"en-GB";u.rate=0.92*speechRate();
+   var settled=false;
+   u.onend=function(){if(!settled){settled=true;resolve(true);}};
+   u.onerror=function(){if(!settled){settled=true;resolve(false);}};
+   speechSynthesis.cancel();speechSynthesis.speak(u);
+   setTimeout(function(){if(!settled){settled=true;resolve(true);}},60000);
+  }catch(e){resolve(false);}
+ });
+}
+/* ---- option read-aloud gate (v2.2) ----
+   Question/feedback narration is "protected": every non-option call to
+   speakRaw/playClipSeq registers its promise here, and option speech
+   (maybeSpeakOption below) waits until the count reaches zero instead
+   of cutting the question off. Option speech itself runs inside
+   runOptionSpeech(), so it never registers as protected and a newer
+   option can interrupt an older one. optionSpeechHoldUntil covers the
+   ~450-500ms before a new screen's question audio starts, so an early
+   D-pad move queues behind the question rather than racing it. */
+var protectedAudioCount=0,protectedAudioGen=0,protectedWaiters=[];
+var inOptionSpeech=0,optionSpeechGen=0,optionSpeechHoldUntil=0;
+function flushProtectedWaiters(){
+ if(protectedAudioCount>0||Date.now()<optionSpeechHoldUntil)return;
+ var waiters=protectedWaiters;protectedWaiters=[];
+ waiters.forEach(function(fn){fn();});
+}
+function waitForQuestionAudio(){
+ return new Promise(function(resolve){
+  protectedWaiters.push(resolve);
+  var holdMs=optionSpeechHoldUntil-Date.now();
+  if(holdMs>0)setTimeout(flushProtectedWaiters,holdMs+20);
+  flushProtectedWaiters();
+ });
+}
+function trackProtectedAudio(p){
+ if(inOptionSpeech>0||!p||typeof p.then!=="function")return p;
+ var gen=protectedAudioGen,settled=false;
+ protectedAudioCount++;
+ function done(){
+  if(settled)return;settled=true;
+  if(gen!==protectedAudioGen)return; /* reset by stopSpeak meanwhile */
+  protectedAudioCount=Math.max(0,protectedAudioCount-1);
+  flushProtectedWaiters();
+ }
+ p.then(done,done);
+ return p;
+}
+function runOptionSpeech(fn){
+ var gen=optionSpeechGen;
+ inOptionSpeech++;
+ var p;
+ try{p=fn();}catch(e){inOptionSpeech=Math.max(0,inOptionSpeech-1);return Promise.resolve(false);}
+ function done(){
+  if(gen===optionSpeechGen)
+   inOptionSpeech=Math.max(0,inOptionSpeech-1);
+ }
+ if(p&&typeof p.then==="function")p.then(done,done);
+ else done();
+ return p;
+}
+function resetAudioGate(){
+ protectedAudioGen++;protectedAudioCount=0;
+ optionSpeechGen++;inOptionSpeech=0;
+ flushProtectedWaiters();
+}
+function speakRawInner(text,lang,keepToken){
+ if(!text)return Promise.resolve(false);
+ lang=(lang==="zh")?"zh":"en";
+ var token=(typeof keepToken==="number")?keepToken:++speechToken;
+ /* Any previous online narration is superseded: resolve it as cancelled
+    (false) without triggering its device-TTS fallback. */
+ Object.keys(onlinePending).forEach(function(id){
+  if(Number(id)!==token){var fn=onlinePending[id];delete onlinePending[id];fn(false);}
+ });
+ if(nativeBridge&&nativeBridge.speakOnline){
+  var chunks=chunkText(text,180);
+  if(!chunks.length)return Promise.resolve(false);
+  return new Promise(function(resolve){
+   onlinePending[token]=function(ok){
+    if(token!==speechToken){resolve(false);return;} /* cancelled */
+    if(ok){resolve(true);return;}
+    /* Online TTS failed (offline/endpoint error): device TTS, then hint. */
+    deviceSpeak(text,lang).then(function(devOk){
+     if(!devOk&&token===speechToken){
+      showToast(L("👨‍👩‍👧 家长提示：在线朗读连不上（可能没网），这台设备也没有"+(lang==="zh"?"中文":"英文")+"语音包，所以这部分暂时无声。联网后重试，或到家长区点「声音测试」。",
+       "👨‍👩‍👧 Parent hint: online narration cannot connect (maybe no internet) and this device has no "+(lang==="zh"?"Chinese":"English")+" voice pack, so this part is silent for now. Reconnect and retry, or run Sound Test in the parent area."),9000);
+     }
+     resolve(devOk);
+    });
+   };
+   try{
+    nativeBridge.speakOnline(JSON.stringify(chunks),lang,token,speechRate());
+    setTimeout(function(){
+     if(onlinePending[token]){delete onlinePending[token];
+      if(token===speechToken)deviceSpeak(text,lang).then(resolve);
+      else resolve(false);}
+    },30000+chunks.length*30000); /* never hang a sequence */
+   }catch(e){
+    delete onlinePending[token];
+    deviceSpeak(text,lang).then(resolve);
+   }
+  });
+ }
+ if(isWeb()&&window.Audio)return webSpeakOnline(text,lang,token);
+ return deviceSpeak(text,lang);
+}
+function speakRaw(text,lang,keepToken){
+ return trackProtectedAudio(speakRawInner(text,lang,keepToken));
+}
+function speak(text,lang){
+ stopClips(); /* narration and bundled clips must not overlap */
+ return speakRaw(text,lang);
+}
+/* Bundled pre-generated clips (assets/www/audio/*.mp3): Phonics + offline
+   picture-book narration must not depend on device TTS voice packs.
+   Playback is native-first (MediaPlayer via bridge): WebView's
+   HTMLAudioElement cannot reliably play file:///android_asset/ media
+   (v1.1 on the user's phone: WebAudio pop worked, mp3 clips silent).
+   HTMLAudio with relative then absolute asset URL is the browser fallback.
+   Failures are visible: parent toast + TTS fallback, never silent. */
+var clipAudio=null,clipToken=0,clipPending={},clipHintShown=false;
+var clipAudioCancel=null;
+function clipUrlCandidates(name){
+ return ["audio/"+name+".mp3",
+         "file:///android_asset/www/audio/"+name+".mp3"];
+}
+function stopClips(){
+ clipToken++;
+ /* Resolve (as cancelled) instead of dropping pending sequences, so
+    promises awaiting them — incl. the option-speech gate — never hang. */
+ var pending=clipPending;clipPending={};
+ Object.keys(pending).forEach(function(id){pending[id](false);});
+ if(clipAudioCancel){var cancel=clipAudioCancel;clipAudioCancel=null;cancel();}
+ if(nativeBridge&&nativeBridge.stopClips){try{nativeBridge.stopClips();}catch(e){}}
+ if(clipAudio){try{clipAudio.pause();clipAudio.removeAttribute("src");clipAudio.load();}catch(e){}}
+}
+window.__clipSeqDone=function(id,ok){
+ var fn=clipPending[id];delete clipPending[id];if(fn)fn(!!ok);
+};
+function clipFailed(fallback){
+ /* Fallback first: its TTS hint must not overwrite the clip-failure hint.
+    Returns the fallback narration promise (auto-turn waits on it). */
+ var fb=null;
+ if(typeof fallback==="function")fb=fallback();
+ else if(fallback)fb=speakRaw(fallback,"en");
+ if(!clipHintShown){
+  clipHintShown=true;
+  showToast(L("👨‍👩‍👧 家长提示：内置发音音频播放失败，已尝试改用系统朗读。请确认媒体音量已打开；若仍无声，到家长区点「声音测试」并把结果告诉我们。",
+   "👨‍👩‍👧 Parent hint: bundled audio failed to play; tried system narration instead. Check media volume, or run Sound Test in the parent area."),9000);
+ }
+ return (fb&&fb.then)?fb:Promise.resolve(false);
+}
+function playClip(name,fallback){
+ return playClipSeq([name],fallback);
+}
+function playClipSeqInner(names,fallback){
+ stopWebTts();
+ stopClips();
+ /* Mirror the native stopSpeak in JS state, so a superseded online
+    narration resolves now instead of holding the option gate open. */
+ speechToken++;
+ Object.keys(onlinePending).forEach(function(id){
+  var fn=onlinePending[id];delete onlinePending[id];fn(false);
+ });
+ if(nativeBridge&&nativeBridge.stopSpeak){try{nativeBridge.stopSpeak();}catch(e){}}
+ var token=clipToken;
+ return new Promise(function(resolve){
+  function done(ok){
+   if(token!==clipToken){resolve(false);return;}
+   if(!ok){clipFailed(fallback).then(function(fbOk){
+    resolve(token===clipToken&&!!fbOk);});return;}
+   resolve(ok);
+  }
+  if(nativeBridge&&nativeBridge.playClips){
+   clipPending[token]=done;
+   try{
+    nativeBridge.playClips(JSON.stringify(names),token,speechRate());
+    setTimeout(function(){
+     if(clipPending[token]){delete clipPending[token];done(false);}
+    },20000+names.length*20000); /* never hang a sequence */
+    return;
+   }catch(e){delete clipPending[token];}
+  }
+  /* Browser / no-bridge fallback: HTMLAudio, relative URL first, then the
+     absolute android_asset URL, per clip. */
+  var i=0;
+  function next(){
+   if(token!==clipToken){resolve(false);return;}
+   if(i>=names.length){resolve(true);return;}
+   var name=names[i++];
+   var urls=clipUrlCandidates(name),u=0;
+   (function attempt(){
+    if(token!==clipToken){resolve(false);return;}
+    if(u>=urls.length){done(false);return;}
+    var a=new Audio();
+    a.preload="auto";
+    try{a.playbackRate=speechRate();}catch(e){}
+    a.src=urls[u++];
+    clipAudio=a;
+    var settled=false;
+    clipAudioCancel=function(){
+     if(settled)return;settled=true;resolve(false);};
+    function ok(){if(settled)return;settled=true;clipAudioCancel=null;next();}
+    function bad(){if(settled)return;settled=true;clipAudioCancel=null;attempt();}
+    a.addEventListener("ended",ok);
+    a.addEventListener("error",bad);
+    try{
+     var pr=a.play();
+     if(pr&&pr.catch)pr.catch(bad);
+    }catch(e){bad();}
+    setTimeout(function(){if(!settled&&token===clipToken)ok();},20000);
+   })();
+  }
+  next();
+ });
+}
+function playClipSeq(names,fallback){
+ return trackProtectedAudio(playClipSeqInner(names,fallback));
+}
+function stopSpeak(){
+ stopWebTts();
+ resetAudioGate();
+ speechToken++; /* cancel pending online narration + its fallback */
+ Object.keys(onlinePending).forEach(function(id){
+  var fn=onlinePending[id];delete onlinePending[id];fn(false);
+ });
+ stopClips();
+ if(nativeBridge&&nativeBridge.stopSpeak){try{nativeBridge.stopSpeak();return;}catch(e){}}
+ try{speechSynthesis.cancel();}catch(e){}
+}
+var cbSeq=0,cbMap={};
+window.__nativeCb=function(id,payload){
+ var fn=cbMap[id];delete cbMap[id];if(fn)fn(payload);
+};
+function nativeFetch(url){
+ return new Promise(function(resolve,reject){
+  if(nativeBridge&&nativeBridge.fetchText){
+   var id="cb"+(++cbSeq);
+   cbMap[id]=function(payload){
+    try{var j=JSON.parse(payload);if(j&&j.error&&Object.keys(j).length===1){reject(new Error(j.error));return;}resolve(j);}
+    catch(e){resolve(payload);}
+   };
+   try{nativeBridge.fetchText(url,id);}catch(e){reject(e);}
+   setTimeout(function(){if(cbMap[id]){delete cbMap[id];reject(new Error("timeout"));}},90000);
+  }else if(window.fetch){
+   fetch(url).then(function(r){if(!r.ok)throw new Error("HTTP "+r.status);return r.json();}).then(resolve,reject);
+  }else reject(new Error("no network bridge"));
+ });
+}
+function nativeEpub(url){
+ return new Promise(function(resolve,reject){
+  if(nativeBridge&&nativeBridge.fetchEpub){
+   var id="cb"+(++cbSeq);
+   cbMap[id]=function(payload){
+    try{var j=JSON.parse(payload);if(j&&j.error){reject(new Error(j.error));return;}resolve(j);}
+    catch(e){reject(e);}
+   };
+   try{nativeBridge.fetchEpub(url,id);}catch(e){reject(e);}
+   setTimeout(function(){if(cbMap[id]){delete cbMap[id];reject(new Error("timeout"));}},120000);
+  }else if(typeof epubWebParse==="function"){
+   epubWebParse(url).then(function(pages){resolve({pages:pages});},reject);
+  }else reject(new Error("EPUB reader needs the TV app"));
+ });
+}
+
+/* ============ navigation / focus ============ */
+var navStack=[];
+var currentScreen=null;
+var screenSeq=0;
+/* v2.1 overlay discipline: while a modal / sticker reveal / star-cap
+   note / break screen is up, focus stays inside it and delayed game
+   advances pause, so OK can never answer a hidden question and the
+   sticker voice is not cut off by the next question loading. */
+function overlayRoot(){
+ if($("#modal").classList.contains("show"))return $("#modal");
+ var reveal=document.getElementById("sticker-reveal");
+ if(reveal)return reveal;
+ var cap=document.getElementById("star-cap-note");
+ if(cap)return cap;
+ var brk=document.getElementById("break-screen");
+ if(brk)return brk;
+ return null;
+}
+function overlayActive(){return !!overlayRoot();}
+/* Delayed advance guard (v2.1): fire only if still on the same screen
+   instance (Back after a correct answer must not drag the child back
+   into the game) and no overlay is showing (pause until dismissed). */
+function advanceLater(fn,delay){
+ var seq=screenSeq;
+ var deadline=Date.now()+(delay||0)+8000; /* bounded narration wait */
+ function attempt(){
+  if(seq!==screenSeq)return;
+  if(overlayActive()){setTimeout(attempt,400);return;}
+  /* v2.3: never advance over feedback/explanation narration
+     (Adventure maths/thinking explanations were cut at ~1.6s).
+     Wait for protected audio to finish, bounded by the deadline
+     so a failed/hung playback still advances. */
+  if(typeof protectedAudioCount==="number"&&protectedAudioCount>0&&
+     Date.now()<deadline){setTimeout(attempt,300);return;}
+  fn();
+ }
+ setTimeout(attempt,delay||0);
+}
+/* Option read-aloud on focus (v2.2): buttons may carry
+   data-opt-zh / data-opt-en (spoken text), data-opt-clip-zh /
+   data-opt-clip-en (bundled clip names) or data-opt-narr-zh/en
+   (narration.js part lists). It speaks ONLY on user movement
+   (D-pad via moveFocus, or touch/click focus): every programmatic
+   setFocus() — initial selection, quiz panels, overlays — is silent.
+   Speech is debounced, then queued behind protected question/
+   feedback audio (see trackProtectedAudio) so it can never cut the
+   question off; if the child moves on, only the latest option is
+   queued. Never while an overlay is up or after answering. */
+var optSpeakTimer=null,pendingOptionEl=null;
+function cancelPendingOptionSpeech(){
+ if(optSpeakTimer){clearTimeout(optSpeakTimer);optSpeakTimer=null;}
+ pendingOptionEl=null;
+}
+function optionSpeechData(e){
+ if(!e||!e.dataset)return null;
+ var d={zh:e.dataset.optZh,en:e.dataset.optEn,
+  cz:e.dataset.optClipZh,ce:e.dataset.optClipEn,
+  nz:e.dataset.optNarrZh,ne:e.dataset.optNarrEn,
+  enOnly:e.dataset.optEnOnly==="1"};
+ return (d.zh||d.en||d.cz||d.ce||d.nz||d.ne)?d:null;
+}
+/* Speak option text without ever feeding one language to the other
+   language's voice: a missing translation is skipped, not substituted. */
+function speakOptionText(zh,en){
+ var mode=langMode();
+ if(mode==="zh")return zh?speak(zh,"zh"):Promise.resolve(false);
+ if(mode==="en")return en?speak(en,"en"):Promise.resolve(false);
+ if(zh&&en)return speakMode(zh,en);
+ if(en)return speak(en,"en");
+ if(zh)return speak(zh,"zh");
+ return Promise.resolve(false);
+}
+function speakOptionNow(e,d){
+ return runOptionSpeech(function(){
+  if(d.enOnly){ /* e.g. Listen picture words: English in every mode */
+   if(d.ce)return playClipSeq([d.ce],function(){
+    return speak(d.en||"","en");});
+   return speak(d.en||"","en");
+  }
+  var mode=langMode();
+  if((d.nz||d.ne)&&typeof narrSeq==="function"){
+   try{
+    var zhSeq=narrSeq(d.nz?JSON.parse(d.nz):null,"zh");
+    var enSeq=narrSeq(d.ne?JSON.parse(d.ne):null,"en");
+    var seq=mode==="zh"?zhSeq:(mode==="en"?enSeq:enSeq.concat(zhSeq));
+    if(seq.length)return playClipSeq(seq,function(){
+     return speakOptionText(d.zh||"",d.en||"");});
+   }catch(err){}
+  }
+  if(d.cz||d.ce){
+   var names=mode==="zh"?(d.cz?[d.cz]:[]):mode==="en"?(d.ce?[d.ce]:[]):
+    [d.ce,d.cz].filter(Boolean);
+   if(names.length)return playClipSeq(names,function(){
+    return speakOptionText(d.zh||"",d.en||"");});
+  }
+  return speakOptionText(d.zh||"",d.en||"");
+ });
+}
+function maybeSpeakOption(e,userMove){
+ var d=userMove?optionSpeechData(e):null;
+ if(!d||e.classList.contains("correct")||
+    e.classList.contains("wrong")){
+  cancelPendingOptionSpeech();return;
+ }
+ cancelPendingOptionSpeech();
+ pendingOptionEl=e;
+ var seq=screenSeq;
+ optSpeakTimer=setTimeout(function(){
+  optSpeakTimer=null;
+  (function attempt(){
+   if(pendingOptionEl!==e||focusedEl!==e||seq!==screenSeq||
+      overlayActive()||e.classList.contains("correct")||
+      e.classList.contains("wrong")){
+    if(pendingOptionEl===e)pendingOptionEl=null;
+    return;
+   }
+   if(protectedAudioCount>0||Date.now()<optionSpeechHoldUntil){
+    waitForQuestionAudio().then(attempt);return;
+   }
+   pendingOptionEl=null;
+   speakOptionNow(e,d);
+  })();
+ },380);
+}
+function setOptionSpeech(btn,zh,en,clipZh,clipEn){
+ if(zh)btn.dataset.optZh=zh;
+ if(en)btn.dataset.optEn=en;
+ if(clipZh)btn.dataset.optClipZh=clipZh;
+ if(clipEn)btn.dataset.optClipEn=clipEn;
+ return btn;
+}
+/* English-only option speech (phonics picture words), spoken in every
+   language mode; clipEn is used only when the caller knows it exists. */
+function setOptionSpeechEn(btn,en,clipEn){
+ if(en)btn.dataset.optEn=en;
+ if(clipEn)btn.dataset.optClipEn=clipEn;
+ btn.dataset.optEnOnly="1";
+ return btn;
+}
+function setOptionNarr(btn,partsZh,partsEn,sayZh,sayEn){
+ if(partsZh)btn.dataset.optNarrZh=JSON.stringify(partsZh);
+ if(partsEn)btn.dataset.optNarrEn=JSON.stringify(partsEn);
+ if(sayZh)btn.dataset.optZh=sayZh;
+ if(sayEn)btn.dataset.optEn=sayEn;
+ return btn;
+}
+/* Harder parent gate (v2.1): two-digit sum, 4 options. */
+function parentGateCheck(onOk){
+ var a=23+rand(46),b=17+rand(43),ans=a+b;
+ var opts=[ans];
+ while(opts.length<4){
+  var v=ans+pick([-12,-10,-5,-2,-1,1,2,5,10,12]);
+  if(v>0&&opts.indexOf(v)<0)opts.push(v);
+ }
+ showModal("👨‍👩‍👧 "+L("家长验证","Parent check")+"\n"+
+  L("请计算：","Please work out: ")+a+" + "+b+" = ?",
+  shuffle(opts).map(function(o){
+   return {label:String(o),cls:"blue",fn:function(){
+    if(o===ans){if(onOk)onOk();}
+    else showModal(L("不对哦，请家长再试一次。","Not quite — please try again."),
+     [{label:L("好的","OK"),"cls":"green",fn:function(){
+       var c=document.getElementById("break-continue");
+       if(c)setFocus(c);
+     }}]);
+   }};
+  }));
+}
+function showScreen(id,builder){
+ stopSpeak();
+ /* Question audio typically starts ~450-500ms after a screen builds;
+    hold option speech past that so it queues behind the question. */
+ optionSpeechHoldUntil=Date.now()+850;
+ cancelPendingOptionSpeech();
+ if(typeof cancelAutoTurn==="function"){cancelAutoTurn();readerAdvanceFn=null;}
+ var app=$("#app");app.innerHTML="";
+ var scr=el("div","screen active");scr.id="screen-"+id;
+ app.appendChild(scr);
+ currentScreen=id;currentBuilder=builder||null;screenSeq++;
+ if(builder)builder(scr);
+ updateStarBadges();
+ var first=$(".focusable",scr);
+ if(first)setFocus(first);
+ return scr;
+}
+function go(id,builder){navStack.push({id:id,builder:builder});showScreen(id,builder);}
+function goHome(){navStack=[];showScreen("home",buildHome);}
+function goBack(){
+ var capNote=document.getElementById("star-cap-note");
+ if(capNote&&!$("#modal").classList.contains("show")){
+  capNote.remove();var it0=focusables();if(it0.length)setFocus(it0[0]);return true;}
+ if(document.getElementById("break-screen")&&
+    !$("#modal").classList.contains("show"))return true; /* parent gate only */
+ var revealOk=document.getElementById("sticker-reveal-ok");
+ if(revealOk){revealOk.click();return true;}
+ if($("#modal").classList.contains("show")){closeModal();return true;}
+ if(navStack.length>0){navStack.pop();}
+ if(navStack.length>0){var top=navStack[navStack.length-1];showScreen(top.id,top.builder);}
+ else if(currentScreen!=="home"){showScreen("home",buildHome);}
+ else{showExitConfirm();}
+ return true;
+}
+window.__handleBack=function(){return goBack();};
+var focusedEl=null;
+/* userMove is true only for D-pad (moveFocus) and touch/click focus;
+   every programmatic setFocus (initial selection etc.) stays silent. */
+function setFocus(e,userMove){
+ if(!e)return;
+ if(focusedEl)focusedEl.classList.remove("focused");
+ focusedEl=e;e.classList.add("focused");
+ if(typeof maybeSpeakOption==="function")maybeSpeakOption(e,!!userMove);
+ try{e.focus({preventScroll:true});}catch(err){try{e.focus();}catch(e2){}}
+}
+function focusables(){
+ var root=overlayRoot()||$("#app");
+ return $$(".focusable",root).filter(function(e){
+  if(e.disabled||e.getAttribute("aria-disabled")==="true")return false;
+  return e.offsetParent!==null||e===document.activeElement;
+ });
+}
+function moveFocus(dir){
+ var items=focusables();if(!items.length)return;
+ if(!focusedEl||items.indexOf(focusedEl)<0){setFocus(items[0],true);return;}
+ var r=focusedEl.getBoundingClientRect();
+ var cx=r.left+r.width/2,cy=r.top+r.height/2;
+ var best=null,bestScore=1e18;
+ items.forEach(function(e){
+  if(e===focusedEl)return;
+  var q=e.getBoundingClientRect();
+  var x=q.left+q.width/2,y=q.top+q.height/2;
+  var dx=x-cx,dy=y-cy;
+  var primary,secondary;
+  if(dir==="left"){if(dx>=-4)return;primary=-dx;secondary=Math.abs(dy);}
+  else if(dir==="right"){if(dx<=4)return;primary=dx;secondary=Math.abs(dy);}
+  else if(dir==="up"){if(dy>=-4)return;primary=-dy;secondary=Math.abs(dx);}
+  else{if(dy<=4)return;primary=dy;secondary=Math.abs(dx);}
+  var score=primary+secondary*2.2;
+  if(score<bestScore){bestScore=score;best=e;}
+ });
+ if(best){setFocus(best,true);sndMove();}
+}
+document.addEventListener("keydown",function(ev){
+ var k=ev.key;
+ if(k==="ArrowLeft"||k==="ArrowRight"||k==="ArrowUp"||k==="ArrowDown"){
+  ev.preventDefault();
+  if(window.__mazeKey&&window.__mazeKey(k))return;
+  moveFocus(k.replace("Arrow","").toLowerCase());
+ }else if(k==="Enter"||k===" "||k==="OK"){
+  ev.preventDefault();ac();
+  if(focusedEl&&focusables().indexOf(focusedEl)>=0)focusedEl.click();
+ }else if(k==="Escape"||k==="Backspace"||k==="BrowserBack"||k==="GoBack"){
+  ev.preventDefault();goBack();
+ }
+});
+document.addEventListener("click",function(ev){
+ ac();
+ /* Narration started by a click (replay, answer feedback, read-to-me)
+    is protected question audio, never option speech. */
+ optionSpeechGen++;inOptionSpeech=0;
+ var ovRoot=overlayRoot();
+ if(ovRoot&&!ovRoot.contains(ev.target)){ev.preventDefault();ev.stopPropagation();return;}
+ var t=ev.target;
+ while(t&&!(t.classList&&t.classList.contains("focusable")))t=t.parentNode;
+ if(t&&t.disabled){ev.preventDefault();ev.stopPropagation();return;}
+ if(t)setFocus(t,true); /* touch movement */
+},true);
+function makeBtn(label,cls,onClick){
+ var b=el("button","btn focusable "+(cls||""),label);
+ b.addEventListener("click",function(){sndPop();onClick();});
+ return b;
+}
+function topBar(scr,title,backLabel){
+ var bar=el("div","topbar");
+ var left=el("div","row");left.style.alignItems="center";
+ var back=makeBtn("⬅ "+(backLabel||L("返回","Back")),"ghost small",function(){goBack();});
+ left.appendChild(back);
+ var h=el("h1","title",title);h.style.margin="0";
+ left.appendChild(h);
+ bar.appendChild(left);
+ var right=el("div","row");right.style.alignItems="center";right.style.flexWrap="nowrap";
+ right.appendChild(langSelector());
+ right.appendChild(el("div","badge star-count","⭐ "+progress.stars));
+ bar.appendChild(right);
+ scr.appendChild(bar);
+ return bar;
+}
+/* modal */
+function showModal(text,buttons){
+ $("#modal-text").textContent=text;
+ var box=$("#modal-btns");box.innerHTML="";
+ buttons.forEach(function(b){
+  var btn=makeBtn(b.label,b.cls||"",function(){closeModal();if(b.fn)b.fn();});
+  if(b.disabled){btn.disabled=true;btn.classList.remove("focusable");
+   btn.setAttribute("aria-disabled","true");}
+  box.appendChild(btn);
+ });
+ $("#modal").classList.add("show");
+ var first=$(".focusable",box);if(first)setFocus(first);
+}
+function closeModal(){
+ $("#modal").classList.remove("show");
+ var items=focusables();if(items.length)setFocus(items[0]);
+}
+function showExitConfirm(){
+ if(isWeb()){showToast(L("这是网页版，关掉浏览器标签页就可以啦 👋",
+  "This is the web version — just close the browser tab 👋"));return;}
+ showModal(L("要退出学习乐园吗？","Do you want to leave?")+"\n👋",[
+  {label:L("继续玩","Keep playing")+" ▶",cls:"green",fn:function(){}},
+  {label:L("退出","Exit"),cls:"pink",fn:function(){
+    if(nativeBridge&&nativeBridge.exitApp)nativeBridge.exitApp();
+  }}
+ ]);
+}
+function confetti(n){
+ var colors=["#ffd166","#ef476f","#4cc9f0","#57cc6a","#c77dff","#ff8c42"];
+ var shapes=["circle","ribbon","star",""];
+ for(var i=0;i<(n||36);i++){
+  var shape=pick(shapes),c;
+  if(shape){c=el("div","confetti shape "+shape);
+   c.style.background=pick(colors);}
+  else{c=el("div","confetti",pick(["⭐","🎉","🌟","🎈","✨","🏆","💛","🦋"]));
+   c.style.fontSize=(1.6+Math.random()*2.2)+"vw";}
+  c.style.left=rand(96)+"vw";
+  c.style.animationDuration=(1.8+Math.random()*1.8)+"s";
+  c.style.animationDelay=(Math.random()*0.5)+"s";
+  document.body.appendChild(c);
+  (function(node){setTimeout(function(){node.remove();},4400);})(c);
+ }
+}
+function celebrate(stars,msg,gameId){
+ addStars(stars||1,gameId);sndCelebrate();confetti(46);
+}
+var MASCOT_SVG='<svg viewBox="0 0 200 200" width="100%" height="100%">'
+ +'<circle cx="100" cy="105" r="82" fill="#ffd166" stroke="#e68c00" stroke-width="7"/>'
+ +'<path d="M100 23 q6-20 26-22" fill="none" stroke="#2fbf71" stroke-width="8" stroke-linecap="round"/>'
+ +'<ellipse cx="138" cy="14" rx="20" ry="11" fill="#2fbf71" transform="rotate(-24 138 14)"/>'
+ +'<circle cx="68" cy="92" r="11" fill="#28303c"/><circle cx="132" cy="92" r="11" fill="#28303c"/>'
+ +'<circle cx="72" cy="88" r="4" fill="#fff"/><circle cx="136" cy="88" r="4" fill="#fff"/>'
+ +'<path d="M64 128 Q100 162 136 128" fill="none" stroke="#b45000" stroke-width="8" stroke-linecap="round"/>'
+ +'<ellipse cx="42" cy="122" rx="15" ry="10" fill="#ff9696"/><ellipse cx="158" cy="122" rx="15" ry="10" fill="#ff9696"/>'
+ +'</svg>';
+/* Web: unlock audio on first interaction (browser autoplay policy). */
+document.addEventListener("pointerdown",function(){ac();},{once:true});
+document.addEventListener("touchstart",function(){ac();},{once:true,passive:true});
+/* Web: PWA service worker (offline shell + narration cached on use).
+   Never in the APK WebView (file:// + native bridge present). */
+if(isWeb()&&"serviceWorker" in navigator&&
+   /^https?:$/.test(location.protocol)){
+ try{navigator.serviceWorker.register("sw.js");}catch(e){}
+}
+</script>
+<script src="epub-web.js"></script>
+<script src="art.js"></script>
+<script src="phonics.js"></script>
+<script src="narration.js"></script>
+<script src="maths.js"></script>
+<script src="thinking.js"></script>
+<script src="books.js"></script>
+<script src="why.js"></script>
+<script src="adventure.js"></script>
+<script src="home.js"></script>
+</body>
+</html>

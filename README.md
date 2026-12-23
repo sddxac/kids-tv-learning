@@ -32,6 +32,21 @@ installer, which asks the user to confirm. Future releases must update
 `releases/version.json` (versionCode/versionName/apkFile/apkSize/notes)
 alongside the APK in `releases/`.
 
+## Web version (free, no install)
+
+Play in a browser: https://sddxac.github.io/kids-tv-learning/
+(phones, tablets, computers; keyboard arrows + Enter, touch or mouse;
+progress stays in that browser; refresh for the latest version).
+
+Same code as the APK, built into `docs/` by `./web-build.sh` and served
+by GitHub Pages (Settings -> Pages -> Source: main branch, /docs folder).
+Differences from the APK: online picture books are pictures-only in the
+app (the GDL EPUB files have no CORS headers, so browsers cannot fetch
+their text/narration) — tapping one offers picture reading here or a
+direct link to the original GDL book page (full text, no narration).
+The 13 offline books, phonics, maths, thinking games and exploration
+work fully, including bundled narration.
+
 ## Build
 
 Hand-rolled build, no Gradle: aapt2 + javac + d8 + zipalign + apksigner.

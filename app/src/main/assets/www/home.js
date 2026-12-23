@@ -91,9 +91,10 @@ function buildHome(scr){
  var foot=el("div","row");foot.style.justifyContent="center";
  foot.appendChild(makeBtn("🏆 "+L("我的贴纸","My Stickers"),"purple small",function(){go("stickers",buildStickers);}));
  foot.appendChild(makeBtn("👨‍👩‍👧 "+L("家长区 / 关于","Parents / About"),"ghost small",parentGate));
- var updBtn=makeBtn("🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
+ var updBtn=makeBtn(isWeb()?"🌐 "+L("网页版 · 自动更新","Web · auto-updates")
+   :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
  updBtn.id="check-update-btn";foot.appendChild(updBtn);
- foot.appendChild(makeBtn("🚪 "+L("退出","Exit"),"ghost small",showExitConfirm));
+ if(!isWeb())foot.appendChild(makeBtn("🚪 "+L("退出","Exit"),"ghost small",showExitConfirm));
  scr.appendChild(foot);
  setFocus(advBtn);
 }
@@ -137,8 +138,11 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v2.7</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v2.7</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  isWeb()
+   ? ["<b>儿童学习乐园 v2.7（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
+      "<b>Kids Learning Park v2.7 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
+   : ["<b>儿童学习乐园 v2.7</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+      "<b>Kids Learning Park v2.7</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -151,15 +155,21 @@ function buildCredits(scr){
   ["· <b>内置朗读</b>：Phonics 发音、离线绘本、十万个为什么问答均为预生成音频（中英双语），离线可用，不依赖设备语音包。在线绘本与探索世界用在线朗读（需联网，失败自动改用设备语音）；数学/思维讲解为内置音频。",
    "· <b>Bundled narration</b>: Phonics, offline books and Why? cards use pre-generated audio (Chinese + English), offline, no voice pack needed. Online books and Explore use online narration (needs internet, falls back to device voice); maths/thinking prompts are bundled audio."],
   ["<b>使用提示</b>","<b>Tips</b>"],
-  ["· 电视：方向键移动，确认键选择，返回键后退。手机：横屏触摸也可玩（电视优先，手机基本可用）。",
-   "· TV: arrow keys move, OK selects, Back returns. Phone: landscape touch works too (TV-first design)."],
+  isWeb()
+   ? ["· 操作：点按/触摸，或键盘方向键移动、回车选择、Esc 返回。手机竖屏也能玩，横屏更大。添加到主屏幕可像应用一样打开，核心内容可离线。",
+      "· Controls: tap/click, or keyboard arrows + Enter, Esc to go back. Phone portrait works, landscape is bigger. Add to home screen to open like an app; core content works offline."]
+   : ["· 电视：方向键移动，确认键选择，返回键后退。手机：横屏触摸也可玩（电视优先，手机基本可用）。",
+      "· TV: arrow keys move, OK selects, Back returns. Phone: landscape touch works too (TV-first design)."],
   ["· 在线绘本与探索世界需要联网；离线内容无网也能用。书目缓存 24 小时。",
    "· Online books and Explore need internet; offline content works without. Catalog cached 24 hours."],
   ["· 若在线朗读无声，先确认已联网；点下方「声音测试」可测内置+在线朗读。",
    "· If online narration is silent, check the internet connection; Sound Test below tests bundled + online narration."],
   ["· <span id=\"tts-status\">…</span>","· <span id=\"tts-status\">…</span>"],
-  ["· 更新：点主页「🔄 检查更新」即可下载安装新版（系统会请你确认安装），进度与语言选择保留。不会自动检查或自动更新。",
-   "· Updates: tap 'Check for updates' on the home screen to download and install a new version (the system asks you to confirm); progress and language choice are kept. No automatic checking or updating."]
+  isWeb()
+   ? ["· 更新：网页版自动更新，刷新页面即是最新版，无需安装。",
+      "· Updates: the web version updates itself — refresh for the latest, nothing to install."]
+   : ["· 更新：点主页「🔄 检查更新」即可下载安装新版（系统会请你确认安装），进度与语言选择保留。不会自动检查或自动更新。",
+      "· Updates: tap 'Check for updates' on the home screen to download and install a new version (the system asks you to confirm); progress and language choice are kept. No automatic checking or updating."]
  ];
  card.innerHTML=lines.map(function(l){return LB(l[0],l[1]);}).join("<br>")+
   "<br>"+parentSummaryHtml();
@@ -217,7 +227,8 @@ function buildCredits(scr){
       [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
    }}]);
  }));
- var updBtn2=makeBtn("🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
+ var updBtn2=makeBtn(isWeb()?"🌐 "+L("网页版 · 自动更新","Web · auto-updates")
+   :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
  updBtn2.id="check-update-btn-parent";row.appendChild(updBtn2);
  row.appendChild(makeBtn("⬅ "+L("返回首页","Home"),"blue small",function(){goHome();}));
  scr.appendChild(row);
@@ -266,6 +277,12 @@ window.__updateProgress=function(pct){
  if(t)t.textContent=L("正在下载新版… ","Downloading update… ")+pct+"%";
 };
 function checkForUpdates(){
+ if(isWeb()){
+  showModal(L("🌐 这是网页版，不用检查更新：刷新页面就是最新版，进度保存在这个浏览器里。",
+   "🌐 This is the web version — no update check needed: refresh the page for the latest, progress stays in this browser."),
+   [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+  return;
+ }
  if(updateBusy)return;
  sndPop();
  var cur=currentAppVersion();

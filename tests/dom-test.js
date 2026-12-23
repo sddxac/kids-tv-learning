@@ -3,7 +3,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const www = path.join(__dirname, '..', 'app/src/main/assets/www') + '/';
 let html = fs.readFileSync(www + 'index.html', 'utf8');
-for (const f of ['art.js', 'phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'adventure.js', 'home.js']) {
+for (const f of ['epub-web.js', 'art.js', 'phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'adventure.js', 'home.js']) {
   html = html.replace('<script src="' + f + '"></script>',
     '<script>' + fs.readFileSync(www + f, 'utf8') + '</script>');
 }
@@ -1371,18 +1371,20 @@ setTimeout(async () => {
   w.go('home', w.buildHome);
   assert('v2.3 home continue button', !!d.querySelector('#home-continue-btn'));
   // wrong-answer hints: maths miss shows hint, 2nd miss eliminates one
-  w.showScreen('maths-count', s=>w.buildMathsGame(s,'count',0,0));
-  let mOpts=[...d.querySelectorAll('.option')];
-  let mWrong=mOpts.filter(b=>b.dataset.value!==undefined);
-  // click wrong options until hint appears (skip the correct one by fb)
+  // click wrong options until hint appears; if the correct option comes
+  // first (random order), start a fresh question and try again
   let hintSeen=false, eliminated=false;
-  for(const b of mOpts){
-    const starsB=w.progress.stars;
-    b.click();
-    if(w.progress.stars>starsB) break; /* that was correct */
-    if(d.body.textContent.includes('💡')) hintSeen=true;
-    if(d.querySelector('.option.eliminated')) eliminated=true;
-    if(hintSeen && eliminated) break;
+  for(let attempt=0; attempt<15 && !hintSeen; attempt++){
+    w.showScreen('maths-count', s=>w.buildMathsGame(s,'count',0,0));
+    const mOpts=[...d.querySelectorAll('.option')];
+    for(const b of mOpts){
+      const starsB=w.progress.stars;
+      b.click();
+      if(w.progress.stars>starsB) break; /* that was correct */
+      if(d.body.textContent.includes('💡')) hintSeen=true;
+      if(d.querySelector('.option.eliminated')) eliminated=true;
+      if(hintSeen && eliminated) break;
+    }
   }
   assert('v2.3 maths wrong answer shows concrete hint', hintSeen);
   // elimination unit check (deterministic): never eliminates correct
@@ -1714,7 +1716,60 @@ setTimeout(async () => {
     w.musicPaused===false && w.musicTimer!==null);
   w.setMusicOn(false);
   assert('v2.7 music off stays off after break cycle', w.musicTimer===null);
+  /* ---- web version (GitHub Pages) ---- */
   w.nativeBridge = null;
+  assert('web isWeb true without bridge', w.isWeb() === true);
+  w.goHome(); await wait(30);
+  assert('web home update btn is web variant + focusable',
+    !!d.getElementById('check-update-btn') &&
+    d.getElementById('check-update-btn').textContent.includes('网页版'));
+  assert('web home has no exit button',
+    ![...d.querySelectorAll('#app button')].some(b => b.textContent.includes('退出')));
+  w.checkForUpdates(); await wait(30);
+  assert('web checkForUpdates shows auto-update modal',
+    d.getElementById('modal').classList.contains('show') &&
+    d.getElementById('modal-text').textContent.includes('网页版'));
+  w.closeModal();
+  w.showExitConfirm(); await wait(30);
+  assert('web exit confirm is toast not modal',
+    !d.getElementById('modal').classList.contains('show'));
+  assert('web epub parser present', typeof w.epubWebParse === 'function' &&
+    typeof w.unzipEntries === 'function');
+  const imgOnly = w.validateBookPages(
+    [1,2,3,4].map(i => ({ text: '', img: 'https://x/' + i + '.jpg' })), 'T');
+  assert('web image-only book pages kept (H5P fallback)', imgOnly.length === 4);
+  const htmlSrc = fs.readFileSync(www + 'index.html', 'utf8');
+  assert('web portrait CSS + manifest + SW registration in index',
+    htmlSrc.includes('@media (orientation:portrait)') &&
+    htmlSrc.includes('manifest.webmanifest') &&
+    htmlSrc.includes('serviceWorker'));
+  assert('web manifest/sw/icon files exist',
+    ['manifest.webmanifest','sw.js','icon.svg','epub-web.js']
+      .every(f => fs.existsSync(www + f)));
+  const manifest = JSON.parse(fs.readFileSync(www + 'manifest.webmanifest', 'utf8'));
+  assert('web manifest valid standalone', manifest.display === 'standalone' &&
+    manifest.icons.length >= 1);
+  assert('web online TTS via audio element (no fetch CORS)',
+    htmlSrc.includes('translate_tts') && htmlSrc.includes('webSpeakOnline'));
+  // web online book: direct-link dialog (APK unchanged)
+  assert('web book page url validation',
+    w.validBookPageUrl('https://content.digitallibrary.io/en/book/x/') !== '' &&
+    w.validBookPageUrl('https://evil.example/book/x/') === '' &&
+    w.validBookPageUrl('javascript:alert(1)') === '');
+  const catPage = w.filterCatalog([{title:'Test Book',thumbnail:'t.jpg',
+    epubUrl:'https://content.digitallibrary.io/e',postLink:'https://content.digitallibrary.io/en/book/test/',
+    license:[{name:'CC-BY-4.0'}],topic:[{name:'Level 1'}],language:[{name:'English'}],h5pFiles:[]}]);
+  assert('web catalog keeps original book page', catPage.length===1 &&
+    catPage[0].page==='https://content.digitallibrary.io/en/book/test/');
+  let openedUrl=null; w.open=(u)=>{openedUrl=u;return null;};
+  w.openOnlineBook(catPage[0]); await wait(30);
+  const modalBtns=[...d.querySelectorAll('#modal-btns button')].map(b=>b.textContent);
+  assert('web online book dialog options', d.getElementById('modal').classList.contains('show') &&
+    modalBtns.some(t=>t.includes('看图翻页')) && modalBtns.some(t=>t.includes('打开原书页面')) &&
+    d.getElementById('modal-text').textContent.includes('没有朗读'));
+  [...d.querySelectorAll('#modal-btns button')].find(b=>b.textContent.includes('打开原书页面')).click();
+  await wait(30);
+  assert('web original book opens GDL page', openedUrl==='https://content.digitallibrary.io/en/book/test/');
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
     !e.includes('Not implemented') && !e.includes('Could not load') &&

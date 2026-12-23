@@ -3,7 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
-<title>儿童学习乐园</title>
+<title>儿童学习乐园 Kids Learning Park</title>
+<meta name="description" content="Bilingual Chinese/English learning for a 5-year-old: Phonics, maths, thinking games, picture books, Why? No ads, no login.">
+<meta name="theme-color" content="#2b2140">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#2b2140;
@@ -172,6 +176,56 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 .loading{font-size:2.2vw;font-weight:bold;text-align:center;padding:6vh 0}
 .spin{display:inline-block;animation:spin 1.4s linear infinite;font-size:3.4vw}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* Web version: phone portrait must stay usable (APK is landscape TV).
+   vw-based TV sizes collapse in portrait, so scale up + allow scroll. */
+@media (orientation:portrait){
+ html,body{overflow:auto}
+ #app{position:relative;height:auto;min-height:100%;padding:2vh 3vw}
+ .screen{position:relative;left:0;right:0;top:0;bottom:0;min-height:96vh}
+ h1.title{font-size:6.4vw;white-space:normal}
+ .subtitle{font-size:4vw}
+ .badge{font-size:3.8vw;padding:1vh 3vw}
+ .btn{font-size:4.6vw;padding:1.8vh 5vw;border-radius:4vw}
+ .btn.small{font-size:4vw;padding:1.4vh 4vw}
+ .lang-btn{font-size:3.8vw;padding:1vh 2.6vw}
+ .topbar{flex-wrap:wrap;gap:1vh}
+ #mascot{width:20vw;height:20vw}
+ .speech{font-size:4.2vw}
+ #home-grid{flex-wrap:wrap}
+ .home-tile{flex:1 1 42%;min-height:24vh}
+ .tile-icon{width:16vw;height:16vw}
+ .home-tile .name{font-size:5vw}.home-tile .desc{font-size:3.4vw}
+ .sound-card{width:29vw;height:17vh}
+ .sound-card .g{font-size:9vw}.sound-card .e{font-size:7vw}.sound-card .w{font-size:3.8vw}
+ .menu-tile{width:44vw;height:24vh}
+ .menu-tile .icon{font-size:10vw}.menu-tile .name{font-size:4.8vw}.menu-tile .desc{font-size:3.4vw}
+ .option{min-width:40vw;min-height:12vh;font-size:6.4vw}
+ .option .sub{font-size:3.6vw}
+ .question{font-size:6.6vw}.objects{font-size:8vw}
+ .feedback{font-size:5.4vw}.progress-dots{font-size:4.4vw}
+ .book-card{width:44vw}
+ .book-card img{height:20vh}
+ .book-card .bt{font-size:3.8vw;height:auto}.book-card .bp{font-size:3.2vw}
+ .book-scene{width:92vw}
+ #reader-img{max-width:92vw;max-height:44vh}
+ #reader-text{font-size:5.6vw}
+ .page-emoji{font-size:26vw}
+ .why-card{width:92vw;min-height:16vh}
+ .why-card .q{font-size:4.8vw}.why-card .cat{font-size:3.4vw}
+ #why-answer{font-size:5vw}
+ .topic-chip{font-size:4.4vw;padding:1.4vh 4vw}
+ .mem-card{width:21vw;height:13vh;font-size:9vw}
+ .maze-cell{width:10.5vw;height:7.5vh;font-size:6vw}
+ #modal-box{max-width:94vw;padding:4vh 5vw}
+ #modal-text{font-size:5.4vw}
+ .big-emoji{font-size:16vw}
+ .credits{font-size:3.9vw;overflow-y:auto}
+ .footer-note{font-size:3.4vw}
+ #toast{font-size:4vw;max-width:92vw}
+ .loading{font-size:5.4vw}.spin{font-size:9vw}
+ .grid{overflow:visible}
+}
 </style>
 </head>
 <body>
@@ -611,6 +665,9 @@ try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").
 
 /* ============ TTS + native bridge + bundled clips ============ */
 var nativeBridge=(typeof AndroidBridge!=="undefined")?AndroidBridge:null;
+/* Web version (GitHub Pages): no native bridge. Dynamic check so the
+   same code serves APK + web; APK-only UI hides itself when true. */
+function isWeb(){return !nativeBridge;}
 function ttsStatus(){
  if(nativeBridge&&nativeBridge.ttsStatus){
   try{return JSON.parse(nativeBridge.ttsStatus());}catch(e){}
@@ -695,6 +752,42 @@ var speechToken=0,onlinePending={};
 window.__onlineTtsDone=function(id,ok){
  var fn=onlinePending[id];delete onlinePending[id];if(fn)fn(!!ok);
 };
+/* Web online TTS: translate_tts sends no CORS header, so fetch() is
+   blocked, but an <audio> element may play cross-origin media without
+   CORS. Play chunks sequentially; cancel via speechToken + pause. */
+var webTtsAudio=null;
+function stopWebTts(){
+ if(webTtsAudio){try{webTtsAudio.pause();
+  webTtsAudio.removeAttribute("src");webTtsAudio.load();}catch(e){}
+  webTtsAudio=null;}
+}
+function webSpeakOnline(text,lang,token){
+ var chunks=chunkText(text,180);
+ if(!chunks.length)return Promise.resolve(false);
+ return new Promise(function(resolve){
+  var i=0;
+  function next(){
+   if(token!==speechToken){resolve(false);return;}
+   if(i>=chunks.length){resolve(true);return;}
+   var a=new Audio();
+   a.preload="auto";
+   try{a.playbackRate=speechRate();}catch(e){}
+   a.src="https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+
+    (lang==="zh"?"zh-CN":"en-GB")+"&q="+encodeURIComponent(chunks[i++]);
+   webTtsAudio=a;
+   var settled=false;
+   function ok(){if(settled)return;settled=true;next();}
+   function bad(){if(settled)return;settled=true;
+    if(token!==speechToken){resolve(false);return;}
+    deviceSpeak(text,lang).then(resolve);}
+   a.addEventListener("ended",ok);
+   a.addEventListener("error",bad);
+   try{var pr=a.play();if(pr&&pr.catch)pr.catch(bad);}catch(e){bad();}
+   setTimeout(function(){if(!settled&&token===speechToken)bad();},30000);
+  }
+  next();
+ });
+}
 function deviceSpeak(text,lang){
  /* Fallback only (online TTS failed / no bridge online support). */
  if(nativeBridge&&nativeBridge.speak){
@@ -807,6 +900,7 @@ function speakRawInner(text,lang,keepToken){
    }
   });
  }
+ if(isWeb()&&window.Audio)return webSpeakOnline(text,lang,token);
  return deviceSpeak(text,lang);
 }
 function speakRaw(text,lang,keepToken){
@@ -859,6 +953,7 @@ function playClip(name,fallback){
  return playClipSeq([name],fallback);
 }
 function playClipSeqInner(names,fallback){
+ stopWebTts();
  stopClips();
  /* Mirror the native stopSpeak in JS state, so a superseded online
     narration resolves now instead of holding the option gate open. */
@@ -922,6 +1017,7 @@ function playClipSeq(names,fallback){
  return trackProtectedAudio(playClipSeqInner(names,fallback));
 }
 function stopSpeak(){
+ stopWebTts();
  resetAudioGate();
  speechToken++; /* cancel pending online narration + its fallback */
  Object.keys(onlinePending).forEach(function(id){
@@ -960,6 +1056,8 @@ function nativeEpub(url){
    };
    try{nativeBridge.fetchEpub(url,id);}catch(e){reject(e);}
    setTimeout(function(){if(cbMap[id]){delete cbMap[id];reject(new Error("timeout"));}},120000);
+  }else if(typeof epubWebParse==="function"){
+   epubWebParse(url).then(function(pages){resolve({pages:pages});},reject);
   }else reject(new Error("EPUB reader needs the TV app"));
  });
 }
@@ -1267,6 +1365,8 @@ function closeModal(){
  var items=focusables();if(items.length)setFocus(items[0]);
 }
 function showExitConfirm(){
+ if(isWeb()){showToast(L("这是网页版，关掉浏览器标签页就可以啦 👋",
+  "This is the web version — just close the browser tab 👋"));return;}
  showModal(L("要退出学习乐园吗？","Do you want to leave?")+"\n👋",[
   {label:L("继续玩","Keep playing")+" ▶",cls:"green",fn:function(){}},
   {label:L("退出","Exit"),cls:"pink",fn:function(){
@@ -1302,7 +1402,17 @@ var MASCOT_SVG='<svg viewBox="0 0 200 200" width="100%" height="100%">'
  +'<path d="M64 128 Q100 162 136 128" fill="none" stroke="#b45000" stroke-width="8" stroke-linecap="round"/>'
  +'<ellipse cx="42" cy="122" rx="15" ry="10" fill="#ff9696"/><ellipse cx="158" cy="122" rx="15" ry="10" fill="#ff9696"/>'
  +'</svg>';
+/* Web: unlock audio on first interaction (browser autoplay policy). */
+document.addEventListener("pointerdown",function(){ac();},{once:true});
+document.addEventListener("touchstart",function(){ac();},{once:true,passive:true});
+/* Web: PWA service worker (offline shell + narration cached on use).
+   Never in the APK WebView (file:// + native bridge present). */
+if(isWeb()&&"serviceWorker" in navigator&&
+   /^https?:$/.test(location.protocol)){
+ try{navigator.serviceWorker.register("sw.js");}catch(e){}
+}
 </script>
+<script src="epub-web.js"></script>
 <script src="art.js"></script>
 <script src="phonics.js"></script>
 <script src="narration.js"></script>

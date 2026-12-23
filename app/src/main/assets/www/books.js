@@ -211,8 +211,7 @@ function continueReadingEntry(){
  if(!meta)return null;
  return {key:key,page:page,cover:"🌐",
   zhTitle:meta.title,enTitle:meta.title,
-  open:function(){go("reader-online",function(s){
-   buildOnlineReader(s,meta,page);});}};
+  open:function(){openOnlineBook(meta);}};
 }
 function favouriteBooks(){
  var st=bookState(),out=[];
@@ -518,9 +517,7 @@ function buildBooksMenu(scr){
     '<div class="bt">'+esc(b.title)+'</div>'+
     '<div class="bp">'+esc(b.publisher||"")+"</div>";
    btn.addEventListener("click",function(){
-    sndPop();
-    go("reader-online",function(s){
-     buildOnlineReader(s,b,rememberedPage(f.key));});
+    sndPop();openOnlineBook(b);
    });
    wrapCard.appendChild(btn);
    wrapCard.appendChild(favHeartBtn(f.key,b));
@@ -706,6 +703,7 @@ function filterCatalog(books){
    level:topics.filter(function(t){return t.indexOf("Level")===0||t==="Emergent Readers";}).join(", "),
    thumb:b.thumbnail,
    epub:b.epubUrl,
+   page:validBookPageUrl(b.postLink),
    h5p:(b.h5pFiles||[]).filter(function(u){return /\.(jpg|jpeg|png)$/i.test(u);}).slice(0,24)
   });
  });
@@ -716,6 +714,28 @@ function seededShuffle(a,seed){
  function rnd(){s=(s*1103515245+12345)%2147483648;return s/2147483648;}
  for(var i=a.length-1;i>0;i--){var j=Math.floor(rnd()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}
  return a;
+}
+/* Web only: GDL EPUB files have no CORS headers, so the browser cannot
+   fetch book text/narration. Offer picture reading here, or a direct
+   link to the original GDL book page (full text, no narration). The
+   APK reads the EPUB natively and never sees this dialog. */
+function validBookPageUrl(u){
+ u=String(u||"");
+ return /^https:\/\/(content\.)?digitallibrary\.io\//.test(u)?u:"";
+}
+function openOnlineBook(b){
+ var page=rememberedPage(onlineBookKey(b));
+ function readHere(){go("reader-online",function(s){
+  buildOnlineReader(s,b,page);});}
+ var url=validBookPageUrl(b.page);
+ if(!isWeb()||!url){readHere();return;}
+ showModal("📖 "+b.title+"\n"+
+  L("网页版在这里只能看图翻页（没有文字朗读）。打开原书页面可以读全文，但那里没有朗读，需要大人陪着翻页。",
+    "On the web, reading here is pictures only (no text or narration). The original book page has the full text, but no narration — a grown-up needs to turn the pages."),
+  [{label:L("在应用里看图翻页","Read pictures here"),cls:"green",fn:readHere},
+   {label:L("打开原书页面","Open original book")+" ↗",cls:"blue",fn:function(){
+     window.open(url,"_blank","noopener");}},
+   {label:L("以后再说","Later"),cls:"ghost",fn:function(){}}]);
 }
 function buildOnlineBooks(scr){
  topBar(scr,"🌐 "+L("在线绘本","Online Books"));
@@ -744,9 +764,7 @@ function buildOnlineBooks(scr){
     '<div class="bt">'+esc(b.title)+'</div>'+
     '<div class="bp">'+esc(b.publisher)+" · "+esc(b.level)+"</div>";
    btn.addEventListener("click",function(){
-    sndPop();
-    go("reader-online",function(s){
-     buildOnlineReader(s,b,rememberedPage(onlineBookKey(b)));});
+    sndPop();openOnlineBook(b);
    });
    wrapCard.appendChild(btn);
    wrapCard.appendChild(favHeartBtn(onlineBookKey(b),b));
@@ -762,7 +780,7 @@ function buildOnlineBooks(scr){
   if(books.length){
    var slim=books.map(function(b){
     return {title:b.title,publisher:b.publisher,license:b.license,
-     level:b.level,thumb:b.thumb,epub:b.epub,h5p:[]};
+     level:b.level,thumb:b.thumb,epub:b.epub,page:b.page||"",h5p:b.h5p||[]};
    });
    store.set("ktv-gdl-catalog-v2",slim);
    store.set("ktv-gdl-time-v2",Date.now());
@@ -856,15 +874,23 @@ function validateBookPages(pages,title){
   if(text)textKept++;
  });
  var normTitle=String(title||"").toLowerCase().replace(/[^a-z0-9]/g,"");
- while(kept.length>1){
-  var t=kept[0].text.trim();
-  var titleOnly=normTitle&&t.toLowerCase().replace(/[^a-z0-9]/g,"")===normTitle;
-  if(titleOnly||!t)kept.shift();else break;
+ if(textKept>0){ /* front/back-matter trim only for text books;
+    image-only picture pages keep every page */
+  while(kept.length>1){
+   var t=kept[0].text.trim();
+   var titleOnly=normTitle&&t.toLowerCase().replace(/[^a-z0-9]/g,"")===normTitle;
+   if(titleOnly||!t)kept.shift();else break;
+  }
+  while(kept.length>1&&!kept[kept.length-1].text.trim())kept.pop();
  }
- while(kept.length>1&&!kept[kept.length-1].text.trim())kept.pop();
  var latin=0,other=0;
  kept.forEach(function(p){var c=letterCounts(p.text);latin+=c[0];other+=c[1];});
- if(latin<20||latin<other)return []; /* not readable English here */
+ if(latin<20||latin<other){
+  /* Picture-only fallback (web: EPUB fetch CORS-blocked, H5P page
+     images): keep image pages so the story can still be looked at. */
+  var imgPages=kept.filter(function(p){return !!p.img;});
+  return imgPages.length>=3?imgPages:[];
+ }
  return kept;
 }
 function buildOnlineReader(scr,book,page){

@@ -1,0 +1,375 @@
+"use strict";
+/* Home screen, stickers, credits (parent gate). */
+function buildHome(scr){
+ var head=el("div","row");head.style.alignItems="center";head.style.gap="2vw";
+ var mascot=el("div","");mascot.id="mascot";mascot.innerHTML=mascotSvg(mascotMood);
+ head.appendChild(mascot);
+ var titleWrap=el("div","grow");
+ titleWrap.appendChild(el("h1","title","🌈 "+L("儿童学习乐园","Kids Learning Park")));
+ var greetings=[
+  ["你好呀！今天想学什么？","Hello! What shall we learn today?"],
+  ["用遥控器方向键选一个，确认键开始！","Use the arrow keys to choose, then press OK!"],
+  ["集星星，换贴纸，加油！","Collect stars and stickers. You can do it!"]
+ ].map(function(g){return L(g[0],g[1]);});
+ titleWrap.appendChild(el("div","speech",pick(greetings)));
+ head.appendChild(titleWrap);
+ var headRight=el("div","row");headRight.style.alignItems="center";headRight.style.flexWrap="nowrap";
+ headRight.appendChild(langSelector());
+ headRight.appendChild(el("div","badge star-count","⭐ "+progress.stars));
+ head.appendChild(headRight);
+ scr.appendChild(head);
+
+ var advRow=el("div","row");advRow.style.justifyContent="center";
+ advRow.style.marginBottom="1vh";
+ var advBtn=makeBtn("🗺️ "+L("今日冒险","Today's Adventure")+" 🧰","pink",
+  function(){adventureState=null;go("adventure",buildAdventure);});
+ advBtn.id="adventure-btn";advBtn.style.fontSize="2.3vw";
+ advBtn.style.padding="1.8vh 4vw";
+ advRow.appendChild(advBtn);
+ /* Continue reading (v2.3): resume last book at remembered page. */
+ if(typeof continueReadingEntry==="function"){
+  var cont=continueReadingEntry();
+  if(cont){
+   var contBtn=makeBtn("▶️ "+L("继续阅读","Continue")+" "+cont.cover,
+    "green",function(){sndPop();cont.open();});
+   contBtn.id="home-continue-btn";
+   contBtn.style.fontSize="2vw";contBtn.style.padding="1.8vh 2.6vw";
+   advRow.appendChild(contBtn);
+  }
+ }
+ scr.appendChild(advRow);
+ var grid=el("div","");grid.id="home-grid";
+ var tiles=[
+  ["phonics","自然拼读","Phonics","听音 · 拼读游戏","Sounds · Blending games","linear-gradient(160deg,#ff9e57,#f45d22)",function(){go("phonics",buildPhonicsMenu);}],
+  ["maths","小学数学","Maths","数数 · 加减 · 钟表","Counting · Sums · Clock","linear-gradient(160deg,#4da3ff,#1f5fc0)",function(){go("maths",buildMathsMenu);}],
+  ["thinking","数学思维","Thinking","规律 · 记忆 · 迷宫","Patterns · Memory · Maze","linear-gradient(160deg,#a06cd5,#6538c9)",function(){go("thinking",buildThinkingMenu);}],
+  ["books","绘本阅读","Picture Books","在线新书 + 离线绘本","Online + offline books","linear-gradient(160deg,#3ecf7f,#1d8a4f)",function(){go("books",buildBooksMenu);}],
+  ["why","十万个为什么","Why?","问答 + 探索世界","Questions + Explore","linear-gradient(160deg,#f27bb5,#b93a7d)",function(){go("why",buildWhyMenu);}]
+ ];
+ tiles.forEach(function(t){
+  var b=el("button","home-tile focusable");
+  b.style.background=t[5];
+  b.innerHTML='<div class="icon">'+tileIcon(t[0])+'</div><div class="name">'+LB(t[1],t[2])+'</div>'+
+   '<div class="desc">'+LB(t[3],t[4])+"</div>";
+  b.addEventListener("click",function(){sndPop();t[6]();});
+  grid.appendChild(b);
+ });
+ scr.appendChild(grid);
+
+ /* Next-sticker progress bar (v1.8), updated live by updateStarBadges. */
+ var stickerRow=el("div","");
+ stickerRow.style.cssText="width:62vw;margin:0 auto 1.2vh;text-align:center";
+ var stickerTxt=el("div","");stickerTxt.id="next-sticker-text";
+ stickerTxt.style.cssText="font-size:1.6vw;font-weight:bold;margin-bottom:.7vh";
+ stickerRow.appendChild(stickerTxt);
+ var track=el("div","");
+ track.style.cssText="height:2.2vh;background:rgba(255,255,255,.22);"+
+  "border:.25vw solid rgba(255,255,255,.4);border-radius:2vw;overflow:hidden";
+ var bar=el("div","");bar.id="next-sticker-bar";
+ bar.style.cssText="height:100%;width:0%;border-radius:2vw;"+
+  "background:linear-gradient(90deg,#ffd166,#ff8c42);transition:width .5s";
+ track.appendChild(bar);
+ stickerRow.appendChild(track);
+ scr.appendChild(stickerRow);
+ updateStarBadges();
+
+ /* Speech-rate selector on HOME too (v1.7: parent area was too hard to
+    find); synced with the parent-area one via ktv-rate. */
+ var rateRow=el("div","row");
+ rateRow.style.justifyContent="center";rateRow.style.alignItems="center";
+ rateRow.style.gap="1.5vw";rateRow.style.marginBottom="1.2vh";
+ rateRow.appendChild(el("div","",LB("朗读语速","Speech rate")));
+ rateRow.appendChild(rateSelector());
+ var musicBtn=makeBtn((musicOn?"🎵 ":"🔇 ")+
+  L("背景音乐","Music")+" "+(musicOn?L("开","On"):L("关","Off")),
+  musicOn?"green small":"ghost small",function(){
+   setMusicOn(!musicOn);showScreen("home",buildHome);});
+ musicBtn.id="music-toggle-btn";
+ musicBtn.setAttribute("aria-pressed",musicOn?"true":"false");
+ rateRow.appendChild(musicBtn);
+ scr.appendChild(rateRow);
+ var foot=el("div","row");foot.style.justifyContent="center";
+ foot.appendChild(makeBtn("🏆 "+L("我的贴纸","My Stickers"),"purple small",function(){go("stickers",buildStickers);}));
+ foot.appendChild(makeBtn("👨‍👩‍👧 "+L("家长区 / 关于","Parents / About"),"ghost small",parentGate));
+ var updBtn=makeBtn(isWeb()?"🌐 "+L("网页版 · 自动更新","Web · auto-updates")
+   :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
+ updBtn.id="check-update-btn";foot.appendChild(updBtn);
+ if(!isWeb())foot.appendChild(makeBtn("🚪 "+L("退出","Exit"),"ghost small",showExitConfirm));
+ scr.appendChild(foot);
+ setFocus(advBtn);
+}
+/* STICKERS + nextSticker() live in index.html (addStars needs them). */
+function buildStickers(scr){
+ topBar(scr,"🏆 "+L("我的贴纸","My Stickers"));
+ var unlockedCount=STICKERS.filter(function(s){return progress.stars>=s[0];}).length;
+ scr.appendChild(el("p","subtitle",LB(
+  "你已经集了 ⭐ "+progress.stars+" 颗星星，解锁了 "+unlockedCount+" / "+STICKERS.length+" 张贴纸！",
+  "You have ⭐ "+progress.stars+" stars and "+unlockedCount+" / "+STICKERS.length+" stickers!")));
+ var wrap=el("div","grow");wrap.style.overflowY="auto";
+ STICKER_ALBUMS.forEach(function(album,ai){
+  var head=el("div","badge",LB(album[0],album[1]));
+  head.style.cssText="display:inline-block;margin:1vh 0";
+  wrap.appendChild(head);
+  var grid=el("div","grid");grid.className="grid sticker-album";
+  STICKERS.filter(function(s){return s[4]===ai;}).forEach(function(s){
+   var unlocked=progress.stars>=s[0];
+   var b=el("button","sound-card focusable sticker-card");
+   b.style.width="15.5vw";b.style.height="21vh";
+   if(!unlocked)b.style.opacity="0.45";
+   b.innerHTML='<div class="e" style="font-size:4vw">'+(unlocked?s[1]:"🔒")+'</div>'+
+    '<div class="w">'+L(s[2],s[3])+"</div>"+
+    '<div class="w" style="color:#888">⭐ '+s[0]+"</div>";
+   b.addEventListener("click",function(){
+    sndPop();
+    if(unlocked)speakMode("这是"+s[2]+"贴纸，你真棒！","This is the "+s[3]+" sticker. Well done!");
+    else speakMode("集满"+s[0]+"颗星星就能解锁"+s[2],"Collect "+s[0]+" stars to unlock the "+s[3]+".");
+   });
+   grid.appendChild(b);
+  });
+  wrap.appendChild(grid);
+ });
+ scr.appendChild(wrap);
+}
+function parentGate(){
+ parentGateCheck(function(){go("credits",buildCredits);});
+}
+function buildCredits(scr){
+ topBar(scr,"👨‍👩‍👧 "+L("关于与来源","About & Credits"));
+ var card=el("div","card credits grow");
+ if(langMode()==="both")card.style.fontSize="1.02vw";
+ var lines=[
+  isWeb()
+   ? ["<b>儿童学习乐园 v2.7（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
+      "<b>Kids Learning Park v2.7 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
+   : ["<b>儿童学习乐园 v2.7</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+      "<b>Kids Learning Park v2.7</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
+  ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
+   "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
+  ["· 探索世界：139 个主题的趣味小知识为本应用原创（离线可看）；「和大人一起读」为中文/英文维基百科摘要，CC BY-SA 3.0，页面标注来源。",
+   "· Explore: hand-written fun facts for 139 topics (work offline); 'Read with a grown-up' shows Chinese/English Wikipedia summaries, CC BY-SA 3.0, credited on each page."],
+  ["· Phonics 顺序：Letters and Sounds 经典顺序；单词为常见可拼读词（Dyslexia Steps CC BY 4.0 / Dolch 公版）。未复制商业教材。",
+   "· Phonics order: classic Letters and Sounds; decodable words (Dyslexia Steps CC BY 4.0 / Dolch public domain). No commercial scheme copied."],
+  ["· 离线绘本与十万个为什么问答（中英）：本应用原创，事实经核对、表述保守。图标与离线绘本插图为本应用原创手绘风 SVG；音效与背景音乐由 WebAudio 原创合成。",
+   "· Offline books and Why? Q&A (Chinese + English): original to this app, facts checked. Icons and offline-book illustrations are original hand-drawn-style SVG; effects and background music are original WebAudio."],
+  ["· <b>内置朗读</b>：Phonics 发音、离线绘本、十万个为什么问答均为预生成音频（中英双语），离线可用，不依赖设备语音包。在线绘本与探索世界用在线朗读（需联网，失败自动改用设备语音）；数学/思维讲解为内置音频。",
+   "· <b>Bundled narration</b>: Phonics, offline books and Why? cards use pre-generated audio (Chinese + English), offline, no voice pack needed. Online books and Explore use online narration (needs internet, falls back to device voice); maths/thinking prompts are bundled audio."],
+  ["<b>使用提示</b>","<b>Tips</b>"],
+  isWeb()
+   ? ["· 操作：点按/触摸，或键盘方向键移动、回车选择、Esc 返回。手机竖屏也能玩，横屏更大。添加到主屏幕可像应用一样打开，核心内容可离线。",
+      "· Controls: tap/click, or keyboard arrows + Enter, Esc to go back. Phone portrait works, landscape is bigger. Add to home screen to open like an app; core content works offline."]
+   : ["· 电视：方向键移动，确认键选择，返回键后退。手机：横屏触摸也可玩（电视优先，手机基本可用）。",
+      "· TV: arrow keys move, OK selects, Back returns. Phone: landscape touch works too (TV-first design)."],
+  ["· 在线绘本与探索世界需要联网；离线内容无网也能用。书目缓存 24 小时。",
+   "· Online books and Explore need internet; offline content works without. Catalog cached 24 hours."],
+  ["· 若在线朗读无声，先确认已联网；点下方「声音测试」可测内置+在线朗读。",
+   "· If online narration is silent, check the internet connection; Sound Test below tests bundled + online narration."],
+  ["· <span id=\"tts-status\">…</span>","· <span id=\"tts-status\">…</span>"],
+  isWeb()
+   ? ["· 更新：网页版自动更新，刷新页面即是最新版，无需安装。",
+      "· Updates: the web version updates itself — refresh for the latest, nothing to install."]
+   : ["· 更新：点主页「🔄 检查更新」即可下载安装新版（系统会请你确认安装），进度与语言选择保留。不会自动检查或自动更新。",
+      "· Updates: tap 'Check for updates' on the home screen to download and install a new version (the system asks you to confirm); progress and language choice are kept. No automatic checking or updating."]
+ ];
+ card.innerHTML=lines.map(function(l){return LB(l[0],l[1]);}).join("<br>")+
+  "<br>"+parentSummaryHtml();
+ scr.appendChild(card);
+ var breakRow=el("div","row");
+ breakRow.style.justifyContent="center";breakRow.style.alignItems="center";
+ breakRow.style.marginTop="1.2vh";breakRow.style.gap="1.5vw";
+ breakRow.appendChild(el("div","",LB("休息提醒（护眼）","Break reminder (eyes)")));
+ breakRow.appendChild(breakSelector());
+ scr.appendChild(breakRow);
+ var unlockRow=el("div","row");
+ unlockRow.style.justifyContent="center";unlockRow.style.alignItems="center";
+ unlockRow.style.marginTop="1.2vh";unlockRow.style.gap="1.5vw";
+ unlockRow.appendChild(el("div","",LB("Phonics 发音小岛","Phonics sound islands")));
+ var unlockBtn=makeBtn(phonicsUnlockAll()?
+  "🔓 "+L("已全部解锁（点此恢复按顺序）","All unlocked (tap for in-order)"):
+  "🏝️ "+L("按顺序解锁中（点此全部解锁）","Unlocking in order (tap to unlock all)"),
+  "blue small",function(){
+   store.set("ktv-unlock-all",!phonicsUnlockAll());
+   showScreen("credits",buildCredits);
+  });
+ unlockBtn.id="unlock-all-btn";
+ unlockRow.appendChild(unlockBtn);
+ scr.appendChild(unlockRow);
+ var rateRow=el("div","row");
+ rateRow.style.justifyContent="center";rateRow.style.alignItems="center";
+ rateRow.style.marginTop="1.2vh";rateRow.style.gap="1.5vw";
+ rateRow.appendChild(el("div","",LB("朗读语速","Speech rate")));
+ rateRow.appendChild(rateSelector());
+ var musicBtn=makeBtn((musicOn?"🎵 ":"🔇 ")+
+  L("背景音乐","Music")+" "+(musicOn?L("开","On"):L("关","Off")),
+  musicOn?"green small":"ghost small",function(){
+   setMusicOn(!musicOn);showScreen("credits",buildCredits);});
+ musicBtn.id="music-toggle-btn";
+ musicBtn.setAttribute("aria-pressed",musicOn?"true":"false");
+ rateRow.appendChild(musicBtn);
+ scr.appendChild(rateRow);
+ var row=el("div","row");row.style.justifyContent="center";row.style.marginTop="1.6vh";
+ row.appendChild(makeBtn("🔊 "+L("声音测试","Sound Test"),"green small",function(){
+  updateTtsStatus();
+  playClip("sound-s","Sss. Sss, sun.").then(function(){
+   updateTtsStatus();
+   return speak("你好，这是中文朗读测试。","zh");
+  }).then(function(){
+   updateTtsStatus();
+   speak("Hello, this is the English voice test.","en");
+  });
+ }));
+ row.appendChild(makeBtn("🗑️ "+L("清除进度（星星清零）","Clear progress"),"pink small",function(){
+  showModal(L("确定要清除星星和进度吗？","Clear all stars and progress?"),[
+   {label:L("取消","Cancel"),"cls":"green",fn:function(){}},
+   {label:L("确定清除","Clear"),"cls":"pink",fn:function(){
+     progress={stars:0,played:{items:{},diff:{},booksRead:0,week:{key:"",stars:0}},starDays:{date:"",counts:{}},whyDays:{date:"",cards:[]},sentenceDays:{date:"",items:[]}};stickerQueue=[];starCapNoted={};store.set("ktv-unlocked-sets",0);store.set("ktv-phonics-migrated",null);store.set("ktv-book-state",null);saveProgress();updateStarBadges();
+     showModal(L("已清除，重新开始集星星吧！⭐","Cleared. Start collecting stars again! ⭐"),
+      [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
+   }}]);
+ }));
+ var updBtn2=makeBtn(isWeb()?"🌐 "+L("网页版 · 自动更新","Web · auto-updates")
+   :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
+ updBtn2.id="check-update-btn-parent";row.appendChild(updBtn2);
+ row.appendChild(makeBtn("⬅ "+L("返回首页","Home"),"blue small",function(){goHome();}));
+ scr.appendChild(row);
+ updateTtsStatus();
+ setTimeout(updateTtsStatus,1500);
+}
+function updateTtsStatus(){
+ var e=document.getElementById("tts-status");if(!e)return;
+ var st=(typeof ttsStatus==="function")?ttsStatus():null;
+ if(!st){e.textContent=L("TTS 状态：非安卓应用环境（浏览器预览）","TTS status: not in the Android app (browser preview)");return;}
+ e.textContent=L("TTS 状态：","TTS status: ")+
+  (st.initDone?(st.ready?L("引擎已就绪","engine ready"):L("引擎初始化失败","engine failed")):L("引擎初始化中…","engine starting…"))+
+  " · "+L("英文语音包 ","English voice ")+(st.enAvailable?"✅":"❌")+
+  " · "+L("中文语音包 ","Chinese voice ")+(st.zhAvailable?"✅":"❌")+
+  (st.engine?(" · "+st.engine):"")+
+  L("（内置音频不受影响）"," (bundled audio unaffected)");
+}
+
+/* ============ check for updates (v2.5, button only) ============
+   No background/auto checking (user asked for a button only). Fetches
+   releases/version.json from the public GitHub repo, compares with the
+   native PackageInfo version, and on request downloads the APK via the
+   native bridge (progress %) and hands it to the system installer,
+   which always asks the user to confirm. */
+var UPDATE_JSON_URL="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/version.json";
+var UPDATE_APK_BASE="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/";
+var updateBusy=false;
+var updateCheckSeq=0; /* v2.7: Cancel invalidates the in-flight check */
+var updateDownloadSeq=0; /* v2.7: cancel-download token */
+function currentAppVersion(){
+ if(nativeBridge&&nativeBridge.appVersion){
+  try{var v=JSON.parse(nativeBridge.appVersion());
+   if(v&&typeof v.versionCode==="number")return v;}catch(e){}
+ }
+ return {versionCode:0,versionName:"?"};
+}
+/* Pure compare, unit-tested: returns "latest" | "newer" | "invalid". */
+function updateState(cur,remote){
+ if(!remote||typeof remote.versionCode!=="number"||
+    !/^[A-Za-z0-9._-]+\.apk$/.test(String(remote.apkFile||"")))return "invalid";
+ return remote.versionCode>cur.versionCode?"newer":"latest";
+}
+window.__updateProgress=function(pct){
+ if(!updateBusy)return; /* cancelled download: ignore late progress */
+ var t=document.getElementById("modal-text");
+ if(t)t.textContent=L("正在下载新版… ","Downloading update… ")+pct+"%";
+};
+function checkForUpdates(){
+ if(isWeb()){
+  showModal(L("🌐 这是网页版，不用检查更新：刷新页面就是最新版，进度保存在这个浏览器里。",
+   "🌐 This is the web version — no update check needed: refresh the page for the latest, progress stays in this browser."),
+   [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+  return;
+ }
+ if(updateBusy)return;
+ sndPop();
+ var cur=currentAppVersion();
+ var seq=++updateCheckSeq;
+ showModal(L("正在检查更新…（当前 v","Checking for updates… (current v")+cur.versionName+"）",
+  [{label:L("取消","Cancel"),cls:"green",fn:function(){updateCheckSeq++;}}]);
+ nativeFetch(UPDATE_JSON_URL).then(function(remote){
+  if(seq!==updateCheckSeq)return; /* cancelled: ignore late result */
+  var state=updateState(cur,remote);
+  if(state==="invalid")throw new Error("bad version file");
+  if(state==="latest"){
+   showModal(L("✅ 已经是最新版 v","✅ You are on the latest version v")+cur.versionName,
+    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+   return;
+  }
+  var notes=L(remote.notesZh||"",remote.notesEn||"");
+  showModal(L("🎉 有新版 v","🎉 New version v")+remote.versionName+
+    L("（当前 v"," (current v")+cur.versionName+"）"+
+    (notes?"\n"+notes:"")+
+    L("\n下载后系统会请你确认安装，进度不会丢。",
+      "\nAfter downloading, the system will ask you to confirm the install. Progress is kept."),
+   [{label:L("⬇️ 下载并安装","⬇️ Download & install"),cls:"green",
+     fn:function(){downloadUpdate(remote);}},
+    {label:L("以后再说","Later"),cls:"ghost",fn:function(){}}]);
+ }).catch(function(){
+  if(seq!==updateCheckSeq)return; /* cancelled: ignore late failure */
+  showModal(L("😕 检查更新失败，请确认电视已联网后再试。",
+              "😕 Update check failed. Please check the TV is online and try again."),
+   [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+ });
+}
+function downloadUpdate(remote){
+ if(nativeBridge&&nativeBridge.canInstallUpdates&&
+    !nativeBridge.canInstallUpdates()){
+  showModal(L("第一次更新需要允许本应用安装新版：点「去设置」打开「允许安装未知应用」，回来再点一次检查更新。",
+              "First update needs permission: tap Settings, allow installing unknown apps for this app, then check for updates again."),
+   [{label:L("⚙️ 去设置","⚙️ Settings"),cls:"green",fn:function(){
+      if(nativeBridge.openInstallSettings)nativeBridge.openInstallSettings();}},
+    {label:L("取消","Cancel"),cls:"ghost",fn:function(){}}]);
+  return;
+ }
+ if(!nativeBridge||!nativeBridge.downloadUpdate){
+  showModal(L("😕 这个环境不能下载安装，请在电视应用里检查更新。",
+              "😕 Downloads need the TV app."),
+   [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+  return;
+ }
+ updateBusy=true;
+ var dseq=++updateDownloadSeq;
+ showModal(L("正在下载新版… 0%","Downloading update… 0%"),
+  [{label:L("取消下载","Cancel download"),cls:"ghost",fn:function(){
+     updateDownloadSeq++;updateBusy=false;
+     if(nativeBridge.cancelUpdateDownload)
+      try{nativeBridge.cancelUpdateDownload();}catch(e){}
+     showToast(L("已取消下载","Download cancelled"));
+   }}]);
+ var id="cb"+(++cbSeq);
+ cbMap[id]=function(payload){
+  if(dseq!==updateDownloadSeq)return; /* cancelled: no surprise modal */
+  updateBusy=false;
+  var ok=false;
+  try{ok=!!JSON.parse(payload).ok;}catch(e){}
+  if(ok){
+   showModal(L("📦 下载完成，请在系统弹窗里确认安装。",
+               "📦 Downloaded. Please confirm the install in the system dialog."),
+    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+  }else{
+   showModal(L("😕 下载失败，请确认联网后再试一次。",
+               "😕 Download failed. Please check the connection and try again."),
+    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+  }
+ };
+ try{
+  nativeBridge.downloadUpdate(UPDATE_APK_BASE+remote.apkFile,
+   remote.apkSize||0,id);
+ }catch(e){cbMap[id]('{"error":"bridge"}');}
+}
+
+/* background stars + boot */
+(function(){
+ var bg=$("#bg");
+ for(var i=0;i<46;i++){
+  var s=el("div","star-bg","✦");
+  s.style.left=rand(98)+"vw";s.style.top=rand(94)+"vh";
+  s.style.fontSize=(0.7+Math.random()*1.3)+"vw";
+  s.style.animationDelay=(Math.random()*2.6)+"s";
+  bg.appendChild(s);
+ }
+ showScreen("home",buildHome);
+})();
