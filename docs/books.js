@@ -406,15 +406,15 @@ function buildBookQuiz(scr,bookIdx,quizIdx){
  var quiz=quizzes[quizIdx%quizzes.length];
  topBar(scr,"🎯 "+L(book.zhTitle,book.title));
  var wrap=el("div","center grow");
- var quizArt=el("div","book-scene-wrap");quizArt.innerHTML=bookCoverScene(bookIdx);
- quizArt.style.maxWidth="30vw";wrap.appendChild(quizArt);
- wrap.appendChild(el("div","question",LB(esc(quiz[0]),esc(quiz[1]))));
+ var quizArt=el("div","book-scene-wrap quiz-art");quizArt.innerHTML=bookCoverScene(bookIdx);
+ wrap.appendChild(quizArt);
+ wrap.appendChild(el("div","question quiz-question",LB(esc(quiz[0]),esc(quiz[1]))));
  var row=el("div","row");row.style.justifyContent="center";
  var fb=el("div","feedback","");fb.id="book-quiz-fb";
  var answered=false,tried=false;
  shuffle(quiz[2]).forEach(function(o){
   var b=el("button","option focusable book-quiz-option");
-  b.innerHTML='<span style="font-size:4.4vw">'+o[0]+'</span><span>🔊 '+
+  b.innerHTML='<span class="opt-emoji">'+o[0]+'</span><span>🔊 '+
    LB(esc(o[1]),esc(o[2]))+"</span>";
   setOptionSpeech(b,o[1],o[2]);
   b.addEventListener("click",function(){

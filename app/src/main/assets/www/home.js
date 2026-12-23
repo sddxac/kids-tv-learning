@@ -140,10 +140,10 @@ function buildCredits(scr){
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
   isWeb()
-   ? ["<b>Kids Learning Park 儿童学习乐园 v3.3（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
-      "<b>Kids Learning Park 儿童学习乐园 v3.3 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
-   : ["<b>Kids Learning Park 儿童学习乐园 v3.3</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-      "<b>Kids Learning Park 儿童学习乐园 v3.3</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+   ? ["<b>Kids Learning Park 儿童学习乐园 v3.4（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
+      "<b>Kids Learning Park 儿童学习乐园 v3.4 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
+   : ["<b>Kids Learning Park 儿童学习乐园 v3.4</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+      "<b>Kids Learning Park 儿童学习乐园 v3.4</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],

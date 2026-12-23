@@ -2134,11 +2134,69 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 24/3.3',
+  assert('v3.3 android localized label + version 25/3.4',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="24"') &&
-    man33.includes('android:versionName="3.3"') &&
+    man33.includes('android:versionCode="25"') &&
+    man33.includes('android:versionName="3.4"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
+
+
+  // ---- v3.4: height-overflow fix, all pages, bilingual worst case ----
+  // jsdom has no layout engine: CSS assertions + vertical budget model
+  // (vh units; scene art is 640x420, height = width * 420/640).
+  const css34 = fs.readFileSync(www + 'index.html', 'utf8');
+  const books34 = fs.readFileSync(www + 'books.js', 'utf8');
+  assert('v3.4 quiz illustration capped by height min(28vw,36vh)',
+    css34.includes('.quiz-art .book-scene{width:min(28vw,36vh)}') &&
+    books34.includes('book-scene-wrap quiz-art') &&
+    !books34.includes('quizArt.style.maxWidth'));
+  assert('v3.4 reading illustration min(42vw,58vh), answer emoji 3vw',
+    css34.includes('.book-scene{width:min(42vw,58vh)') &&
+    css34.includes('.book-quiz-option .opt-emoji{font-size:3vw') &&
+    books34.includes('class="opt-emoji"') && !books34.includes('font-size:4.4vw'));
+  assert('v3.4 menu tiles 21vh + grid scrollable flex:1 min-height:0',
+    css34.includes('.menu-tile{width:21vw;height:21vh') &&
+    css34.includes('.grid{display:flex;flex-wrap:wrap;gap:1.2vw;flex:1;min-height:0;overflow-y:auto'));
+  assert('v3.4 short-landscape compression media query (wider than 2:1)',
+    css34.includes('@media (min-aspect-ratio:2/1) and (orientation:landscape)') &&
+    css34.includes('.question{font-size:2.4vw;margin:.6vh 0 1.2vh}'));
+  const styles34 = fs.readFileSync(__dirname +
+    '/../app/src/main/res/values-v28/styles.xml', 'utf8');
+  assert('v3.4 cutout shortEdges theme (values-v28) + manifest theme',
+    styles34.includes('windowLayoutInDisplayCutoutMode">shortEdges') &&
+    man33.includes('android:theme="@style/AppTheme"'));
+  // Budget model per page at TV 16:9 (1vw=1.778vh) and phone 20:9
+  // (1vw=2.222vh, short-landscape compression applies). Bilingual =
+  // every label two lines. Safe box is 90vh (5% overscan margins).
+  const sceneH = wVh => wVh * 420 / 640;
+  function budgets34(k, phone) {
+    const topbar = 2.9 * k * 1.2 + 1;
+    const quiz = topbar + sceneH(Math.min(28 * k, 36)) + 0.9 * k +
+      ((phone ? 2.4 : 3) * k * 1.35 * 2 + 1.8) +               // question
+      ((phone ? 2.6 : 3) * k * 1.1 + 0.6 + (phone ? 2.1 : 2.6) * k * 1.2 * 2 + 2) + // options
+      (phone ? 4 : 5);                                          // feedback
+    const menu = topbar + 3 * (phone ? 20 : 21) + 2 * 1.2 * k;
+    const reading = topbar + sceneH(Math.min(42 * k, 58)) + 0.9 * k +
+      ((phone ? 1.7 : 1.9) * k + (phone ? 2.4 : 3.2));          // controls
+    const question = topbar + ((phone ? 2.4 : 3) * k * 1.35 * 2 + 1.8) +
+      (phone ? 2.8 : 3.4) * k * 1.5 +                           // objects
+      Math.max(phone ? 11 : 13, (phone ? 2.1 : 2.6) * k * 1.2 * 2 + 2) +
+      (phone ? 4 : 5);
+    const home = (1.6 * k + 3) + Math.max(7 * k, 13) + (2.1 * k + 3.4) +
+      (6 * k + 2 * 2.1 * k * 1.25 + 2 * 1.15 * k * 1.4 + 4) +
+      (1.4 * k + 3.1) + (1.45 * k + 3) + (1.45 * k + 2.2);
+    return {quiz, menu, reading, question, home};
+  }
+  [['TV 16:9', 1920 / 1080, false], ['phone 20:9', 20 / 9, true]]
+    .forEach(([label, k, phone]) => {
+      const b = budgets34(k, phone);
+      Object.keys(b).forEach(page => {
+        assert('v3.4 ' + page + ' fits 90vh safe box on ' + label +
+          ' (budget ' + b[page].toFixed(1) + 'vh)', b[page] <= 90);
+      });
+      assert('v3.4 quiz <= 85vh on ' + label +
+        ' (budget ' + b.quiz.toFixed(1) + 'vh)', b.quiz <= 85);
+    });
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

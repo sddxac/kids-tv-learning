@@ -77,13 +77,14 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.2vh 0 .8vh;text-shadow:0 .3v
 .speech{background:#fff;color:#223;border-radius:1.6vw;padding:1.1vh 1.4vw;font-size:1.45vw;font-weight:bold;
  position:relative;box-shadow:0 .8vh 2vh rgba(0,0,0,.25)}
 /* grids */
-.grid{display:flex;flex-wrap:wrap;gap:1.2vw;overflow:hidden;align-content:flex-start}
+.grid{display:flex;flex-wrap:wrap;gap:1.2vw;flex:1;min-height:0;overflow-y:auto;align-content:flex-start;scrollbar-width:none}
+.grid::-webkit-scrollbar{display:none}
 .sound-card{width:12.2vw;height:19vh;background:#fff;color:#223;border:none;border-radius:1.6vw;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.4vh;font-family:inherit}
 .sound-card .g{font-size:3.6vw;font-weight:bold;color:#27408f;line-height:1}
 .sound-card .e{font-size:2.6vw;line-height:1.15}
 .sound-card .w{font-size:1.35vw;font-weight:bold}
-.menu-tile{width:21vw;height:26vh;border-radius:2vw;border:none;color:#fff;font-family:inherit;
+.menu-tile{width:21vw;height:21vh;border-radius:2vw;border:none;color:#fff;font-family:inherit;
  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1vh;padding:1.5vh 1vw;text-align:center}
 .menu-tile .icon{font-size:3.8vw}
 .menu-tile .name{font-size:1.9vw;font-weight:bold}
@@ -108,8 +109,13 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.2vh 0 .8vh;text-shadow:0 .3v
 #reader-img{max-height:62vh;max-width:52vw;border-radius:1.6vw;box-shadow:0 1.2vh 3vh rgba(0,0,0,.4);background:#fff}
 #reader-text{font-size:2.3vw;line-height:1.55;font-weight:bold}
 .page-emoji{font-size:11vw;line-height:1.2;animation:bob 3.4s ease-in-out infinite}
-.book-scene{width:min(42vw,86vh);max-width:88vw;height:auto;border:.45vw solid #fff3d6;border-radius:2vw .9vw 2.1vw 1vw/1vw 2.1vw .9vw 2vw;box-shadow:0 1.4vh 3.4vh rgba(0,0,0,.42);background:#fff8e1}
+.book-scene{width:min(42vw,58vh);max-width:88vw;height:auto;border:.45vw solid #fff3d6;border-radius:2vw .9vw 2.1vw 1vw/1vw 2.1vw .9vw 2vw;box-shadow:0 1.4vh 3.4vh rgba(0,0,0,.42);background:#fff8e1}
 .book-cover-art .book-scene{width:100%;border-width:.28vw;box-shadow:none}
+/* v3.4: quiz page height budget — illustration capped by height, not width */
+.quiz-art .book-scene{width:min(28vw,36vh)}
+.book-quiz-option{min-height:11vh;padding:1vh 1.6vw}
+.book-quiz-option .opt-emoji{font-size:3vw;line-height:1.1}
+.quiz-question{margin:.6vh 0 1.2vh}
 #offline-book-grid{overflow-y:auto;flex:1;padding-bottom:1vh;scrollbar-width:none}
 #offline-book-grid::-webkit-scrollbar{display:none}
 .scene-float{animation:scene-float 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
@@ -183,6 +189,19 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 .spin{display:inline-block;animation:spin 1.4s linear infinite;font-size:3.4vw}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* v3.4: short landscape (phone 20:9 etc.) — vw fonts inflate vertically */
+@media (min-aspect-ratio:2/1) and (orientation:landscape){
+ .question{font-size:2.4vw;margin:.6vh 0 1.2vh}
+ .option{min-height:11vh;font-size:2.1vw;padding:1vh 1.6vw}
+ .option .sub{font-size:1.1vw}
+ .objects{font-size:2.8vw}
+ .feedback{min-height:4vh;font-size:1.9vw}
+ .book-quiz-option .opt-emoji{font-size:2.6vw}
+ .menu-tile{height:20vh;gap:.6vh;padding:1vh .8vw}
+ .menu-tile .icon{font-size:3vw}
+ h1.title{font-size:2.4vw}
+ .btn{padding:1.2vh 2vw;font-size:1.7vw}
+}
 /* Web version: phone portrait must stay usable (APK is landscape TV).
    vw-based TV sizes collapse in portrait, so scale up + allow scroll. */
 @media (orientation:portrait){

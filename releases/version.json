@@ -1,9 +1,9 @@
 {
-  "versionCode": 24,
-  "versionName": "3.3",
+  "versionCode": 25,
+  "versionName": "3.4",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.3/kids-tv-learning.apk",
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.4/kids-tv-learning.apk",
   "apkSize": 28727568,
-  "notesZh": "应用名随系统语言：中文系统显示「儿童学习乐园」，英文及其他语言显示 Kids Learning Park。网页标题同样按浏览器语言。",
-  "notesEn": "The app name now follows your system language: Chinese systems show 儿童学习乐园, English and other languages show Kids Learning Park. The web title follows the browser language too."
+  "notesZh": "修复绘本测验页底部答案被裁切（电视和手机）：插图按高度封顶、菜单可滚动、短横屏压缩、挖孔屏铺满。",
+  "notesEn": "Fixed the book-quiz answer cards being cut off on TV and phone: height-capped illustrations, scrollable menus, short-landscape compression, punch-hole display fill."
 }
