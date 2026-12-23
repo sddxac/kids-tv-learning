@@ -2121,6 +2121,17 @@ setTimeout(async () => {
     !d.getElementById('modal-text').textContent.includes('失败'));
   w.closeModal();
 
+  // ---- v3.2: English app name ----
+  assert('v3.2 web title English-first', d.title.startsWith('Kids Learning Park'));
+  const mf32 = JSON.parse(fs.readFileSync(www + 'manifest.webmanifest', 'utf8'));
+  assert('v3.2 manifest name/short_name English',
+    mf32.name.startsWith('Kids Learning Park') && mf32.short_name === 'Kids Park');
+  const man32 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
+  assert('v3.2 android label English + version 23/3.2',
+    man32.includes('android:label="Kids Learning Park"') &&
+    man32.includes('android:versionCode="23"') &&
+    man32.includes('android:versionName="3.2"'));
+
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
     !e.includes('Not implemented') && !e.includes('Could not load') &&

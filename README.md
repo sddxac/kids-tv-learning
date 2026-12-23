@@ -1,4 +1,4 @@
-# 儿童学习乐园 Kids TV Learning
+# Kids Learning Park 儿童学习乐园
 
 A bilingual (Chinese / English / side-by-side) learning app for a 5-year-old,
 built for Android TV (Hisense TV, Xiaomi box) with remote D-pad navigation,

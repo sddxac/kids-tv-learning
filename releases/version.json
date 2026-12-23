@@ -1,9 +1,9 @@
 {
-  "versionCode": 22,
-  "versionName": "3.1",
+  "versionCode": 23,
+  "versionName": "3.2",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.1/kids-tv-learning.apk",
-  "apkSize": 28735760,
-  "notesZh": "小修复：女王皇冠戴正、虫子在杯子里更清楚、数学提示朗读与文字一致、取消下载后立刻重试不再误报失败。",
-  "notesEn": "Small fixes: the queen's crown sits on her head, the bug is clearly in the cup, maths hint audio matches the on-screen wording, and retrying right after cancelling a download no longer shows a false failure."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.2/kids-tv-learning.apk",
+  "apkSize": 28727568,
+  "notesZh": "应用名称改为英文 Kids Learning Park（电视桌面、网页标题），中文名保留为副标题。",
+  "notesEn": "The app name is now in English: Kids Learning Park (TV launcher and web title), with the Chinese name kept as a subtitle."
 }
