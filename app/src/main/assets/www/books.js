@@ -477,6 +477,13 @@ function buildBooksMenu(scr){
  }));
  scr.appendChild(row);
  scr.appendChild(el("p","subtitle",LB("下面是离线小绘本（没网也能看，中英双语，内置朗读）：","Offline mini-books below (no internet needed, bilingual, built-in narration):")));
+ if(isWeb()){
+  var offNote=el("div","footer-note",LB(
+   "网页版离线说明：绘本文字打开过后可离线看；朗读音频听过一次才缓存到本机，没听过的页离线时可能没声音。",
+   "Web offline note: book text works offline after the first visit; narration audio is cached on this device only after it has played once, so unplayed pages may be silent offline."));
+  offNote.id="web-offline-note";
+  scr.appendChild(offNote);
+ }
  var grid=el("div","grid");grid.id="offline-book-grid";
  var favKeys={};
  favouriteBooks().forEach(function(f){favKeys[f.key]=true;});

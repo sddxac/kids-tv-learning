@@ -79,9 +79,16 @@ public class MainActivity extends Activity {
     // abort instead of racing the new narration. JS navigation already
     // cancels via showScreen -> stopSpeak -> Bridge.stopSpeak.
     private final AtomicInteger onlineGen = new AtomicInteger(0);
-    // v2.7: real cancel for update download.
-    private final AtomicBoolean updateCancelled = new AtomicBoolean(false);
+    // v2.7: real cancel for update download. v3.0: cancellation is
+    // per-download (generation token): cancel marks only the current
+    // generation, a retry starts a fresh generation, and unrelated
+    // fetches can no longer reset or inherit the flag. Overlapping
+    // downloads are refused.
+    private final AtomicInteger updateGen = new AtomicInteger(0);
+    private final AtomicInteger updateCancelledGen = new AtomicInteger(-1);
+    private final AtomicBoolean updateInFlight = new AtomicBoolean(false);
     private volatile HttpURLConnection updateConn = null;
+    private volatile int updateConnGen = -1;
     private volatile MediaPlayer onlinePlayer = null;
     private final Object onlineLock = new Object();
     private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
@@ -818,7 +825,6 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void fetchText(final String url, final String callbackId) {
-            updateCancelled.set(false);
             new Thread(new Runnable() {
                 @Override public void run() {
                     try {
@@ -925,14 +931,25 @@ public class MainActivity extends Activity {
         // always asks the user to confirm the install itself.
         @JavascriptInterface
         public void cancelUpdateDownload() {
-            updateCancelled.set(true);
-            HttpURLConnection c = updateConn;
-            if (c != null) try { c.disconnect(); } catch (Exception ignored) {}
+            int gen = updateGen.get();
+            updateCancelledGen.set(gen);
+            if (updateConnGen == gen) {
+                HttpURLConnection c = updateConn;
+                if (c != null) try { c.disconnect(); } catch (Exception ignored) {}
+            }
+        }
+        private boolean updateCancelled(int gen) {
+            return updateCancelledGen.get() == gen;
         }
 
         @JavascriptInterface
         public void downloadUpdate(final String url, final long expectedSize,
                                    final String callbackId) {
+            if (!updateInFlight.compareAndSet(false, true)) {
+                sendCallback(callbackId, "{\"error\":\"download already running\"}");
+                return;
+            }
+            final int gen = updateGen.incrementAndGet();
             new Thread(new Runnable() {
                 @Override public void run() {
                     try {
@@ -944,8 +961,8 @@ public class MainActivity extends Activity {
                                 "KidsTVLearning update check",
                                 "application/vnd.android.package-archive, */*",
                                 null, 20000, 120000);
-                        updateConn = c;
-                        if (updateCancelled.get()) {
+                        updateConn = c; updateConnGen = gen;
+                        if (updateCancelled(gen)) {
                             c.disconnect();
                             sendCallback(callbackId, "{\"cancelled\":true}");
                             return;
@@ -963,7 +980,7 @@ public class MainActivity extends Activity {
                         byte[] buf = new byte[65536];
                         int n; long done = 0; int lastPct = -1;
                         while ((n = in.read(buf)) > 0) {
-                            if (updateCancelled.get()) {
+                            if (updateCancelled(gen)) {
                                 fos.close(); in.close(); out.delete();
                                 sendCallback(callbackId, "{\"cancelled\":true}");
                                 return;
@@ -984,7 +1001,7 @@ public class MainActivity extends Activity {
                             }
                         }
                         fos.close(); in.close();
-                        if (updateCancelled.get()) {
+                        if (updateCancelled(gen)) {
                             out.delete();
                             sendCallback(callbackId, "{\"cancelled\":true}");
                             return;
@@ -998,7 +1015,7 @@ public class MainActivity extends Activity {
                         launchInstaller(out);
                         sendCallback(callbackId, "{\"ok\":true}");
                     } catch (Exception e) {
-                        if (updateCancelled.get()) {
+                        if (updateCancelled(gen)) {
                             try { new File(getCacheDir(), ApkProvider.FILE_NAME).delete(); }
                             catch (Exception ignored) {}
                             sendCallback(callbackId, "{\"cancelled\":true}");
@@ -1007,7 +1024,10 @@ public class MainActivity extends Activity {
                                     + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
                         }
                     } finally {
-                        updateConn = null;
+                        if (updateConnGen == gen) {
+                            updateConn = null; updateConnGen = -1;
+                        }
+                        updateInFlight.set(false);
                     }
                 }
             }).start();

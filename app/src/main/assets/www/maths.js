@@ -385,9 +385,18 @@ function mathsHint(kind,q){
  if(op==="sub"||kind==="sub10"||kind==="sub100")return ["hint-take-away",
   "把拿走的划掉，再数一数剩下的",
   "Cross out the ones you take away, then count what is left"];
- if(op==="shop-change")return ["hint-shop-change",
-  "从价格开始，往上数到你付的钱",
-  "Count up from the price to the money you paid"];
+ if(op==="shop-change"){
+  /* v3.0: count up to the next ten first, then in tens to the paid
+     amount — the standard change-counting jumps, shown in the demo. */
+  var m=q.meta||{},nextTen=Math.ceil(((m.total||0)+1)/10)*10;
+  return ["hint-shop-change",
+   "从价格开始，先数到下一个整十"+(m.total!=null&&nextTen<m.pay?"（"+nextTen+"p）":"")+"，再一十一十数到你付的钱",
+   "Count up from the price to the next ten"+(m.total!=null&&nextTen<m.pay?" ("+nextTen+"p)":"")+" first, then in tens to the money you paid"];}
+ if(op==="add"&&q.meta&&typeof q.meta.a==="number"&&q.meta.a+q.meta.b>30)
+  /* v3.0: larger addition decomposes into tens and ones */
+  return ["hint-tens-first",
+   "把两个数拆开：先加几个十，再加几个一",
+   "Split both numbers: add the tens first, then the ones"];
  if(op==="shop-total"||kind==="shop")return ["hint-shop-total",
   "把两个价格加起来","Add the two prices together"];
  if(kind==="count")return ["hint-count-slow",
@@ -433,13 +442,29 @@ function mathsDemo(kind,q,qd){
      "opacity:.3;text-decoration:line-through":"")+'">🟠</span>';
    html='<div class="hint-demo" style="font-size:2.4vw">'+rods+" "+ones+"</div>";
   }
+ }else if(m.op==="add"&&typeof m.a==="number"&&m.a+m.b>30){
+  /* v3.0 tens-and-ones decomposition demo (no regrouping in add100,
+     so tens add to tens and ones add to ones) */
+  function rodsDots(n){
+   var r="",d="";
+   for(var i=0;i<Math.floor(n/10);i++)r+="🟦";
+   for(var j=0;j<n%10;j++)d+="🟠";
+   return r+" "+d;
+  }
+  html='<div class="hint-demo" style="font-size:2.4vw">'+
+   m.a+" = "+(Math.floor(m.a/10)*10)+" + "+(m.a%10)+" &nbsp;"+rodsDots(m.a)+"<br>"+
+   m.b+" = "+(Math.floor(m.b/10)*10)+" + "+(m.b%10)+" &nbsp;"+rodsDots(m.b)+"<br>"+
+   LB("先加十，再加一","Tens first, then ones")+"</div>";
  }else if(m.op==="add"&&typeof m.a==="number"&&m.a+m.b<=30){
   var big=Math.max(m.a,m.b),small=Math.min(m.a,m.b);
   html='<div class="hint-demo" style="font-size:2.6vw">'+
    '<span style="outline:.4vw solid #ffd166;border-radius:1vw;padding:0 .6vw">'+
    dots(big,"⭐",0)+"</span> ➕ "+dots(small,"⭐",0)+"</div>";
  }else if(m.op==="shop-change"){
+  /* v3.0: first jump to the next ten, then tens */
   var steps=[],v=m.total;
+  var firstJump=Math.min(m.pay,Math.ceil((v+1)/10)*10);
+  if(firstJump>v){steps.push(firstJump);v=firstJump;}
   while(v<m.pay){v=Math.min(m.pay,v+10);steps.push(v);}
   html='<div class="hint-demo" style="font-size:2.6vw">🪙 '+m.total+"p"+
    steps.map(function(x){return " ➡️ "+x+"p";}).join("")+"</div>";

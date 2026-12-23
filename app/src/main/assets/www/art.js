@@ -48,17 +48,35 @@ function kidArt(x,y,s,o){o=o||{};var skin=o.skin||"#ffd9b3",hair=o.hair||"#5b3a2
   ?'<path d="M'+(x-34*s)+' '+(y-138*s)+' a'+(36*s)+' '+(38*s)+' 0 0 1 '+(68*s)+' 0 l'+(4*s)+' '+(34*s)+' q'+(-12*s)+' '+(-14*s)+' '+(-16*s)+' '+(-30*s)+' q'+(-22*s)+' '+(10*s)+' '+(-44*s)+' 0 q'+(-4*s)+' '+(16*s)+' '+(-16*s)+' '+(30*s)+'Z" fill="'+hair+'"/>'
    +'<circle cx="'+(x+30*s)+'" cy="'+(y-166*s)+'" r="'+(10*s)+'" fill="#ffd166"/>'
   :'<path d="M'+(x-34*s)+' '+(y-140*s)+' a'+(36*s)+' '+(36*s)+' 0 0 1 '+(68*s)+' 0 q'+(-16*s)+' '+(-16*s)+' '+(-34*s)+' '+(-8*s)+' q'+(-18*s)+' '+(-8*s)+' '+(-34*s)+' '+(8*s)+'Z" fill="'+hair+'"/>';
+ var legs=o.pose==="sit"
+  ?'<path d="M'+(x-12*s)+' '+(y-34*s)+' q'+(-34*s)+' '+(6*s)+' '+(-52*s)+' '+(26*s)+'" stroke="'+pants+'" stroke-width="'+(17*s)+'" fill="none" stroke-linecap="round"/>'
+   +'<path d="M'+(x+14*s)+' '+(y-34*s)+' q'+(36*s)+' '+(6*s)+' '+(54*s)+' '+(26*s)+'" stroke="'+pants+'" stroke-width="'+(17*s)+'" fill="none" stroke-linecap="round"/>'
+  :o.pose==="run"
+  ?'<path d="M'+(x-12*s)+' '+(y-52*s)+' q'+(-30*s)+' '+(18*s)+' '+(-44*s)+' '+(8*s)+'" stroke="'+pants+'" stroke-width="'+(17*s)+'" fill="none" stroke-linecap="round"/>'
+   +'<path d="M'+(x+14*s)+' '+(y-52*s)+' q'+(28*s)+' '+(22*s)+' '+(46*s)+' '+(30*s)+'" stroke="'+pants+'" stroke-width="'+(17*s)+'" fill="none" stroke-linecap="round"/>'
+  :'<path d="M'+(x-14*s)+' '+(y-52*s)+' l'+(-6*s)+' '+(44*s)+'" stroke="'+pants+'" stroke-width="'+(17*s)+'" stroke-linecap="round"/>'
+   +'<path d="M'+(x+14*s)+' '+(y-52*s)+' l'+(8*s)+' '+(44*s)+'" stroke="'+pants+'" stroke-width="'+(17*s)+'" stroke-linecap="round"/>'
+   +'<ellipse cx="'+(x-22*s)+'" cy="'+(y-4*s)+'" rx="'+(15*s)+'" ry="'+(7*s)+'" fill="#343a40"/>'
+   +'<ellipse cx="'+(x+24*s)+'" cy="'+(y-4*s)+'" rx="'+(15*s)+'" ry="'+(7*s)+'" fill="#343a40"/>';
+ var face=o.face==="sleep"
+  ?'<path d="M'+(x-18*s)+' '+(y-138*s)+' q'+(6*s)+' '+(5*s)+' '+(12*s)+' 0 M'+(x+6*s)+' '+(y-138*s)+' q'+(6*s)+' '+(5*s)+' '+(12*s)+' 0" stroke="#28303c" stroke-width="'+(4*s)+'" fill="none" stroke-linecap="round"/>'
+   +'<ellipse cx="'+x+'" cy="'+(y-120*s)+'" rx="'+(6*s)+'" ry="'+(7*s)+'" fill="#b45000"/>'
+  :o.face==="sad"||o.face==="mad"
+  ?'<circle cx="'+(x-12*s)+'" cy="'+(y-136*s)+'" r="'+(4.5*s)+'" fill="#28303c"/>'
+   +'<circle cx="'+(x+12*s)+'" cy="'+(y-136*s)+'" r="'+(4.5*s)+'" fill="#28303c"/>'
+   +(o.face==="mad"
+     ?'<path d="M'+(x-20*s)+' '+(y-152*s)+' l'+(16*s)+' '+(7*s)+' M'+(x+20*s)+' '+(y-152*s)+' l'+(-16*s)+' '+(7*s)+'" stroke="#28303c" stroke-width="'+(5*s)+'" stroke-linecap="round"/>'
+     :'<path d="M'+(x-20*s)+' '+(y-146*s)+' q'+(8*s)+' '+(-7*s)+' '+(16*s)+' '+(-3*s)+' M'+(x+4*s)+' '+(y-149*s)+' q'+(8*s)+' '+(-4*s)+' '+(16*s)+' '+(3*s)+'" stroke="#28303c" stroke-width="'+(4*s)+'" fill="none" stroke-linecap="round"/>')
+   +'<path d="M'+(x-11*s)+' '+(y-114*s)+' Q'+x+' '+(y-126*s)+' '+(x+11*s)+' '+(y-114*s)+'" fill="none" stroke="#b45000" stroke-width="'+(4.5*s)+'" stroke-linecap="round"/>'
+  :'<circle cx="'+(x-12*s)+'" cy="'+(y-138*s)+'" r="'+(4.5*s)+'" fill="#28303c"/>'
+   +'<circle cx="'+(x+12*s)+'" cy="'+(y-138*s)+'" r="'+(4.5*s)+'" fill="#28303c"/>'
+   +'<path d="M'+(x-11*s)+' '+(y-124*s)+' Q'+x+' '+(y-112*s)+' '+(x+11*s)+' '+(y-124*s)+'" fill="none" stroke="#b45000" stroke-width="'+(4.5*s)+'" stroke-linecap="round"/>';
  return '<g class="scene-hero">'
-  +'<path d="M'+(x-14*s)+' '+(y-52*s)+' l'+(-6*s)+' '+(44*s)+'" stroke="'+pants+'" stroke-width="'+(17*s)+'" stroke-linecap="round"/>'
-  +'<path d="M'+(x+14*s)+' '+(y-52*s)+' l'+(8*s)+' '+(44*s)+'" stroke="'+pants+'" stroke-width="'+(17*s)+'" stroke-linecap="round"/>'
-  +'<ellipse cx="'+(x-22*s)+'" cy="'+(y-4*s)+'" rx="'+(15*s)+'" ry="'+(7*s)+'" fill="#343a40"/>'
-  +'<ellipse cx="'+(x+24*s)+'" cy="'+(y-4*s)+'" rx="'+(15*s)+'" ry="'+(7*s)+'" fill="#343a40"/>'
+  +legs
   +armL+armR
   +'<path d="M'+(x-30*s)+' '+(y-112*s)+' q'+(30*s)+' '+(-14*s)+' '+(60*s)+' 0 l'+(6*s)+' '+(58*s)+' q'+(-36*s)+' '+(12*s)+' '+(-72*s)+' 0Z" fill="'+shirt+'" stroke="rgba(0,0,0,.18)" stroke-width="3"/>'
   +'<circle cx="'+x+'" cy="'+(y-140*s)+'" r="'+(34*s)+'" fill="'+skin+'"/>'+hairTop
-  +'<circle cx="'+(x-12*s)+'" cy="'+(y-138*s)+'" r="'+(4.5*s)+'" fill="#28303c"/>'
-  +'<circle cx="'+(x+12*s)+'" cy="'+(y-138*s)+'" r="'+(4.5*s)+'" fill="#28303c"/>'
-  +'<path d="M'+(x-11*s)+' '+(y-124*s)+' Q'+x+' '+(y-112*s)+' '+(x+11*s)+' '+(y-124*s)+'" fill="none" stroke="#b45000" stroke-width="'+(4.5*s)+'" stroke-linecap="round"/>'
+  +face
   +'<ellipse cx="'+(x-22*s)+'" cy="'+(y-126*s)+'" rx="'+(8*s)+'" ry="'+(5.5*s)+'" fill="#ffadad"/>'
   +'<ellipse cx="'+(x+22*s)+'" cy="'+(y-126*s)+'" rx="'+(8*s)+'" ry="'+(5.5*s)+'" fill="#ffadad"/></g>';}
 function penguinArt(x,y,s){return '<g class="scene-hero">'
@@ -278,6 +296,33 @@ function propArt(kind,x,y,s){
   +'<circle cx="'+(x-34*s)+'" cy="'+(y-24*s)+'" r="'+(9*s)+'" fill="#ef476f"/><circle cx="'+x+'" cy="'+(y-30*s)+'" r="'+(10*s)+'" fill="#4cc9f0"/><circle cx="'+(x+34*s)+'" cy="'+(y-24*s)+'" r="'+(9*s)+'" fill="#57cc6a"/>';
  case "wave":return '<path d="M'+(x-90*s)+' '+y+' q'+(30*s)+' '+(-34*s)+' '+(60*s)+' 0 q'+(30*s)+' '+(34*s)+' '+(60*s)+' 0 q'+(30*s)+' '+(-34*s)+' '+(60*s)+' 0" fill="none" stroke="#4cc9f0" stroke-width="'+(13*s)+'" stroke-linecap="round"/>'
   +'<path d="M'+(x-70*s)+' '+(y+34*s)+' q'+(30*s)+' '+(-30*s)+' '+(60*s)+' 0 q'+(30*s)+' '+(30*s)+' '+(60*s)+' 0" fill="none" stroke="#4361ee" stroke-width="'+(11*s)+'" stroke-linecap="round"/>';
+
+ case "wind":return '<g fill="none" stroke="#7cc7e8" stroke-width="'+(8*s)+'" stroke-linecap="round">'
+  +'<path d="M'+(x-90*s)+' '+(y-70*s)+' q'+(70*s)+' '+(-26*s)+' '+(130*s)+' '+(-6*s)+' q'+(34*s)+' '+(12*s)+' '+(16*s)+' '+(34*s)+' q'+(-14*s)+' '+(18*s)+' '+(-38*s)+' '+(8*s)+'"/>'
+  +'<path d="M'+(x-80*s)+' '+(y-16*s)+' q'+(80*s)+' '+(-20*s)+' '+(150*s)+' '+(2*s)+'"/>'
+  +'<path d="M'+(x-60*s)+' '+(y+34*s)+' q'+(60*s)+' '+(-16*s)+' '+(110*s)+' '+(0*s)+'"/></g>'
+  +'<ellipse cx="'+(x+30*s)+'" cy="'+(y-96*s)+'" rx="'+(15*s)+'" ry="'+(8*s)+'" fill="#57cc6a" transform="rotate(30 '+(x+30*s)+' '+(y-96*s)+')"/>'
+  +'<ellipse cx="'+(x-40*s)+'" cy="'+(y+6*s)+'" rx="'+(13*s)+'" ry="'+(7*s)+'" fill="#ffd166" transform="rotate(-24 '+(x-40*s)+' '+(y+6*s)+')"/>';
+ case "sea":return '<path d="M'+(x-150*s)+' '+y+' q'+(38*s)+' '+(-26*s)+' '+(75*s)+' 0 q'+(38*s)+' '+(26*s)+' '+(75*s)+' 0 q'+(38*s)+' '+(-26*s)+' '+(75*s)+' 0 q'+(38*s)+' '+(26*s)+' '+(75*s)+' 0 v'+(70*s)+' h'+(-300*s)+'Z" fill="#2196c9" opacity=".88"/>'
+  +'<path d="M'+(x-110*s)+' '+(y+26*s)+' q'+(30*s)+' '+(-18*s)+' '+(60*s)+' 0 q'+(30*s)+' '+(18*s)+' '+(60*s)+' 0" fill="none" stroke="#bdeaff" stroke-width="'+(7*s)+'" stroke-linecap="round"/>';
+ case "river":return '<path d="M'+(x-170*s)+' '+y+' q'+(55*s)+' '+(-22*s)+' '+(110*s)+' 0 q'+(55*s)+' '+(22*s)+' '+(110*s)+' 0 q'+(55*s)+' '+(-22*s)+' '+(110*s)+' 0 v'+(64*s)+' h'+(-330*s)+'Z" fill="#4cc9f0" opacity=".9"/>'
+  +'<path d="M'+(x-120*s)+' '+(y+24*s)+' q'+(36*s)+' '+(-16*s)+' '+(72*s)+' 0 q'+(36*s)+' '+(16*s)+' '+(72*s)+' 0" fill="none" stroke="#e3f7ff" stroke-width="'+(7*s)+'" stroke-linecap="round"/>';
+ case "ice":return '<path d="M'+(x-160*s)+' '+y+' L'+(x+150*s)+' '+(y-34*s)+' L'+(x+170*s)+' '+(y+34*s)+' L'+(x-140*s)+' '+(y+40*s)+'Z" fill="#dff4ff"/>'
+  +'<path d="M'+(x-110*s)+' '+(y+8*s)+' q'+(90*s)+' '+(-30*s)+' '+(190*s)+' '+(-24*s)+'" fill="none" stroke="#a9d6ff" stroke-width="'+(7*s)+'" stroke-linecap="round"/>'
+  +'<path d="M'+(x-70*s)+' '+(y+26*s)+' q'+(80*s)+' '+(-22*s)+' '+(160*s)+' '+(-18*s)+'" fill="none" stroke="#ffffff" stroke-width="'+(6*s)+'" stroke-linecap="round"/>';
+ case "soil":return '<path d="M'+(x-130*s)+' '+(y+30*s)+' q'+(20*s)+' '+(-58*s)+' '+(130*s)+' '+(-58*s)+' q'+(110*s)+' 0 '+(130*s)+' '+(58*s)+'Z" fill="#7f4f24"/>'
+  +'<circle cx="'+(x-56*s)+'" cy="'+(y+2*s)+'" r="'+(9*s)+'" fill="#5b3a29"/>'
+  +'<circle cx="'+(x+62*s)+'" cy="'+(y+8*s)+'" r="'+(7*s)+'" fill="#5b3a29"/>'
+  +'<circle cx="'+(x+18*s)+'" cy="'+(y-14*s)+'" r="'+(6*s)+'" fill="#9c6644"/>';
+ case "emptybox":return '<path d="M'+(x-70*s)+' '+(y-70*s)+' L'+(x-104*s)+' '+(y-108*s)+' L'+(x-30*s)+' '+(y-108*s)+' L'+x+' '+(y-70*s)+'Z" fill="#c98a4b"/>'
+  +'<path d="M'+(x+70*s)+' '+(y-70*s)+' L'+(x+104*s)+' '+(y-108*s)+' L'+(x+30*s)+' '+(y-108*s)+' L'+x+' '+(y-70*s)+'Z" fill="#c98a4b"/>'
+  +'<rect x="'+(x-70*s)+'" y="'+(y-70*s)+'" width="'+(140*s)+'" height="'+(70*s)+'" rx="'+(8*s)+'" fill="#d9a05b"/>'
+  +'<ellipse cx="'+x+'" cy="'+(y-70*s)+'" rx="'+(70*s)+'" ry="'+(16*s)+'" fill="#6f4518"/>'
+  +'<ellipse cx="'+x+'" cy="'+(y-72*s)+'" rx="'+(52*s)+'" ry="'+(11*s)+'" fill="#4a2c10"/>';
+ case "busstop":return '<path d="M'+x+' '+y+' v'+(-130*s)+'" stroke="#495057" stroke-width="'+(10*s)+'" stroke-linecap="round"/>'
+  +'<rect x="'+(x-42*s)+'" y="'+(y-176*s)+'" width="'+(84*s)+'" height="'+(52*s)+'" rx="'+(12*s)+'" fill="#e63946"/>'
+  +'<text x="'+x+'" y="'+(y-140*s)+'" font-size="'+(30*s)+'" font-weight="bold" text-anchor="middle" fill="#fff">BUS</text>';
+ case "sign":return propArt("busstop",x,y,s);
  default:return flowerArt(x,y,1.6*s,"#ff8fab")+flowerArt(x+72*s,y,1.2*s,"#c77dff");
  }
 }
@@ -297,73 +342,196 @@ var BOOK_THEMES=[
  ["#aee7ff","#e0fbfc","#4cc9f0","kid","#0284c7","#28303c",0],
  ["#f3e8ff","#ffe5ec","#cdb4db","kid","#c026d3","#3a2a1a",1]
 ];
-function pagePropKind(bookIdx,page,emoji,text){
- var t=(emoji+" "+text).toLowerCase();
- var rules=[["kite","kite"],["rainbow","rainbow"],["wind","kite"],
-  ["bird","bird"],["rain","rain"],["seed","seed"],["leaf","sprout"],
-  ["sunflower","sunflower"],["sun","sun"],["snow","snow"],
-  ["swim","fish"],["fish","fish"],["slide","snow"],["hug","heart"],
-  ["good night","nap"],["bus","bus"],["stop","bus"],["wave","heart"],
-  ["shop","shops"],["bridge","bridge"],["home","house"],
-  ["butterfly","butterfly"],["bee","bee"],["water","water"],
-  ["strawberr","strawberry"],["garden","flower"],["flower","flower"],
-  ["ant","ant"],["nap","nap"],["tin","tin"],["pan","pan"],["drum","drum"],
-  ["tap","drum"],["pat","mat"],["mat","mat"],["mud","mud"],["tub","tub"],
-  ["duck","duck"],["bun","bun"],["cup","cup"],["bug","bug"],
-  ["sock","sock"],["tug","sock"],["snail","snail"],["tree","tree"],
-  ["boat","boat"],["river","wave"],["sing","notes"],["song","notes"],
-  ["bed","bed"],["moon","nap"],["ring","ring"],["box","box"],
-  ["cat","cat"],["chair","chair"],["queen","crown"],["sad","heart"]];
- for(var i=0;i<rules.length;i++)if(t.indexOf(rules[i][0])>=0)return rules[i][1];
- return "flower";
-}
-function heroArt(theme,x,y,s,page){
- if(theme[3]==="penguin")return penguinArt(x,y,s);
- if(theme[3]==="snail")return snailArt(x,y,s);
- if(theme[3]==="seed"){
-  var inner=page>=4?propArt("sunflower",x,y,1.25*s):
-   page===3?propArt("sprout",x,y,1.3*s):propArt("seed",x,y,1.3*s);
-  return '<g class="scene-hero">'+inner+'</g>';
- }
- return kidArt(x,y,s,{shirt:theme[4],hair:theme[5],girl:!!theme[6],
-  pose:page%3===1?"wave":(page%3===2?"hold":"down")});
+/* v3.0 explicit scene for EVERY offline page (78), audited page by page
+   against its sentence: who is there, which objects, and the spatial
+   relation / action / negation the sentence teaches (in, on, not,
+   no rain). No keyword guessing: [kind,x,y,scale] items draw in order,
+   so a container drawn after its contents reads as "in", and an object
+   drawn on a seat/branch reads as "on". h = hero kind (theme kid by
+   default), face/pose/sky/ground per page. Each element is wrapped in
+   <g data-el="kind"> so tests can assert the story, not shape counts. */
+function SC(h,items,extra){var o={h:h||"kid",items:items||[]};
+ if(extra)for(var k in extra)o[k]=extra[k];return o;}
+var BOOK_SCENES=[
+[/*0 Mia kite*/
+ SC("kid",[["kite",448,318,1.15]],{pose:"hold"}),
+ SC("kid",[["wind",330,220,1.2],["kite",478,205,1.1]],{pose:"hold"}),
+ SC("kid",[["kite",452,150,1.05],["cloud",330,110,0.9],["cloud",540,230,0.8]],{pose:"hold"}),
+ SC("kid",[["kite",400,235,1.05],["bird",512,168,1.2],["heart",478,232,0.8]],{pose:"wave"}),
+ SC("kid",[["rainbow",448,356,1.15],["kite",448,196,1.0]],{pose:"hold"}),
+ SC("kid",[["kite",448,250,1.1],["sun",540,96,1.0],["heart",360,180,0.9]],{pose:"wave"})],
+[/*1 Ben seed*/
+ SC("none",[["soil",330,352,1.5],["seed",330,330,1.35]]),
+ SC("none",[["soil",330,352,1.5],["seed",330,330,1.35],["rain",330,205,1.5]],{sky:"rain"}),
+ SC("none",[["soil",300,352,1.5],["seed",300,330,1.35],["sun",500,110,1.25]],{sky:"sunny"}),
+ SC("none",[["soil",320,356,1.5],["sprout",320,352,1.45],["sun",512,104,1.1]],{sky:"sunny"}),
+ SC("none",[["sunflower",320,368,1.05],["sun",512,104,1.1],["flower",150,376,1.4],["flower",492,376,1.2]],{sky:"sunny"}),
+ SC("none",[["sunflower",300,372,1.5],["bee",486,238,1.3],["heart",420,168,0.8]],{sky:"sunny"})],
+[/*2 Pip penguin*/
+ SC("penguin",[["snow",470,360,1.2]],{sky:"snow",ground:"#eaf6ff"}),
+ SC("penguin",[["snow",300,366,1.5],["tree",520,368,1.0]],{sky:"snow",ground:"#eaf6ff"}),
+ SC("penguin",[["fish",500,300,1.1],["sea",360,322,1.35]],{pose:"swim"}),
+ SC("penguin",[["ice",360,356,1.35],["wind",250,190,1.0]],{sky:"snow",ground:"#eaf6ff"}),
+ SC("penguin-family",[["heart",320,150,1.1]],{sky:"snow",ground:"#eaf6ff"}),
+ SC("penguin",[["nap",470,240,1.3]],{sky:"night",face:"sleep",ground:"#cfe3f5"})],
+[/*3 Sam bus*/
+ SC("kid",[["bus",452,356,1.25]]),
+ SC("kid",[["busstop",300,372,1.0],["bus",478,356,1.2],["notes",392,170,0.9]]),
+ SC("kid",[["bus",462,356,1.25],["driver",548,268,0.62]],{pose:"wave"}),
+ SC("none",[["shops",150,362,1.05],["tree",322,368,1.05],["bus",486,356,1.15],["driver",562,272,0.58]]),
+ SC("none",[["river",340,368,1.5],["bridge",340,338,1.45],["bus",340,268,1.05],["driver",414,196,0.52]]),
+ SC("kid",[["house",330,368,1.2],["bus",532,360,0.95]],{pose:"wave"})],
+[/*4 Lily garden*/
+ SC("kid",[["flower",360,374,2.0],["flower",452,374,1.7],["flower",532,374,1.9],["flower",286,378,1.3]]),
+ SC("kid",[["flower",452,374,2.6],["butterfly",452,238,1.25]]),
+ SC("kid",[["flower",380,374,1.9],["flower",540,374,1.6],["bee",452,250,1.3],["notes",540,170,0.9]]),
+ SC("kid",[["water",392,300,1.15],["flower",520,376,1.9],["flower",596,378,1.3]],{pose:"hold"}),
+ SC("kid",[["strawberry",420,340,1.25],["strawberry",512,356,1.0],["flower",580,378,1.2]]),
+ SC("kid",[["strawberry",330,238,1.15],["heart",452,190,1.0],["flower",520,376,1.7]],{pose:"hold"})],
+[/*5 Sam sat*/
+ SC("kid",[["mat",300,382,1.5]],{pose:"sit",hx:300}),
+ SC("kid2",[["mat",300,382,1.5]],{pose:"sit",hx:300}),
+ SC("none",[["mat",320,384,1.5],["ant",320,372,1.5]]),
+ SC("girl",[["mat",300,382,1.5]],{pose:"sit",hx:300}),
+ SC("kid2",[["mat",300,382,1.5]],{pose:"sit",hx:300}),
+ SC("kid",[["mat",300,384,1.5],["nap",486,250,1.3]],{pose:"sit",hx:300,face:"sleep",sky:"dusk"})],
+[/*6 Tim taps*/
+ SC("kid",[["heart",452,220,1.0]],{pose:"wave"}),
+ SC("kid",[["tin",420,366,1.3],["notes",512,220,0.9]],{pose:"hold"}),
+ SC("kid",[["pan",430,352,1.3],["notes",528,222,0.9]],{pose:"hold"}),
+ SC("kid",[["mat",430,384,1.4]],{pose:"hold"}),
+ SC("kid2",[["tin",420,366,1.3],["notes",512,220,0.9]],{pose:"hold"}),
+ SC("kid",[["drum",448,366,1.35],["notes",330,190,1.0],["notes",548,180,0.85]],{pose:"hold"})],
+[/*7 Tom duck*/
+ SC("kid",[["duck",452,366,1.3]]),
+ SC("none",[["duck",360,352,1.45],["mud",360,382,1.55]]),
+ SC("none",[["wind",240,230,1.1],["duck",440,362,1.4]]),
+ SC("kid",[["wind",420,230,1.1],["duck",540,372,1.0]],{pose:"run"}),
+ SC("none",[["duck",360,318,1.25],["tub",360,380,1.5]]),
+ SC("kid",[["mud",240,386,1.6],["duck",508,366,1.15]],{hx:240})],
+[/*8 Ned bug*/
+ SC("kid",[["bun",420,320,1.3]],{pose:"hold"}),
+ SC("kid",[["cup",420,368,1.35]],{pose:"hold"}),
+ SC("kid",[["cup",452,374,1.55],["bug",452,282,1.05]]),
+ SC("kid",[["cup",452,374,1.4]],{face:"mad"}),
+ SC("kid",[["wind",330,250,1.0],["bug",500,362,1.3]],{face:"mad"}),
+ SC("none",[["mum",268,376,1.35],["kid",392,376,1.15],["heart",330,150,1.0]]) ],
+[/*9 red sock*/
+ SC("girl",[["sock",440,360,1.35]],{pose:"hold"}),
+ SC("none",[["duck",300,366,1.4],["sock",452,330,1.2]]),
+ SC("girl",[["sock",440,344,1.3]],{pose:"hold"}),
+ SC("none",[["girl",190,374,1.2],["sock",340,330,1.25],["duck",508,366,1.3]]),
+ SC("none",[["wind",250,240,1.1],["duck",452,362,1.4],["sock",560,300,1.0]]),
+ SC("none",[["girl",180,374,1.2],["sock",292,344,1.05],["duck",470,366,1.25],["sock",576,316,0.95]]) ],
+[/*10 snail rain*/
+ SC("snail",[["rain",360,190,1.5]],{sky:"rain",hx:300}),
+ SC("none",[["tree",420,380,1.5],["snail",420,268,1.05]]),
+ SC("kid",[["bee",460,260,1.4]]),
+ SC("none",[["tree",420,380,1.5],["bee",420,196,1.15]]),
+ SC("snail",[["sun",500,104,1.3],["flower",520,376,1.5]],{sky:"sunny",hx:280}),
+ SC("none",[["snail",260,374,1.3],["bee",470,280,1.3],["notes",370,180,1.0],["sun",556,92,0.95]],{sky:"sunny"})],
+[/*11 Jack boat*/
+ SC("kid",[["boat",462,352,1.3]]),
+ SC("none",[["river",340,360,1.6],["boat",340,330,1.35],["kid",340,300,0.85]]),
+ SC("none",[["river",340,366,1.6],["boat",270,332,1.2],["kid",270,302,0.8],["fish",500,292,1.25]]),
+ SC("none",[["river",340,362,1.6],["boat",220,330,1.1],["duck",470,340,1.25]]),
+ SC("none",[["river",340,366,1.6],["boat",340,332,1.3],["kid",340,300,0.85],["notes",512,190,1.0]]),
+ SC("none",[["bed",340,378,1.5],["kid-head",252,318,1.0],["nap",520,220,1.2]],{sky:"night",ground:"#8e7cc3"})],
+[/*12 queen ring*/
+ SC("queen",[["ring",452,330,1.35]],{pose:"hold"}),
+ SC("queen",[["emptybox",462,378,1.4]],{face:"sad"}),
+ SC("queen",[["heart",470,230,0.9]],{face:"sad"}),
+ SC("queen",[["chair",470,378,1.45],["cat",470,318,1.05]]),
+ SC("queen",[["chair",470,378,1.45],["ring",470,300,0.95]],{pose:"wave"}),
+ SC("none",[["queen",270,376,1.3],["cat",420,366,1.3],["heart",350,160,1.0]])]
+];
+function sceneEl(kind,x,y,s,theme,scene){
+ var inner="";
+ if(kind==="kid"||kind==="kid2"||kind==="girl"||kind==="queen"){
+  var o={shirt:theme[4],hair:theme[5],girl:!!theme[6],
+   pose:(scene&&scene.pose)||"down",face:scene&&scene.face};
+  if(kind==="kid2"){o.shirt="#4361ee";o.girl=false;}
+  if(kind==="girl"){o.girl=true;o.shirt="#ef5da8";}
+  if(kind==="queen"){o.girl=true;o.shirt="#c026d3";}
+  inner=kidArt(x,y,s,o);
+  if(kind==="queen")inner+=propArt("crown",x,y-196*s,0.72*s);
+ }else if(kind==="mum"||kind==="dad"){
+  inner=kidArt(x,y,s,{shirt:kind==="mum"?"#ef5da8":"#4361ee",
+   hair:"#3a2a1a",girl:kind==="mum",pose:"hold"});
+ }else if(kind==="driver"||kind==="kid-head"){
+  inner='<circle cx="'+x+'" cy="'+y+'" r="'+(30*s)+'" fill="#ffd9b3"/>'
+   +'<path d="M'+(x-30*s)+' '+(y-8*s)+' a'+(30*s)+' '+(30*s)+' 0 0 1 '+(60*s)+' 0 q'+(-14*s)+' '+(-14*s)+' '+(-30*s)+' '+(-6*s)+' q'+(-16*s)+' '+(-8*s)+' '+(-30*s)+' '+(6*s)+'Z" fill="#5b3a29"/>'
+   +'<circle cx="'+(x-10*s)+'" cy="'+(y+2*s)+'" r="'+(4*s)+'" fill="#28303c"/>'
+   +'<circle cx="'+(x+10*s)+'" cy="'+(y+2*s)+'" r="'+(4*s)+'" fill="#28303c"/>'
+   +'<path d="M'+(x-9*s)+' '+(y+14*s)+' Q'+x+' '+(y+24*s)+' '+(x+9*s)+' '+(y+14*s)+'" fill="none" stroke="#b45000" stroke-width="'+(4*s)+'" stroke-linecap="round"/>';
+ }else if(kind==="penguin")inner=penguinArt(x,y,s);
+ else if(kind==="penguin-family")
+  inner=penguinArt(x-118,y,1.35)+penguinArt(x+118,y,1.35)+penguinArt(x,y,0.92);
+ else if(kind==="duck")inner=duckArt(x,y,s);
+ else if(kind==="cat")inner=catArt(x,y,s);
+ else if(kind==="bee")inner=beeArt(x,y,s);
+ else if(kind==="snail")inner=snailArt(x,y,s);
+ else if(kind==="bug")inner=bugArt(x,y,s);
+ else if(kind==="bird")inner=birdArt(x,y,s);
+ else if(kind==="fish")inner=fishArt(x,y,s);
+ else if(kind==="tree")inner=treeArt(x,y,s,"#40916c");
+ else if(kind==="flower")inner=flowerArt(x,y,s,"#ff8fab");
+ else if(kind==="sun")inner=sunArt(x,y,44*s);
+ else if(kind==="moon")inner=moonArt(x,y,40*s);
+ else if(kind==="cloud")inner=cloud(x,y,s);
+ else inner=propArt(kind,x,y,s);
+ var heroCls=["seed","sprout","sunflower","bus","bed"].indexOf(kind)>=0
+  ?' class="scene-hero"':"";
+ return '<g data-el="'+kind+'"'+heroCls+'>'+inner+'</g>';
 }
 function bookScene(bookIdx,page){
- var book=(typeof OFFLINE_BOOKS!=="undefined")?OFFLINE_BOOKS[bookIdx]:null;
  var theme=BOOK_THEMES[bookIdx%BOOK_THEMES.length];
- var p=book&&book.pages[page]?book.pages[page]:["","",""];
- var kind=pagePropKind(bookIdx,page,p[0]||"",p[1]||"");
+ var scene=(BOOK_SCENES[bookIdx]&&BOOK_SCENES[bookIdx][page])||SC("kid",[]);
  var gid="sky"+bookIdx+"-"+page;
- var deco="";
- for(var i=0;i<7;i++){
-  var fx=36+artSeed(bookIdx*31+page*7+i)*568, fy=330+artSeed(i*13+page)*52;
-  deco+=flowerArt(fx,fy,0.55+artSeed(i+page)*0.4,
-   ["#ff8fab","#ffd166","#c77dff","#ffffff"][i%4]);
+ var skyTop=theme[0],skyBot=theme[1],ground=scene.ground||theme[2];
+ var skyDeco="";
+ if(scene.sky==="night"){skyTop="#1d2a5e";skyBot="#4a4e8f";
+  skyDeco=moonArt(548,84,40);
+  for(var i=0;i<14;i++)skyDeco+='<circle cx="'+(30+artSeed(i*7+page)*580)
+   +'" cy="'+(24+artSeed(i*13+bookIdx)*150)+'" r="'+(2+artSeed(i)*2.5)
+   +'" fill="#fff8d6"/>';
+ }else if(scene.sky==="rain"){skyTop="#8fb6d9";skyBot="#d7e6f2";
+  skyDeco=cloud(150,70,1.0,"#c9d8e6")+cloud(470,56,0.9,"#c9d8e6");
+ }else if(scene.sky==="snow"){skyTop="#bde6f5";skyBot="#ffffff";
+  skyDeco=sunArt(84,82,36);
+  for(var j=0;j<16;j++)skyDeco+='<circle cx="'+(24+artSeed(j*11+page)*592)
+   +'" cy="'+(20+artSeed(j*17+bookIdx)*230)+'" r="'+(3+artSeed(j*3)*3.5)
+   +'" fill="#ffffff" opacity=".95"/>';
+ }else if(scene.sky==="dusk"){skyTop="#7c6bb0";skyBot="#ffd9a8";
+  skyDeco=moonArt(548,84,36)+cloud(200,72,0.85,"#e8dff5");
+ }else{
+  skyDeco=sunArt(84,82,38)+cloud(210,70,0.9)+cloud(500,54,0.72);
  }
- var prop="";
- if(kind==="sun")prop=sunArt(478,118,52);
- else if(kind==="bird")prop=birdArt(452,150,1.25);
- else if(kind==="bee")prop=beeArt(452,300,1.25);
- else if(kind==="duck")prop=duckArt(452,348,1.25);
- else if(kind==="cat")prop=catArt(452,348,1.25);
- else if(kind==="bug")prop=bugArt(452,348,1.25);
- else if(kind==="fish")prop=fishArt(452,292,1.25);
- else if(kind==="tree")prop=treeArt(470,368,1.25,"#40916c");
- else if(kind==="flower")prop=flowerArt(438,372,2.5,"#ff8fab")+flowerArt(516,372,1.9,"#c77dff");
- else prop=propArt(kind,452,kind==="rainbow"?330:356,1.18);
- var hero=heroArt(theme,168,372,1.28,page);
- if(bookIdx===1&&page>=2)hero=heroArt(theme,210,372,1.28,page);
+ var deco="";
+ if(!scene.ground||scene.ground===theme[2]){
+  for(var f=0;f<6;f++){
+   var fx=36+artSeed(bookIdx*31+page*7+f)*568, fy=368+artSeed(f*13+page)*36;
+   deco+=flowerArt(fx,fy,0.5+artSeed(f+page)*0.35,
+    ["#ff8fab","#ffd166","#c77dff","#ffffff"][f%4]);
+  }
+ }
+ var hero="";
+ if(scene.h&&scene.h!=="none"){
+  var hx=scene.hx||168;
+  if(scene.h==="penguin-family")hx=320;
+  hero=sceneEl(scene.h,hx,376,1.28,theme,scene);
+ }
+ var items=scene.items.map(function(it){
+  return sceneEl(it[0],it[1],it[2],it[3]||1,theme,null);
+ }).join("");
  return '<svg class="book-scene" viewBox="0 0 640 420" role="img" aria-label="story illustration">'
   +'<defs><linearGradient id="'+gid+'" x1="0" y1="0" x2="0" y2="1">'
-  +'<stop offset="0" stop-color="'+theme[0]+'"/><stop offset="1" stop-color="'+theme[1]+'"/></linearGradient></defs>'
+  +'<stop offset="0" stop-color="'+skyTop+'"/><stop offset="1" stop-color="'+skyBot+'"/></linearGradient></defs>'
   +'<rect width="640" height="420" fill="url(#'+gid+')"/>'
-  +(kind==="nap"||page===5&&bookIdx===2?moonArt(540,86,40):sunArt(84,82,38))
-  +cloud(196,74,0.9)+cloud(452,58,0.72)+cloud(574,132,0.6)
-  +'<path d="M0 318 Q150 262 320 306 T640 292 V420 H0Z" fill="'+theme[2]+'" opacity=".72"/>'
-  +'<path d="M0 356 Q180 316 360 348 T640 338 V420 H0Z" fill="'+theme[2]+'"/>'
-  +treeArt(52,360,0.92,"#57cc6a")+treeArt(604,366,0.78,"#40916c")
-  +hero+prop+deco
-  +'<path d="M18 402 q26-14 52 0 M96 410 q26-14 52 0 M470 406 q26-14 52 0" stroke="rgba(0,0,0,.16)" stroke-width="5" fill="none" stroke-linecap="round"/>'
+  +skyDeco
+  +'<path d="M0 318 Q150 262 320 306 T640 292 V420 H0Z" fill="'+ground+'" opacity=".72"/>'
+  +'<path d="M0 356 Q180 316 360 348 T640 338 V420 H0Z" fill="'+ground+'"/>'
+  +hero+items+deco
   +'</svg>';
 }
 function bookCoverScene(bookIdx){return bookScene(bookIdx,0);}

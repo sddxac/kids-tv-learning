@@ -1,9 +1,9 @@
 {
-  "versionCode": 20,
-  "versionName": "2.9",
-  "apkFile": "kids-tv-learning-v2.9.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v2.9/kids-tv-learning.apk",
-  "apkSize": 28637098,
-  "notesZh": "下载方式升级：以后新版通过 GitHub Releases 发布，应用内更新从 Release 下载。功能与 v2.8 相同。",
-  "notesEn": "APK distribution moves to GitHub Releases; in-app updates now download from the Release asset. Same features as v2.8."
+  "versionCode": 21,
+  "versionName": "3.0",
+  "apkFile": "kids-tv-learning.apk",
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.0/kids-tv-learning.apk",
+  "apkSize": 28641194,
+  "notesZh": "绘本插图逐页按句子重画（No rain 不再下雨、戒指在椅子上、虫子在杯子里）；返回键可取消检查/下载更新，取消后可重试；数学提示升级（大数加法拆十和一、找零先凑整十）。",
+  "notesEn": "Story illustrations redrawn page by page to match the text; Back now cancels update check/download and retry works; better maths hints (tens-and-ones addition, change counting via the next ten)."
 }

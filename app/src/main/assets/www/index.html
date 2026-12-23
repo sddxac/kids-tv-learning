@@ -1257,7 +1257,12 @@ function goBack(){
     !$("#modal").classList.contains("show"))return true; /* parent gate only */
  var revealOk=document.getElementById("sticker-reveal-ok");
  if(revealOk){revealOk.click();return true;}
- if($("#modal").classList.contains("show")){closeModal();return true;}
+ if($("#modal").classList.contains("show")){
+  /* v3.0: Back must do what the dialog's Cancel button does (e.g.
+     cancel an update check/download), not just hide the dialog and
+     let the operation finish behind the child's back. */
+  var dismiss=modalDismissFn;modalDismissFn=null;
+  closeModal();if(dismiss)dismiss();return true;}
  if(navStack.length>0){navStack.pop();}
  if(navStack.length>0){var top=navStack[navStack.length-1];showScreen(top.id,top.builder);}
  else if(currentScreen!=="home"){showScreen("home",buildHome);}
@@ -1360,11 +1365,14 @@ function topBar(scr,title,backLabel){
  return bar;
 }
 /* modal */
-function showModal(text,buttons){
+var modalDismissFn=null; /* v3.0: Back-key handler for this dialog */
+function showModal(text,buttons,opts){
+ modalDismissFn=(opts&&opts.onDismiss)||null;
  $("#modal-text").textContent=text;
  var box=$("#modal-btns");box.innerHTML="";
  buttons.forEach(function(b){
-  var btn=makeBtn(b.label,b.cls||"",function(){closeModal();if(b.fn)b.fn();});
+  var btn=makeBtn(b.label,b.cls||"",function(){
+   modalDismissFn=null;closeModal();if(b.fn)b.fn();});
   if(b.disabled){btn.disabled=true;btn.classList.remove("focusable");
    btn.setAttribute("aria-disabled","true");}
   box.appendChild(btn);
@@ -1373,6 +1381,7 @@ function showModal(text,buttons){
  var first=$(".focusable",box);if(first)setFocus(first);
 }
 function closeModal(){
+ modalDismissFn=null;
  $("#modal").classList.remove("show");
  var items=focusables();if(items.length)setFocus(items[0]);
 }

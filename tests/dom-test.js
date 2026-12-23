@@ -1306,18 +1306,18 @@ setTimeout(async () => {
   });
   assert('v2.2 decodable books grapheme coverage ' + badWord, graphemeOk);
   // native hardening static checks
-  const javaSrc = fs.readFileSync(path.join(__dirname, '..',
+  const javaSrc30 = fs.readFileSync(path.join(__dirname, '..',
     'app/src/main/java/com/kidstv/learning/MainActivity.java'), 'utf8');
   assert('v2.2 webview file access hardened',
-    javaSrc.includes('setAllowFileAccessFromFileURLs(false)') &&
-    javaSrc.includes('setAllowUniversalAccessFromFileURLs(false)') &&
-    javaSrc.includes('MIXED_CONTENT_NEVER_ALLOW'));
+    javaSrc30.includes('setAllowFileAccessFromFileURLs(false)') &&
+    javaSrc30.includes('setAllowUniversalAccessFromFileURLs(false)') &&
+    javaSrc30.includes('MIXED_CONTENT_NEVER_ALLOW'));
   assert('v2.2 redirect allowlist manual handling',
-    javaSrc.includes('setInstanceFollowRedirects(false)'));
+    javaSrc30.includes('setInstanceFollowRedirects(false)'));
   assert('v2.2 epub caps + zip-slip',
-    /MAX.*ENTR|entries/i.test(javaSrc) && javaSrc.includes('getCanonicalPath'));
+    /MAX.*ENTR|entries/i.test(javaSrc30) && javaSrc30.includes('getCanonicalPath'));
   assert('v2.2 online TTS race token',
-    /onlineGen/.test(javaSrc));
+    /onlineGen/.test(javaSrc30));
 
 
   /* ---- v2.3 polish ---- */
@@ -1872,6 +1872,186 @@ setTimeout(async () => {
   assert('v2.9 no apkUrl falls back to folder',
     w.updateApkUrl({apkFile:'kids-tv-learning-v2.9.apk'})
       .endsWith('/releases/kids-tv-learning-v2.9.apk'));
+
+  // ---- v3.0 (1): every page illustration tells its sentence ----
+  // Required story elements per page (audited against the text),
+  // rendered as data-el groups; duplicates need that many copies.
+  const EXPECTED_SCENES = [
+   ['kid kite','kid wind kite','kid kite cloud','kid kite bird','kid rainbow kite','kid kite sun'],
+   ['soil seed','soil seed rain','soil seed sun','soil sprout sun','sunflower sun','sunflower bee'],
+   ['penguin snow','penguin snow','penguin sea fish','penguin ice','penguin-family heart','penguin nap'],
+   ['kid bus','kid busstop bus','kid bus driver','shops tree bus','river bridge bus','kid house bus'],
+   ['kid flower flower flower','kid flower butterfly','kid bee flower','kid water flower','kid strawberry','kid strawberry heart'],
+   ['kid mat','kid2 mat','mat ant','girl mat','kid2 mat','kid mat nap'],
+   ['kid heart','kid tin','kid pan','kid mat','kid2 tin','kid drum notes'],
+   ['kid duck','duck mud','duck wind','kid duck wind','duck tub','kid mud duck'],
+   ['kid bun','kid cup','kid cup bug','kid cup','kid bug wind','mum kid heart'],
+   ['girl sock','duck sock','girl sock','girl sock duck','duck sock wind','girl sock duck sock'],
+   ['snail rain','tree snail','kid bee','tree bee','snail sun','snail bee notes'],
+   ['kid boat','river boat kid','river boat fish','river boat duck','river boat notes','bed kid-head nap'],
+   ['queen ring','queen emptybox','queen heart','queen chair cat','queen chair ring','queen cat heart']
+  ];
+  let sceneStoryOk = true, scenePages = 0;
+  EXPECTED_SCENES.forEach((book, bi) => book.forEach((req, pi) => {
+    scenePages++;
+    const svg = w.bookScene(bi, pi);
+    const counts = {};
+    (svg.match(/data-el="([^"]+)"/g) || []).forEach(m => {
+      const k = m.slice(9, -1); counts[k] = (counts[k] || 0) + 1;
+    });
+    const need = {};
+    req.split(' ').forEach(k => { need[k] = (need[k] || 0) + 1; });
+    Object.keys(need).forEach(k => {
+      if ((counts[k] || 0) < need[k]) {
+        sceneStoryOk = false;
+        console.log('scene missing', bi, pi, k, w.OFFLINE_BOOKS[bi].pages[pi][1]);
+      }
+    });
+    if (svg.includes('NaN') || svg.includes('undefined')) sceneStoryOk = false;
+  }));
+  assert('v3.0 all 78 page illustrations contain their story elements',
+    sceneStoryOk && scenePages === 78);
+  // Negation / spatial relations the review flagged, explicitly:
+  const noRain = w.bookScene(10, 4);
+  assert('v3.0 "No rain!" shows sun and NO rain',
+    noRain.includes('data-el="sun"') && !noRain.includes('data-el="rain"'));
+  const ringChair = w.bookScene(12, 4);
+  assert('v3.0 ring ON chair draws both, ring after chair (on top)',
+    ringChair.indexOf('data-el="chair"') >= 0 &&
+    ringChair.indexOf('data-el="ring"') > ringChair.indexOf('data-el="chair"'));
+  const bugCup = w.bookScene(8, 2);
+  assert('v3.0 bug IN cup draws both cup and bug',
+    bugCup.includes('data-el="cup"') && bugCup.includes('data-el="bug"'));
+  const notBox = w.bookScene(12, 1);
+  assert('v3.0 ring NOT in box: empty box, no ring drawn',
+    notBox.includes('data-el="emptybox"') && !notBox.includes('data-el="ring"'));
+  const catChair = w.bookScene(12, 3);
+  assert('v3.0 cat ON chair draws cat after chair',
+    catChair.indexOf('data-el="cat"') > catChair.indexOf('data-el="chair"'));
+  const snailTree = w.bookScene(10, 1);
+  assert('v3.0 snail ON tree draws snail after tree',
+    snailTree.indexOf('data-el="snail"') > snailTree.indexOf('data-el="tree"'));
+  assert('v3.0 BOOK_SCENES covers 13 books x 6 pages',
+    w.BOOK_SCENES.length === 13 &&
+    w.BOOK_SCENES.every(b => b.length === 6));
+
+  // ---- v3.0 (2): Back cancels update check/download like Cancel ----
+  w.goHome();
+  w.nativeBridge = {
+    appVersion: () => JSON.stringify({versionCode:20, versionName:'2.9'}),
+    canInstallUpdates: () => true,
+    fetchText: (url, id) => setTimeout(() => w.__nativeCb(id, JSON.stringify(
+      {versionCode:21, versionName:'3.0', apkFile:'kids-tv-learning.apk',
+       apkSize:1, notesZh:'x', notesEn:'x'})), 60),
+    downloadUpdate: () => {}, cancelUpdateDownload: () => {}
+  };
+  w.checkForUpdates(); await wait(20);
+  assert('v3.0 checking dialog open before Back',
+    d.getElementById('modal').classList.contains('show'));
+  w.__handleBack(); await wait(160);
+  assert('v3.0 Back during check: late result does not reappear',
+    !d.getElementById('modal').classList.contains('show'));
+  // Back during download: native cancel called, busy cleared, late
+  // callback/progress show nothing.
+  let backCancel = false, backDlId = null;
+  w.nativeBridge.downloadUpdate = (url, size, id) => { backDlId = id; };
+  w.nativeBridge.cancelUpdateDownload = () => { backCancel = true; };
+  w.downloadUpdate({apkFile:'kids-tv-learning.apk', apkSize:1});
+  await wait(20);
+  assert('v3.0 download in progress before Back', w.updateBusy === true);
+  w.__handleBack(); await wait(20);
+  assert('v3.0 Back during download cancels natively + clears busy',
+    backCancel && w.updateBusy === false &&
+    !d.getElementById('modal').classList.contains('show'));
+  w.__updateProgress(90);
+  w.__nativeCb(backDlId, JSON.stringify({ok:true}));
+  await wait(30);
+  assert('v3.0 late download result after Back shows no modal',
+    !d.getElementById('modal').classList.contains('show'));
+  // ---- v3.0 (3): cancel -> retry from banner; no overlap ----
+  let dlStarts = 0, retryCbId = null;
+  w.pendingUpdate = {versionCode:21, versionName:'3.0',
+    apkFile:'kids-tv-learning.apk', apkSize:1, notesZh:'x', notesEn:'x'};
+  w.nativeBridge.downloadUpdate = (url, size, id) => {
+    dlStarts++; retryCbId = id;
+  };
+  w.goHome(); await wait(20);
+  const banner30 = d.getElementById('update-banner');
+  assert('v3.0 update banner present for retry test', !!banner30);
+  banner30.click(); await wait(20);
+  [...d.querySelectorAll('#modal-btns button')]
+    .find(b => b.textContent.includes('下载') || b.textContent.includes('Download')).click();
+  await wait(20);
+  assert('v3.0 banner download started', dlStarts === 1 && w.updateBusy);
+  // Overlapping attempt while busy is refused (JS guard).
+  w.downloadUpdate(w.pendingUpdate); await wait(10);
+  assert('v3.0 overlapping download refused', dlStarts === 1);
+  w.__handleBack(); await wait(20); /* cancel via Back */
+  assert('v3.0 cancelled, ready to retry', w.updateBusy === false);
+  // Retry directly from banner without another update check.
+  w.goHome(); await wait(20);
+  d.getElementById('update-banner').click(); await wait(20);
+  [...d.querySelectorAll('#modal-btns button')]
+    .find(b => b.textContent.includes('下载') || b.textContent.includes('Download')).click();
+  await wait(20);
+  assert('v3.0 cancel->retry from banner starts a fresh download',
+    dlStarts === 2 && w.updateBusy === true);
+  w.__nativeCb(retryCbId, JSON.stringify({ok:true})); await wait(30);
+  assert('v3.0 retried download completes with confirm dialog',
+    w.updateBusy === false &&
+    d.getElementById('modal').classList.contains('show'));
+  w.closeModal(); w.pendingUpdate = null;
+  // Native per-download state is in the Java source (no fetchText reset).
+  const javaSrcV30 = fs.readFileSync(
+    www + '../../java/com/kidstv/learning/MainActivity.java', 'utf8');
+  assert('v3.0 native cancel is per-download generation, retry-safe',
+    javaSrcV30.includes('updateCancelledGen') &&
+    javaSrcV30.includes('updateGen.incrementAndGet()') &&
+    javaSrcV30.includes('updateInFlight.compareAndSet(false, true)') &&
+    !/fetchText[\s\S]{0,200}updateCancelled/.test(javaSrcV30));
+
+  // ---- v3.0 (4): maths hints ----
+  const addHint = w.mathsHint('add100',
+    {meta:{op:'add', a:34, b:25}});
+  assert('v3.0 larger addition hint = tens then ones',
+    addHint[1].includes('先加几个十') && addHint[2].includes('tens first'));
+  const addDemo = w.mathsDemo('add100',
+    {meta:{op:'add', a:34, b:25}}, null);
+  assert('v3.0 addition demo decomposes 34=30+4 and 25=20+5',
+    addDemo.includes('34 = 30 + 4') && addDemo.includes('25 = 20 + 5') &&
+    addDemo.includes('🟦') && addDemo.includes('🟠'));
+  const smallHint = w.mathsHint('add20', {meta:{op:'add', a:7, b:5}});
+  assert('v3.0 small addition keeps count-on hint',
+    smallHint[0] === 'hint-count-on');
+  const changeHint = w.mathsHint('shop',
+    {meta:{op:'shop-change', total:37, pay:50}});
+  assert('v3.0 change hint jumps to next ten (40p) first',
+    changeHint[1].includes('整十') && changeHint[1].includes('40p') &&
+    changeHint[2].includes('next ten'));
+  const changeDemo = w.mathsDemo('shop',
+    {meta:{op:'shop-change', total:37, pay:50}}, null);
+  assert('v3.0 change demo steps 37 -> 40 -> 50 (next ten first)',
+    changeDemo.includes('37p') && changeDemo.includes('40p') &&
+    changeDemo.includes('50p') &&
+    changeDemo.indexOf('40p') < changeDemo.indexOf('50p') &&
+    !changeDemo.includes('47p'));
+  const changeDemo2 = w.mathsDemo('shop',
+    {meta:{op:'shop-change', total:63, pay:100}}, null);
+  assert('v3.0 change demo 63 -> 70 -> 80 -> 90 -> 100',
+    changeDemo2.includes('70p') && changeDemo2.includes('80p') &&
+    changeDemo2.includes('90p') && changeDemo2.includes('100p'));
+
+  // ---- v3.0 (5): web offline text vs audio-cached labels ----
+  const homeSrc = fs.readFileSync(www + 'home.js', 'utf8');
+  const booksSrc = fs.readFileSync(www + 'books.js', 'utf8');
+  assert('v3.0 parent/about distinguishes offline text vs cached audio',
+    homeSrc.includes('web-offline-note') &&
+    homeSrc.includes('听过一次才缓存') &&
+    homeSrc.includes('cached on this device only after it has played once'));
+  assert('v3.0 book shelf web offline note present in source',
+    booksSrc.includes('web-offline-note') &&
+    booksSrc.includes('没听过的页离线时可能没声音'));
+
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
     !e.includes('Not implemented') && !e.includes('Could not load') &&
