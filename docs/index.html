@@ -26,12 +26,12 @@ html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:#
   radial-gradient(ellipse 20vw 8vh at 102% 110%,#2f5d3a 62%,transparent 63%);opacity:.85}
 .star-bg{position:absolute;color:#ffe9a8;opacity:.75;animation:twinkle 2.6s ease-in-out infinite}
 @keyframes twinkle{0%,100%{opacity:.25;transform:scale(.8)}50%{opacity:.95;transform:scale(1.15)}}
-#app{position:fixed;left:0;top:0;width:100%;height:100%;padding:2.2vh 3.2vw}
-.screen{position:absolute;left:3.2vw;right:3.2vw;top:2.2vh;bottom:2.2vh;display:none;flex-direction:column}
+#app{position:fixed;left:0;top:0;width:100%;height:100%;padding:5vh 4vw} /* v2.8 TV overscan safe area */
+.screen{position:absolute;left:4vw;right:4vw;top:5vh;bottom:5vh;display:none;flex-direction:column}
 .screen.active{animation:screen-in .34s cubic-bezier(.2,1.4,.4,1)}
 @keyframes screen-in{from{opacity:0;transform:translateX(3.2vw) scale(.985)}to{opacity:1;transform:none}}
 .screen.active{display:flex}
-h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3vh 0 rgba(0,0,0,.25);letter-spacing:.05em}
+h1.title{font-size:2.9vw;white-space:nowrap;margin:.2vh 0 .8vh;text-shadow:0 .3vh 0 rgba(0,0,0,.25);letter-spacing:.05em}
 .subtitle{font-size:1.5vw;opacity:.92;margin:0 0 1.6vh}
 .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:1vh}
 .badge{background:rgba(255,255,255,.16);border:.25vw solid rgba(255,255,255,.35);border-radius:2vw;
@@ -58,17 +58,18 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.4vh 0 1.2vh;text-shadow:0 .3
 .card{background:rgba(255,255,255,.96);color:#223;border-radius:1.8vw;padding:2vh 2vw;
  box-shadow:0 1vh 2.5vh rgba(0,0,0,.3)}
 /* home */
-#home-grid{display:flex;gap:1.6vw;flex:1;align-items:stretch;padding:1vh 0 2vh}
+#home-grid{display:flex;gap:1.6vw;flex:1;min-height:0;align-items:stretch;padding:.6vh 0 1.2vh}
+#update-banner{width:100%;margin-bottom:1vh;padding:1vh 2vw;font-size:1.6vw}
 .home-tile{flex:1;border-radius:2vw;display:flex;flex-direction:column;align-items:center;justify-content:center;
- gap:1.2vh;text-align:center;padding:2vh 1vw;color:#fff;border:none;font-family:inherit}
+ gap:.8vh;text-align:center;padding:1.2vh .8vw;color:#fff;border:none;font-family:inherit;min-height:0;overflow:hidden}
 .home-tile{border:.32vw dashed rgba(255,255,255,.75);box-shadow:0 1vh 0 rgba(0,0,0,.28),inset 0 0 0 .5vw rgba(255,255,255,.14)}
 .home-tile .icon{line-height:1;animation:bob 2.8s ease-in-out infinite}
-.tile-icon{width:7.2vw;height:7.2vw;filter:drop-shadow(0 .7vh 0 rgba(0,0,0,.22))}
+.tile-icon{width:6vw;height:6vw;filter:drop-shadow(0 .7vh 0 rgba(0,0,0,.22))}
 .home-tile .name{font-size:2.1vw;font-weight:bold;line-height:1.25}
 .home-tile .desc{font-size:1.15vw;opacity:.95;line-height:1.4}
 @keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.1vh)}}
-#mascot{width:9vw;height:9vw;flex:none;animation:bob 3s ease-in-out infinite}
-.speech{background:#fff;color:#223;border-radius:1.6vw;padding:1.4vh 1.6vw;font-size:1.6vw;font-weight:bold;
+#mascot{width:7vw;height:7vw;flex:none;animation:bob 3s ease-in-out infinite}
+.speech{background:#fff;color:#223;border-radius:1.6vw;padding:1.1vh 1.4vw;font-size:1.45vw;font-weight:bold;
  position:relative;box-shadow:0 .8vh 2vh rgba(0,0,0,.25)}
 /* grids */
 .grid{display:flex;flex-wrap:wrap;gap:1.2vw;overflow:hidden;align-content:flex-start}
@@ -1273,6 +1274,17 @@ function setFocus(e,userMove){
  focusedEl=e;e.classList.add("focused");
  if(typeof maybeSpeakOption==="function")maybeSpeakOption(e,!!userMove);
  try{e.focus({preventScroll:true});}catch(err){try{e.focus();}catch(e2){}}
+ /* v2.8: keep focused item visible inside scrollable containers */
+ try{
+  var p=e.parentNode;
+  while(p&&p!==document.body){
+   var oy=window.getComputedStyle(p).overflowY;
+   if((oy==="auto"||oy==="scroll")&&p.scrollHeight>p.clientHeight){
+    e.scrollIntoView({block:"nearest",inline:"nearest"});break;
+   }
+   p=p.parentNode;
+  }
+ }catch(err){}
 }
 function focusables(){
  var root=overlayRoot()||$("#app");

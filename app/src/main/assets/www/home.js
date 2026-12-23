@@ -1,6 +1,7 @@
 "use strict";
 /* Home screen, stickers, credits (parent gate). */
 function buildHome(scr){
+ if(pendingUpdate&&!isWeb())scr.appendChild(updateBannerBtn()); /* v2.8 */
  var head=el("div","row");head.style.alignItems="center";head.style.gap="2vw";
  var mascot=el("div","");mascot.id="mascot";mascot.innerHTML=mascotSvg(mascotMood);
  head.appendChild(mascot);
@@ -20,11 +21,11 @@ function buildHome(scr){
  scr.appendChild(head);
 
  var advRow=el("div","row");advRow.style.justifyContent="center";
- advRow.style.marginBottom="1vh";
+ advRow.style.marginBottom=".6vh";
  var advBtn=makeBtn("🗺️ "+L("今日冒险","Today's Adventure")+" 🧰","pink",
   function(){adventureState=null;go("adventure",buildAdventure);});
- advBtn.id="adventure-btn";advBtn.style.fontSize="2.3vw";
- advBtn.style.padding="1.8vh 4vw";
+ advBtn.id="adventure-btn";advBtn.style.fontSize="2.1vw";
+ advBtn.style.padding="1.4vh 3.4vw";
  advRow.appendChild(advBtn);
  /* Continue reading (v2.3): resume last book at remembered page. */
  if(typeof continueReadingEntry==="function"){
@@ -33,7 +34,7 @@ function buildHome(scr){
    var contBtn=makeBtn("▶️ "+L("继续阅读","Continue")+" "+cont.cover,
     "green",function(){sndPop();cont.open();});
    contBtn.id="home-continue-btn";
-   contBtn.style.fontSize="2vw";contBtn.style.padding="1.8vh 2.6vw";
+   contBtn.style.fontSize="1.8vw";contBtn.style.padding="1.4vh 2.2vw";
    advRow.appendChild(contBtn);
   }
  }
@@ -58,12 +59,12 @@ function buildHome(scr){
 
  /* Next-sticker progress bar (v1.8), updated live by updateStarBadges. */
  var stickerRow=el("div","");
- stickerRow.style.cssText="width:62vw;margin:0 auto 1.2vh;text-align:center";
+ stickerRow.style.cssText="width:62vw;margin:0 auto .8vh;text-align:center";
  var stickerTxt=el("div","");stickerTxt.id="next-sticker-text";
- stickerTxt.style.cssText="font-size:1.6vw;font-weight:bold;margin-bottom:.7vh";
+ stickerTxt.style.cssText="font-size:1.4vw;font-weight:bold;margin-bottom:.5vh";
  stickerRow.appendChild(stickerTxt);
  var track=el("div","");
- track.style.cssText="height:2.2vh;background:rgba(255,255,255,.22);"+
+ track.style.cssText="height:1.8vh;background:rgba(255,255,255,.22);"+
   "border:.25vw solid rgba(255,255,255,.4);border-radius:2vw;overflow:hidden";
  var bar=el("div","");bar.id="next-sticker-bar";
  bar.style.cssText="height:100%;width:0%;border-radius:2vw;"+
@@ -77,7 +78,7 @@ function buildHome(scr){
     find); synced with the parent-area one via ktv-rate. */
  var rateRow=el("div","row");
  rateRow.style.justifyContent="center";rateRow.style.alignItems="center";
- rateRow.style.gap="1.5vw";rateRow.style.marginBottom="1.2vh";
+ rateRow.style.gap="1.5vw";rateRow.style.marginBottom=".8vh";
  rateRow.appendChild(el("div","",LB("朗读语速","Speech rate")));
  rateRow.appendChild(rateSelector());
  var musicBtn=makeBtn((musicOn?"🎵 ":"🔇 ")+
@@ -139,10 +140,10 @@ function buildCredits(scr){
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
   isWeb()
-   ? ["<b>儿童学习乐园 v2.7（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
-      "<b>Kids Learning Park v2.7 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
-   : ["<b>儿童学习乐园 v2.7</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-      "<b>Kids Learning Park v2.7</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+   ? ["<b>儿童学习乐园 v2.8（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
+      "<b>Kids Learning Park v2.8 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
+   : ["<b>儿童学习乐园 v2.8</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+      "<b>Kids Learning Park v2.8</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -168,8 +169,8 @@ function buildCredits(scr){
   isWeb()
    ? ["· 更新：网页版自动更新，刷新页面即是最新版，无需安装。",
       "· Updates: the web version updates itself — refresh for the latest, nothing to install."]
-   : ["· 更新：点主页「🔄 检查更新」即可下载安装新版（系统会请你确认安装），进度与语言选择保留。不会自动检查或自动更新。",
-      "· Updates: tap 'Check for updates' on the home screen to download and install a new version (the system asks you to confirm); progress and language choice are kept. No automatic checking or updating."]
+   : ["· 更新：应用每天启动时静默检查一次，有新版会在主页顶部显示横幅，点横幅或「🔄 检查更新」下载安装（系统会请你确认安装），进度与语言选择保留。不会自动安装。",
+      "· Updates: the app quietly checks once a day on launch; if a new version exists a banner appears at the top of the home screen. Tap it or 'Check for updates' to download and install (the system asks you to confirm); progress and language choice are kept. Nothing installs automatically."]
  ];
  card.innerHTML=lines.map(function(l){return LB(l[0],l[1]);}).join("<br>")+
   "<br>"+parentSummaryHtml();
@@ -247,8 +248,8 @@ function updateTtsStatus(){
   L("（内置音频不受影响）"," (bundled audio unaffected)");
 }
 
-/* ============ check for updates (v2.5, button only) ============
-   No background/auto checking (user asked for a button only). Fetches
+/* ============ check for updates (v2.5 button; v2.8 silent launch
+   check once a day showing a home banner, user approved). Fetches
    releases/version.json from the public GitHub repo, compares with the
    native PackageInfo version, and on request downloads the APK via the
    native bridge (progress %) and hands it to the system installer,
@@ -298,21 +299,50 @@ function checkForUpdates(){
     [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
    return;
   }
-  var notes=L(remote.notesZh||"",remote.notesEn||"");
-  showModal(L("🎉 有新版 v","🎉 New version v")+remote.versionName+
-    L("（当前 v"," (current v")+cur.versionName+"）"+
-    (notes?"\n"+notes:"")+
-    L("\n下载后系统会请你确认安装，进度不会丢。",
-      "\nAfter downloading, the system will ask you to confirm the install. Progress is kept."),
-   [{label:L("⬇️ 下载并安装","⬇️ Download & install"),cls:"green",
-     fn:function(){downloadUpdate(remote);}},
-    {label:L("以后再说","Later"),cls:"ghost",fn:function(){}}]);
+  pendingUpdate=remote;showUpdateAvailable(cur,remote);
  }).catch(function(){
   if(seq!==updateCheckSeq)return; /* cancelled: ignore late failure */
   showModal(L("😕 检查更新失败，请确认电视已联网后再试。",
               "😕 Update check failed. Please check the TV is online and try again."),
    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
  });
+}
+
+/* v2.8: silent launch check (APK only, max once/day, fail silent).
+   A newer version only adds a home banner; install still needs the
+   user to tap through the existing download + system confirm flow. */
+var pendingUpdate=null;
+function showUpdateAvailable(cur,remote){
+ var notes=L(remote.notesZh||"",remote.notesEn||"");
+ showModal(L("🎉 有新版 v","🎉 New version v")+remote.versionName+
+   L("（当前 v"," (current v")+cur.versionName+"）"+
+   (notes?"\n"+notes:"")+
+   L("\n下载后系统会请你确认安装，进度不会丢。",
+     "\nAfter downloading, the system will ask you to confirm the install. Progress is kept."),
+  [{label:L("⬇️ 下载并安装","⬇️ Download & install"),cls:"green",
+    fn:function(){downloadUpdate(remote);}},
+   {label:L("以后再说","Later"),cls:"ghost",fn:function(){}}]);
+}
+function updateBannerBtn(){
+ var b=makeBtn("🎉 "+L("有新版 v","New version v")+pendingUpdate.versionName+
+  L("，点此更新"," — tap to update"),"green",function(){
+   showUpdateAvailable(currentAppVersion(),pendingUpdate);});
+ b.id="update-banner";
+ return b;
+}
+function silentUpdateCheck(){
+ if(isWeb()||updateBusy)return;
+ var today=new Date().toISOString().slice(0,10);
+ if(store.get("ktv-update-check-day","")===today)return;
+ store.set("ktv-update-check-day",today);
+ var cur=currentAppVersion();
+ nativeFetch(UPDATE_JSON_URL).then(function(remote){
+  if(updateState(cur,remote)!=="newer")return;
+  pendingUpdate=remote;
+  var scr=document.getElementById("screen-home");
+  if(scr&&!document.getElementById("update-banner"))
+   scr.insertBefore(updateBannerBtn(),scr.firstChild);
+ }).catch(function(){}); /* silent */
 }
 function downloadUpdate(remote){
  if(nativeBridge&&nativeBridge.canInstallUpdates&&
@@ -372,4 +402,5 @@ function downloadUpdate(remote){
   bg.appendChild(s);
  }
  showScreen("home",buildHome);
+ silentUpdateCheck();
 })();

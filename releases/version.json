@@ -1,8 +1,8 @@
 {
-  "versionCode": 18,
-  "versionName": "2.7",
-  "apkFile": "kids-tv-learning-v2.7.apk",
-  "apkSize": 28628634,
-  "notesZh": "修复弹窗白板按钮；下载更新可真取消，检查更新取消后不再突然弹窗；弹窗高度自适应；家长区音乐开关不跳页；护眼休息时暂停背景音乐。",
-  "notesEn": "Fixes white-on-white dialog buttons; update download can really be cancelled and a cancelled check no longer pops up later; dialogs fit the screen; parent-area music toggle stays put; background music pauses on the eye-rest break screen."
+  "versionCode": 19,
+  "versionName": "2.8",
+  "apkFile": "kids-tv-learning-v2.8.apk",
+  "apkSize": 28637098,
+  "notesZh": "修复电视裁边：全站安全边距加大、主页瘦身，检查更新按钮不再被屏幕边缘裁掉；启动时每天静默检查一次更新，有新版主页顶部显示横幅，点横幅即可更新（安装仍需确认）。",
+  "notesEn": "Fixes TV overscan cropping: larger safe margins and a slimmer home screen so the update button is no longer cut off; quietly checks for updates once a day on launch and shows a home banner when a new version exists (install still needs your confirmation)."
 }

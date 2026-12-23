@@ -149,6 +149,7 @@ public class MainActivity extends Activity {
         s.setSupportZoom(false);
         s.setBuiltInZoomControls(false);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setTextZoom(100); // v2.8: layout must not drift with system font size
         webView.setWebViewClient(new WebViewClient() {
             // The bridge (AndroidBridge) must only ever be exposed to our
             // own bundled page: block every navigation away from

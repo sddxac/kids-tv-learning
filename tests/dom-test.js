@@ -1716,6 +1716,92 @@ setTimeout(async () => {
     w.musicPaused===false && w.musicTimer!==null);
   w.setMusicOn(false);
   assert('v2.7 music off stays off after break cycle', w.musicTimer===null);
+  // v2.8 (1-2,5): TV overscan safe area + home slimming. jsdom has no
+  // layout engine, so assert the CSS safe margins and a worst-case
+  // vertical budget at 1920x1080 (1vw = 1.778vh), bilingual labels,
+  // continue-reading + update banner present: everything must fit
+  // inside the 5%-95% safe box (90vh tall).
+  const css28 = fs.readFileSync(www + 'index.html', 'utf8');
+  assert('v2.8 screen safe margins 5vh/4vw',
+    css28.includes('.screen{position:absolute;left:4vw;right:4vw;top:5vh;bottom:5vh') &&
+    css28.includes('padding:5vh 4vw'));
+  assert('v2.8 mascot 7vw + tile icon 6vw + tiles shrinkable',
+    css28.includes('#mascot{width:7vw;height:7vw') &&
+    css28.includes('.tile-icon{width:6vw;height:6vw') &&
+    css28.includes('#home-grid{display:flex;gap:1.6vw;flex:1;min-height:0'));
+  const vw2vh = 1920 / 1080; // 1vw in vh units at 16:9
+  const budget28 =
+    (1.6 * vw2vh + 2 + 1) +            // update banner (font+padding+margin)
+    Math.max(7 * vw2vh, 13) +          // header (mascot vs title+speech)
+    (2.1 * vw2vh + 2.8 + 0.6) +        // adventure/continue row
+    (6 * vw2vh + 2 * 2.1 * vw2vh * 1.25 + 2 * 1.15 * vw2vh * 1.4 + 1.6 + 2.4) + // tile min content
+    (1.4 * vw2vh + 0.5 + 1.8 + 0.8) +  // sticker progress row
+    (1.45 * vw2vh + 2.2 + 0.8) +       // speech-rate/music row
+    (1.45 * vw2vh + 2.2);              // footer buttons incl. check-update
+  assert('v2.8 home fits 5-95% safe box at 1080p (budget ' +
+    budget28.toFixed(1) + 'vh <= 90vh)', budget28 <= 90);
+  // v2.8 (3): native text zoom locked
+  const java28 = fs.readFileSync(path.join(__dirname, '..',
+    'app/src/main/java/com/kidstv/learning/MainActivity.java'), 'utf8');
+  assert('v2.8 setTextZoom(100) in MainActivity',
+    java28.includes('setTextZoom(100)'));
+  // v2.8 (4): setFocus scrolls focused item into view in scrollable box
+  const scrollBox = d.createElement('div');
+  scrollBox.style.overflowY = 'auto';
+  const scrollItem = d.createElement('button');
+  scrollItem.className = 'focusable'; scrollBox.appendChild(scrollItem);
+  d.body.appendChild(scrollBox);
+  Object.defineProperty(scrollBox, 'scrollHeight', { value: 500 });
+  Object.defineProperty(scrollBox, 'clientHeight', { value: 100 });
+  let scrolled28 = false;
+  scrollItem.scrollIntoView = () => { scrolled28 = true; };
+  w.setFocus(scrollItem);
+  assert('v2.8 setFocus scrollIntoView nearest in scrollable container',
+    scrolled28);
+  scrollBox.remove();
+  // v2.8 (6): silent launch check -> home banner, once/day, APK only
+  let fetchCount28 = 0;
+  w.nativeBridge = {
+    appVersion: () => JSON.stringify({versionCode:18, versionName:'2.7'}),
+    canInstallUpdates: () => true,
+    fetchText: (url, id) => { fetchCount28++;
+      setTimeout(() => w.__nativeCb(id, JSON.stringify(
+        {versionCode:19, versionName:'2.8',
+         apkFile:'kids-tv-learning-v2.8.apk', apkSize:1,
+         notesZh:'x', notesEn:'x'})), 30); },
+    downloadUpdate: () => {}, cancelUpdateDownload: () => {}
+  };
+  w.localStorage.removeItem('ktv-update-check-day');
+  w.pendingUpdate = null;
+  w.goHome(); await wait(20);
+  assert('v2.8 no banner before silent check',
+    !d.getElementById('update-banner'));
+  w.silentUpdateCheck(); await wait(120);
+  const banner28 = d.getElementById('update-banner');
+  assert('v2.8 silent check shows home banner for newer version',
+    !!banner28 && banner28.textContent.includes('2.8') &&
+    banner28.classList.contains('focusable'));
+  assert('v2.8 banner is first home row (top)',
+    d.getElementById('screen-home').firstChild === banner28);
+  w.silentUpdateCheck(); await wait(60);
+  assert('v2.8 silent check max once/day', fetchCount28 === 1);
+  banner28.click(); await wait(30);
+  assert('v2.8 banner opens existing download dialog',
+    d.getElementById('modal').classList.contains('show') &&
+    [...d.querySelectorAll('#modal-btns button')]
+      .some(b => b.textContent.includes('下载并安装') ||
+                 b.textContent.includes('Download')));
+  w.closeModal();
+  w.goHome(); await wait(20);
+  assert('v2.8 banner persists on home rebuild',
+    !!d.getElementById('update-banner'));
+  // silent check failure is silent (no modal, no banner change)
+  w.nativeBridge.fetchText = (url, id) => { fetchCount28++;
+    setTimeout(() => w.__nativeCb(id, JSON.stringify({error:'x'})), 20); };
+  w.localStorage.removeItem('ktv-update-check-day');
+  w.silentUpdateCheck(); await wait(80);
+  assert('v2.8 silent check failure shows no modal',
+    !d.getElementById('modal').classList.contains('show'));
   /* ---- web version (GitHub Pages) ---- */
   w.nativeBridge = null;
   assert('web isWeb true without bridge', w.isWeb() === true);
@@ -1723,6 +1809,10 @@ setTimeout(async () => {
   assert('web home update btn is web variant + focusable',
     !!d.getElementById('check-update-btn') &&
     d.getElementById('check-update-btn').textContent.includes('网页版'));
+  w.localStorage.removeItem('ktv-update-check-day');
+  w.silentUpdateCheck(); await wait(40);
+  assert('v2.8 web silent check skipped (no banner)',
+    !d.getElementById('update-banner'));
   assert('web home has no exit button',
     ![...d.querySelectorAll('#app button')].some(b => b.textContent.includes('退出')));
   w.checkForUpdates(); await wait(30);
