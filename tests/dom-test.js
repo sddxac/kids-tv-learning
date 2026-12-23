@@ -1499,6 +1499,73 @@ setTimeout(async () => {
   assert('v2.4 focus moved off eliminated option',
     w.focusedEl!==elimTarget && !w.focusedEl.disabled);
 
+
+  /* ---- v2.5 check-update button ---- */
+  w.goHome();
+  assert('v2.5 home check-update button focusable',
+    !!d.getElementById('check-update-btn') &&
+    d.getElementById('check-update-btn').classList.contains('focusable'));
+  assert('v2.5 updateState newer/latest/invalid',
+    w.updateState({versionCode:16},{versionCode:17,apkFile:'kids-tv-learning-v2.6.apk'})==='newer' &&
+    w.updateState({versionCode:16},{versionCode:16,apkFile:'kids-tv-learning-v2.5.apk'})==='latest' &&
+    w.updateState({versionCode:16},{versionCode:17,apkFile:'../evil.apk'})==='invalid' &&
+    w.updateState({versionCode:16},null)==='invalid');
+  // Mock native bridge: version + fetch + download/install calls.
+  const updCalls = [];
+  w.nativeBridge = {
+    appVersion: () => JSON.stringify({versionCode:16, versionName:'2.5'}),
+    canInstallUpdates: () => true,
+    openInstallSettings: () => updCalls.push('settings'),
+    fetchText: (url, id) => {
+      updCalls.push('fetch:' + url);
+      setTimeout(() => w.__nativeCb(id, JSON.stringify(
+        {versionCode:17, versionName:'2.6', apkFile:'kids-tv-learning-v2.6.apk',
+         apkSize:12345, notesZh:'新功能', notesEn:'New stuff'})), 10);
+    },
+    downloadUpdate: (url, size, id) => {
+      updCalls.push('download:' + url + ':' + size);
+      w.__updateProgress(55);
+      setTimeout(() => w.__nativeCb(id, JSON.stringify({ok:true})), 10);
+    }
+  };
+  w.checkForUpdates();
+  await wait(120);
+  assert('v2.5 newer dialog shows version+notes',
+    d.getElementById('modal').classList.contains('show') &&
+    d.getElementById('modal-text').textContent.includes('2.6'));
+  const dlBtn = [...d.querySelectorAll('#modal-btns button')]
+    .find(b => b.textContent.includes('下载') || b.textContent.includes('Download'));
+  assert('v2.5 download button present', !!dlBtn);
+  dlBtn.click();
+  await wait(120);
+  assert('v2.5 download bridge called with raw URL + size',
+    updCalls.some(c => c === 'download:https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/kids-tv-learning-v2.6.apk:12345'));
+  assert('v2.5 downloaded dialog asks system confirm',
+    d.getElementById('modal-text').textContent.includes('确认安装') ||
+    d.getElementById('modal-text').textContent.includes('confirm'));
+  // Latest + error paths.
+  w.nativeBridge.fetchText = (url, id) => setTimeout(() =>
+    w.__nativeCb(id, JSON.stringify({versionCode:16, versionName:'2.5',
+      apkFile:'kids-tv-learning-v2.5.apk'})), 10);
+  w.checkForUpdates(); await wait(120);
+  assert('v2.5 latest dialog',
+    d.getElementById('modal-text').textContent.includes('最新版') ||
+    d.getElementById('modal-text').textContent.includes('latest'));
+  w.nativeBridge.fetchText = (url, id) => setTimeout(() =>
+    w.__nativeCb(id, JSON.stringify({error:'offline'})), 10);
+  w.checkForUpdates(); await wait(120);
+  assert('v2.5 error dialog friendly',
+    d.getElementById('modal-text').textContent.includes('失败') ||
+    d.getElementById('modal-text').textContent.includes('failed'));
+  // Install-permission guide path.
+  w.nativeBridge.canInstallUpdates = () => false;
+  w.downloadUpdate({apkFile:'kids-tv-learning-v2.6.apk', apkSize:1});
+  await wait(30);
+  assert('v2.5 install-permission guide shown',
+    d.getElementById('modal-text').textContent.includes('允许') ||
+    d.getElementById('modal-text').textContent.includes('permission'));
+  w.closeModal();
+
   // migration: old progress format loads with stars kept + starDays added
   const dom2 = new JSDOM(html, {
     runScripts: 'dangerously', url: 'https://kids.local/index.html',

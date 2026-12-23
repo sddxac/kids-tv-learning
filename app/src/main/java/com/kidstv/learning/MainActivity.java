@@ -1,7 +1,10 @@
 package com.kidstv.learning;
 
 import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageInfo;
 import android.content.res.AssetFileDescriptor;
+import android.provider.Settings;
 import android.net.Uri;
 import android.media.AudioAttributes;
 import android.media.MediaPlayer;
@@ -100,7 +103,13 @@ public class MainActivity extends Activity {
             "zh.wikipedia.org",
             "en.wikipedia.org",
             "upload.wikimedia.org",
-            "spaceplace.nasa.gov"
+            "spaceplace.nasa.gov",
+            // v2.5 check-update: version.json + APK live in the public
+            // GitHub repo. Verified 2026-12-23: github.com/.../raw/...
+            // 302-redirects to raw.githubusercontent.com, which serves
+            // the file directly (no objects/release-assets host).
+            "raw.githubusercontent.com",
+            "github.com"
     };
 
     @Override
@@ -855,12 +864,149 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+
+        // ---- Check for updates (v2.5, button only, no auto-check) ----
+        @JavascriptInterface
+        public String appVersion() {
+            try {
+                PackageInfo pi = getPackageManager()
+                        .getPackageInfo(getPackageName(), 0);
+                JSONObject o = new JSONObject();
+                o.put("versionCode", pi.versionCode);
+                o.put("versionName", pi.versionName == null ? "" : pi.versionName);
+                return o.toString();
+            } catch (Exception e) {
+                return "{\"versionCode\":0,\"versionName\":\"\"}";
+            }
+        }
+
+        @JavascriptInterface
+        public boolean canInstallUpdates() {
+            if (Build.VERSION.SDK_INT >= 26) {
+                try {
+                    return getPackageManager().canRequestPackageInstalls();
+                } catch (Exception ignored) { return false; }
+            }
+            return true;
+        }
+
+        @JavascriptInterface
+        public void openInstallSettings() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        Intent i = new Intent(
+                                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                Uri.parse("package:" + getPackageName()));
+                        startActivity(i);
+                    } catch (Exception ignored) {
+                        try {
+                            startActivity(new Intent(
+                                    Settings.ACTION_SECURITY_SETTINGS));
+                        } catch (Exception ignored2) {}
+                    }
+                }
+            });
+        }
+
+        // Download the update APK (allowlisted hosts + redirect checks,
+        // same as fetchText), report progress via window.__updateProgress,
+        // verify size, then hand it to the system installer. Android
+        // always asks the user to confirm the install itself.
+        @JavascriptInterface
+        public void downloadUpdate(final String url, final long expectedSize,
+                                   final String callbackId) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if (!hostAllowed(url)) {
+                            sendCallback(callbackId, "{\"error\":\"host not allowed\"}");
+                            return;
+                        }
+                        HttpURLConnection c = openFollowingRedirects(url,
+                                "KidsTVLearning update check",
+                                "application/vnd.android.package-archive, */*",
+                                null, 20000, 120000);
+                        int code = c.getResponseCode();
+                        if (code < 200 || code >= 300) {
+                            sendCallback(callbackId, "{\"error\":\"HTTP " + code + "\"}");
+                            return;
+                        }
+                        long total = c.getContentLengthLong();
+                        if (total <= 0) total = expectedSize;
+                        File out = new File(getCacheDir(), ApkProvider.FILE_NAME);
+                        InputStream in = c.getInputStream();
+                        FileOutputStream fos = new FileOutputStream(out);
+                        byte[] buf = new byte[65536];
+                        int n; long done = 0; int lastPct = -1;
+                        while ((n = in.read(buf)) > 0) {
+                            done += n;
+                            if (done > 200L * 1024 * 1024) {
+                                fos.close(); in.close(); out.delete();
+                                sendCallback(callbackId, "{\"error\":\"update too large\"}");
+                                return;
+                            }
+                            fos.write(buf, 0, n);
+                            if (total > 0) {
+                                int pct = (int) Math.min(100, done * 100 / total);
+                                if (pct != lastPct) {
+                                    lastPct = pct;
+                                    sendUpdateProgress(pct);
+                                }
+                            }
+                        }
+                        fos.close(); in.close();
+                        if (expectedSize > 0 && out.length() != expectedSize) {
+                            out.delete();
+                            sendCallback(callbackId, "{\"error\":\"size mismatch\"}");
+                            return;
+                        }
+                        sendUpdateProgress(100);
+                        launchInstaller(out);
+                        sendCallback(callbackId, "{\"ok\":true}");
+                    } catch (Exception e) {
+                        sendCallback(callbackId, "{\"error\":"
+                                + JSONObject.quote(String.valueOf(e.getMessage())) + "}");
+                    }
+                }
+            }).start();
+        }
+
         @JavascriptInterface
         public void exitApp() {
             runOnUiThread(new Runnable() {
                 @Override public void run() { finish(); }
             });
         }
+    }
+
+
+    private void sendUpdateProgress(final int pct) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (webView != null) webView.evaluateJavascript(
+                        "window.__updateProgress&&window.__updateProgress("
+                                + pct + ")", null);
+            }
+        });
+    }
+
+    private void launchInstaller(final File apk) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                Uri uri = new Uri.Builder()
+                        .scheme("content")
+                        .authority(ApkProvider.AUTHORITY)
+                        .appendPath(ApkProvider.FILE_NAME)
+                        .build();
+                Intent i = new Intent(Intent.ACTION_VIEW);
+                i.setDataAndType(uri,
+                        "application/vnd.android.package-archive");
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
+                        | Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(i);
+            }
+        });
     }
 
     private String parseEpub(byte[] data, String sourceUrl) throws Exception {

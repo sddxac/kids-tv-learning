@@ -84,6 +84,8 @@ function buildHome(scr){
  var foot=el("div","row");foot.style.justifyContent="center";
  foot.appendChild(makeBtn("🏆 "+L("我的贴纸","My Stickers"),"purple small",function(){go("stickers",buildStickers);}));
  foot.appendChild(makeBtn("👨‍👩‍👧 "+L("家长区 / 关于","Parents / About"),"ghost small",parentGate));
+ var updBtn=makeBtn("🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
+ updBtn.id="check-update-btn";foot.appendChild(updBtn);
  foot.appendChild(makeBtn("🚪 "+L("退出","Exit"),"ghost small",showExitConfirm));
  scr.appendChild(foot);
  setFocus(advBtn);
@@ -128,8 +130,8 @@ function buildCredits(scr){
  var card=el("div","card credits grow");
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
-  ["<b>儿童学习乐园 v2.4</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-   "<b>Kids Learning Park v2.4</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+  ["<b>儿童学习乐园 v2.5</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+   "<b>Kids Learning Park v2.5</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -149,8 +151,8 @@ function buildCredits(scr){
   ["· 若在线朗读无声，先确认已联网；点下方「声音测试」可测内置+在线朗读。",
    "· If online narration is silent, check the internet connection; Sound Test below tests bundled + online narration."],
   ["· <span id=\"tts-status\">…</span>","· <span id=\"tts-status\">…</span>"],
-  ["· 更新：直接安装新版 APK 覆盖即可（同一签名），进度与语言选择保留。",
-   "· Updates: install the new APK over the old one (same signature); progress and language choice are kept."]
+  ["· 更新：点主页「🔄 检查更新」即可下载安装新版（系统会请你确认安装），进度与语言选择保留。不会自动检查或自动更新。",
+   "· Updates: tap 'Check for updates' on the home screen to download and install a new version (the system asks you to confirm); progress and language choice are kept. No automatic checking or updating."]
  ];
  card.innerHTML=lines.map(function(l){return LB(l[0],l[1]);}).join("<br>")+
   "<br>"+parentSummaryHtml();
@@ -201,6 +203,8 @@ function buildCredits(scr){
       [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
    }}]);
  }));
+ var updBtn2=makeBtn("🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
+ updBtn2.id="check-update-btn-parent";row.appendChild(updBtn2);
  row.appendChild(makeBtn("⬅ "+L("返回首页","Home"),"blue small",function(){goHome();}));
  scr.appendChild(row);
  updateTtsStatus();
@@ -217,6 +221,102 @@ function updateTtsStatus(){
   (st.engine?(" · "+st.engine):"")+
   L("（内置音频不受影响）"," (bundled audio unaffected)");
 }
+
+/* ============ check for updates (v2.5, button only) ============
+   No background/auto checking (user asked for a button only). Fetches
+   releases/version.json from the public GitHub repo, compares with the
+   native PackageInfo version, and on request downloads the APK via the
+   native bridge (progress %) and hands it to the system installer,
+   which always asks the user to confirm. */
+var UPDATE_JSON_URL="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/version.json";
+var UPDATE_APK_BASE="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/";
+var updateBusy=false;
+function currentAppVersion(){
+ if(nativeBridge&&nativeBridge.appVersion){
+  try{var v=JSON.parse(nativeBridge.appVersion());
+   if(v&&typeof v.versionCode==="number")return v;}catch(e){}
+ }
+ return {versionCode:0,versionName:"?"};
+}
+/* Pure compare, unit-tested: returns "latest" | "newer" | "invalid". */
+function updateState(cur,remote){
+ if(!remote||typeof remote.versionCode!=="number"||
+    !/^[A-Za-z0-9._-]+\.apk$/.test(String(remote.apkFile||"")))return "invalid";
+ return remote.versionCode>cur.versionCode?"newer":"latest";
+}
+window.__updateProgress=function(pct){
+ var t=document.getElementById("modal-text");
+ if(t)t.textContent=L("正在下载新版… ","Downloading update… ")+pct+"%";
+};
+function checkForUpdates(){
+ if(updateBusy)return;
+ sndPop();
+ var cur=currentAppVersion();
+ showModal(L("正在检查更新…（当前 v","Checking for updates… (current v")+cur.versionName+"）",
+  [{label:L("取消","Cancel"),cls:"green",fn:function(){}}]);
+ nativeFetch(UPDATE_JSON_URL).then(function(remote){
+  var state=updateState(cur,remote);
+  if(state==="invalid")throw new Error("bad version file");
+  if(state==="latest"){
+   showModal(L("✅ 已经是最新版 v","✅ You are on the latest version v")+cur.versionName,
+    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+   return;
+  }
+  var notes=L(remote.notesZh||"",remote.notesEn||"");
+  showModal(L("🎉 有新版 v","🎉 New version v")+remote.versionName+
+    L("（当前 v"," (current v")+cur.versionName+"）"+
+    (notes?"\n"+notes:"")+
+    L("\n下载后系统会请你确认安装，进度不会丢。",
+      "\nAfter downloading, the system will ask you to confirm the install. Progress is kept."),
+   [{label:L("⬇️ 下载并安装","⬇️ Download & install"),cls:"green",
+     fn:function(){downloadUpdate(remote);}},
+    {label:L("以后再说","Later"),cls:"ghost",fn:function(){}}]);
+ }).catch(function(){
+  showModal(L("😕 检查更新失败，请确认电视已联网后再试。",
+              "😕 Update check failed. Please check the TV is online and try again."),
+   [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+ });
+}
+function downloadUpdate(remote){
+ if(nativeBridge&&nativeBridge.canInstallUpdates&&
+    !nativeBridge.canInstallUpdates()){
+  showModal(L("第一次更新需要允许本应用安装新版：点「去设置」打开「允许安装未知应用」，回来再点一次检查更新。",
+              "First update needs permission: tap Settings, allow installing unknown apps for this app, then check for updates again."),
+   [{label:L("⚙️ 去设置","⚙️ Settings"),cls:"green",fn:function(){
+      if(nativeBridge.openInstallSettings)nativeBridge.openInstallSettings();}},
+    {label:L("取消","Cancel"),cls:"ghost",fn:function(){}}]);
+  return;
+ }
+ if(!nativeBridge||!nativeBridge.downloadUpdate){
+  showModal(L("😕 这个环境不能下载安装，请在电视应用里检查更新。",
+              "😕 Downloads need the TV app."),
+   [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+  return;
+ }
+ updateBusy=true;
+ showModal(L("正在下载新版… 0%","Downloading update… 0%"),
+  [{label:L("请稍等…","Please wait…"),cls:"ghost",fn:function(){}}]);
+ var id="cb"+(++cbSeq);
+ cbMap[id]=function(payload){
+  updateBusy=false;
+  var ok=false;
+  try{ok=!!JSON.parse(payload).ok;}catch(e){}
+  if(ok){
+   showModal(L("📦 下载完成，请在系统弹窗里确认安装。",
+               "📦 Downloaded. Please confirm the install in the system dialog."),
+    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+  }else{
+   showModal(L("😕 下载失败，请确认联网后再试一次。",
+               "😕 Download failed. Please check the connection and try again."),
+    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+  }
+ };
+ try{
+  nativeBridge.downloadUpdate(UPDATE_APK_BASE+remote.apkFile,
+   remote.apkSize||0,id);
+ }catch(e){cbMap[id]('{"error":"bridge"}');}
+}
+
 /* background stars + boot */
 (function(){
  var bg=$("#bg");
