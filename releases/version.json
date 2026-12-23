@@ -1,9 +1,9 @@
 {
-  "versionCode": 21,
-  "versionName": "3.0",
+  "versionCode": 22,
+  "versionName": "3.1",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.0/kids-tv-learning.apk",
-  "apkSize": 28641194,
-  "notesZh": "绘本插图逐页按句子重画（No rain 不再下雨、戒指在椅子上、虫子在杯子里）；返回键可取消检查/下载更新，取消后可重试；数学提示升级（大数加法拆十和一、找零先凑整十）。",
-  "notesEn": "Story illustrations redrawn page by page to match the text; Back now cancels update check/download and retry works; better maths hints (tens-and-ones addition, change counting via the next ten)."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.1/kids-tv-learning.apk",
+  "apkSize": 28735760,
+  "notesZh": "小修复：女王皇冠戴正、虫子在杯子里更清楚、数学提示朗读与文字一致、取消下载后立刻重试不再误报失败。",
+  "notesEn": "Small fixes: the queen's crown sits on her head, the bug is clearly in the cup, maths hint audio matches the on-screen wording, and retrying right after cancelling a download no longer shows a false failure."
 }

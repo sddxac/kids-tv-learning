@@ -392,26 +392,39 @@ function downloadUpdate(remote){
   [{label:L("取消下载","Cancel download"),cls:"ghost",
     fn:cancelUpdateDownloadFlow}],
   {onDismiss:cancelUpdateDownloadFlow});
- var id="cb"+(++cbSeq);
- cbMap[id]=function(payload){
-  if(dseq!==updateDownloadSeq)return; /* cancelled: no surprise modal */
-  updateBusy=false;
-  var ok=false;
-  try{ok=!!JSON.parse(payload).ok;}catch(e){}
-  if(ok){
-   showModal(L("📦 下载完成，请在系统弹窗里确认安装。",
-               "📦 Downloaded. Please confirm the install in the system dialog."),
-    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
-  }else{
-   showModal(L("😕 下载失败，请确认联网后再试一次。",
-               "😕 Download failed. Please check the connection and try again."),
-    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
-  }
- };
- try{
-  nativeBridge.downloadUpdate(updateApkUrl(remote),
-   remote.apkSize||0,id);
- }catch(e){cbMap[id]('{"error":"bridge"}');}
+ /* v3.1: cancel -> immediate retry can reach native while the old
+    download thread is still finishing; native then answers "download
+    already running". That is not a failure: wait and retry quietly
+    (bounded), keeping the downloading dialog up. A cancelled payload
+    never shows a modal either. */
+ var attempts=0;
+ function attemptDownload(){
+  if(dseq!==updateDownloadSeq)return; /* cancelled while waiting */
+  var id="cb"+(++cbSeq);
+  cbMap[id]=function(payload){
+   if(dseq!==updateDownloadSeq)return; /* cancelled: no surprise modal */
+   var res={};try{res=JSON.parse(payload);}catch(e){}
+   if(res.cancelled){updateBusy=false;return;}
+   if(res.error==="download already running"&&attempts<40){
+    attempts++;setTimeout(attemptDownload,500);return;
+   }
+   updateBusy=false;
+   if(res.ok){
+    showModal(L("📦 下载完成，请在系统弹窗里确认安装。",
+                "📦 Downloaded. Please confirm the install in the system dialog."),
+     [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+   }else{
+    showModal(L("😕 下载失败，请确认联网后再试一次。",
+                "😕 Download failed. Please check the connection and try again."),
+     [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
+   }
+  };
+  try{
+   nativeBridge.downloadUpdate(updateApkUrl(remote),
+    remote.apkSize||0,id);
+  }catch(e){cbMap[id]('{"error":"bridge"}');}
+ }
+ attemptDownload();
 }
 
 /* background stars + boot */

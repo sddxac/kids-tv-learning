@@ -388,13 +388,12 @@ function mathsHint(kind,q){
  if(op==="shop-change"){
   /* v3.0: count up to the next ten first, then in tens to the paid
      amount — the standard change-counting jumps, shown in the demo. */
-  var m=q.meta||{},nextTen=Math.ceil(((m.total||0)+1)/10)*10;
   return ["hint-shop-change",
-   "从价格开始，先数到下一个整十"+(m.total!=null&&nextTen<m.pay?"（"+nextTen+"p）":"")+"，再一十一十数到你付的钱",
-   "Count up from the price to the next ten"+(m.total!=null&&nextTen<m.pay?" ("+nextTen+"p)":"")+" first, then in tens to the money you paid"];}
+   "从价格开始，先数到下一个整十，再一十一十数到你付的钱",
+   "Count up from the price to the next ten first, then in tens to the money you paid"];}
  if(op==="add"&&q.meta&&typeof q.meta.a==="number"&&q.meta.a+q.meta.b>30)
   /* v3.0: larger addition decomposes into tens and ones */
-  return ["hint-tens-first",
+  return ["hint-add-tens-ones",
    "把两个数拆开：先加几个十，再加几个一",
    "Split both numbers: add the tens first, then the ones"];
  if(op==="shop-total"||kind==="shop")return ["hint-shop-total",
@@ -405,7 +404,7 @@ function mathsHint(kind,q){
   "先看几个十，再看几个一","Look at the tens first, then the ones"];
  if(kind==="clock"||kind==="clockq")return ["hint-clock-hands",
   "短针指着几，就是几点","The short hand tells the hour"];
- if(kind==="compare")return ["hint-tens-first",
+ if(kind==="compare")return ["hint-compare-tens",
   "先看十位，十位大的数更大","Look at the tens first. More tens means bigger"];
  if(kind==="num100")return ["hint-listen-tens",
   "听一听有几个十、几个一","Listen for the tens and the ones"];

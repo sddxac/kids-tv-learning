@@ -2025,8 +2025,8 @@ setTimeout(async () => {
     smallHint[0] === 'hint-count-on');
   const changeHint = w.mathsHint('shop',
     {meta:{op:'shop-change', total:37, pay:50}});
-  assert('v3.0 change hint jumps to next ten (40p) first',
-    changeHint[1].includes('整十') && changeHint[1].includes('40p') &&
+  assert('v3.0 change hint jumps to next ten first (demo shows 40p)',
+    changeHint[1].includes('整十') &&
     changeHint[2].includes('next ten'));
   const changeDemo = w.mathsDemo('shop',
     {meta:{op:'shop-change', total:37, pay:50}}, null);
@@ -2051,6 +2051,75 @@ setTimeout(async () => {
   assert('v3.0 book shelf web offline note present in source',
     booksSrc.includes('web-offline-note') &&
     booksSrc.includes('没听过的页离线时可能没声音'));
+
+  // ---- v3.1 (1): queen crown sits on her head, incl. cover ----
+  const queenSvg = w.bookScene(12, 0);
+  const artSrc31 = fs.readFileSync(www + 'art.js', 'utf8');
+  assert('v3.1 crown drawn on head (base y-168s, not floating y-196s)',
+    queenSvg.includes('data-el="crown"') &&
+    artSrc31.includes('propArt("crown",x,y-168*s') &&
+    !artSrc31.includes('y-196*s') &&
+    w.bookCoverScene(12).includes('data-el="crown"'));
+  // ---- v3.1 (2): bug IN cup — cup front occludes bug lower body ----
+  const bugCup31 = w.bookScene(8, 2);
+  assert('v3.1 bug drawn before cup so cup front covers its body',
+    bugCup31.indexOf('data-el="bug"') >= 0 &&
+    bugCup31.indexOf('data-el="bug"') < bugCup31.indexOf('data-el="cup"'));
+  // ---- v3.1 (3): every maths hint text matches its recorded clip ----
+  const hintCases = [
+    ['sub10',{meta:{op:'sub',a:9,b:4}}],
+    ['shop',{meta:{op:'shop-change',total:37,pay:50}}],
+    ['add100',{meta:{op:'add',a:34,b:25}}],
+    ['shop',{meta:{op:'shop-total',p1:20,p2:15}}],
+    ['count',{meta:{}}],['place',{meta:{}}],['clock',{meta:{}}],
+    ['compare',{meta:{}}],['num100',{meta:{}}],['coins',{meta:{}}],
+    ['shapes',{meta:{}}],['add10',{meta:{op:'add',a:7,b:5}}]];
+  let hintAudioOk = true;
+  hintCases.forEach(([k,q]) => {
+    const h = w.mathsHint(k,q), phrase = w.MATHS_PHRASES[h[0]];
+    if (!phrase || phrase[0] !== h[1] || phrase[1] !== h[2]) {
+      hintAudioOk = false; console.log('hint text/clip mismatch', k, h[0]);
+    }
+    ['zh','en'].forEach(lang => {
+      const f = audioDir + 'm-' + h[0] + '-' + lang + '.mp3';
+      if (!fs.existsSync(f) || fs.statSync(f).size <= 1000) hintAudioOk = false;
+    });
+  });
+  assert('v3.1 all maths hint texts match bundled recordings zh+en',
+    hintAudioOk);
+  assert('v3.1 large-add/compare hints use their own new clips',
+    w.mathsHint('add100',{meta:{op:'add',a:34,b:25}})[0] ===
+      'hint-add-tens-ones' &&
+    w.mathsHint('compare',{meta:{}})[0] === 'hint-compare-tens' &&
+    w.mathsHint('place',{meta:{}})[0] === 'hint-tens-first');
+  // ---- v3.1 (4): cancel -> immediate retry, no false failure ----
+  let retry31Calls = 0;
+  w.nativeBridge = {
+    appVersion: () => JSON.stringify({versionCode:21, versionName:'3.0'}),
+    canInstallUpdates: () => true,
+    fetchText: (url, id) => {},
+    cancelUpdateDownload: () => {},
+    downloadUpdate: (url, size, id) => {
+      retry31Calls++;
+      if (retry31Calls === 1)
+        setTimeout(() => w.__nativeCb(id,
+          JSON.stringify({error:'download already running'})), 10);
+      else
+        setTimeout(() => w.__nativeCb(id, JSON.stringify({ok:true})), 10);
+    }
+  };
+  w.downloadUpdate({apkFile:'kids-tv-learning.apk', apkSize:1});
+  await wait(120);
+  assert('v3.1 retry while old download finishing: no failure modal yet',
+    retry31Calls === 1 && w.updateBusy === true &&
+    !d.getElementById('modal-text').textContent.includes('失败') &&
+    !d.getElementById('modal-text').textContent.includes('failed'));
+  await wait(700);
+  assert('v3.1 quiet retry then completes with confirm dialog',
+    retry31Calls === 2 && w.updateBusy === false &&
+    d.getElementById('modal').classList.contains('show') &&
+    !d.getElementById('modal-text').textContent.includes('失败'));
+  w.closeModal();
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

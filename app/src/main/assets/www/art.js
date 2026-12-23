@@ -412,7 +412,7 @@ var BOOK_SCENES=[
 [/*8 Ned bug*/
  SC("kid",[["bun",420,320,1.3]],{pose:"hold"}),
  SC("kid",[["cup",420,368,1.35]],{pose:"hold"}),
- SC("kid",[["cup",452,374,1.55],["bug",452,282,1.05]]),
+ SC("kid",[["bug",452,296,1.05],["cup",452,374,1.55]]),
  SC("kid",[["cup",452,374,1.4]],{face:"mad"}),
  SC("kid",[["wind",330,250,1.0],["bug",500,362,1.3]],{face:"mad"}),
  SC("none",[["mum",268,376,1.35],["kid",392,376,1.15],["heart",330,150,1.0]]) ],
@@ -454,7 +454,7 @@ function sceneEl(kind,x,y,s,theme,scene){
   if(kind==="girl"){o.girl=true;o.shirt="#ef5da8";}
   if(kind==="queen"){o.girl=true;o.shirt="#c026d3";}
   inner=kidArt(x,y,s,o);
-  if(kind==="queen")inner+=propArt("crown",x,y-196*s,0.72*s);
+  if(kind==="queen")inner+='<g data-el="crown">'+propArt("crown",x,y-168*s,0.72*s)+'</g>';
  }else if(kind==="mum"||kind==="dad"){
   inner=kidArt(x,y,s,{shirt:kind==="mum"?"#ef5da8":"#4361ee",
    hair:"#3a2a1a",girl:kind==="mum",pose:"hold"});
