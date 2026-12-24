@@ -113,7 +113,13 @@
 - Original HTML/CSS/JS + single Java WebView shell.
 - Web PDF import (v3.5): PDF.js 3.11.174 by Mozilla Foundation,
   Apache License 2.0 (tools/pdfjs/, copied into docs/pdfjs/ by
-  web-build.sh; not bundled in the APK, which uses native PdfRenderer).
+  web-build.sh; not bundled in the APK).
+- Android PDF text extraction (v3.8): PdfBox-Android 2.0.27.0 by
+  Tom Roush (Android port of Apache PDFBox), Apache License 2.0
+  (libs/pdfbox-android.aar from Maven Central; classes + fontbox
+  cmap assets bundled in the APK). Page rendering still uses the
+  native PdfRenderer. Scanned/image-only PDFs have no text layer
+  to extract; the app says so and suggests recording/adding audio.
 - My Books (v3.5): parent-imported/made books and voice recordings are
   the family's own content, stored only on-device (app-private files /
   browser IndexedDB), never uploaded. Link bookmarks open the original

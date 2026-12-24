@@ -12,6 +12,9 @@ import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.Matrix;
 import android.graphics.pdf.PdfRenderer;
+import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
+import com.tom_roush.pdfbox.pdmodel.PDDocument;
+import com.tom_roush.pdfbox.text.PDFTextStripper;
 import android.media.ExifInterface;
 import android.media.MediaRecorder;
 import android.os.ParcelFileDescriptor;
@@ -1730,11 +1733,17 @@ public class MainActivity extends Activity {
 
     private JSONObject myPageJson(String bookId, File out, long size)
             throws Exception {
+        return myPageJson(bookId, out, size, "", "");
+    }
+
+    private JSONObject myPageJson(String bookId, File out, long size,
+                                  String textZh, String textEn)
+            throws Exception {
         JSONObject page = new JSONObject();
         page.put("img", "n:" + bookId + "/" + out.getName());
         page.put("imgSize", size);
-        page.put("textZh", "");
-        page.put("textEn", "");
+        page.put("textZh", textZh == null ? "" : textZh);
+        page.put("textEn", textEn == null ? "" : textEn);
         page.put("audio", "");
         page.put("audioSize", 0);
         return page;
@@ -1747,9 +1756,87 @@ public class MainActivity extends Activity {
         return n.length() > 80 ? n.substring(0, 80) : n;
     }
 
-    // Native PDF import is image-only (PdfRenderer has no text API);
-    // parents can add text / record narration in the editor. The web
-    // import extracts text via PDF.js.
+    // Native PDF import (v3.8): PdfRenderer renders pages (white
+    // margins auto-trimmed) and PdfBox-Android extracts the text
+    // layer per page for TTS narration. Scanned/image-only PDFs
+    // have no text layer: pages import with empty text and the UI
+    // explains + suggests recording/adding audio.
+    private List<String[]> extractPdfTexts(Uri uri, int count) {
+        List<String[]> out = new ArrayList<>();
+        for (int i = 0; i < count; i++) out.add(new String[]{"", ""});
+        InputStream in = null;
+        PDDocument doc = null;
+        try {
+            PDFBoxResourceLoader.init(getApplicationContext());
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) return out;
+            doc = PDDocument.load(in);
+            PDFTextStripper stripper = new PDFTextStripper();
+            stripper.setSortByPosition(true);
+            for (int i = 0; i < count; i++) {
+                stripper.setStartPage(i + 1);
+                stripper.setEndPage(i + 1);
+                String text = stripper.getText(doc);
+                text = text == null ? "" : text
+                        .replaceAll("\\s+", " ").trim();
+                if (text.length() > 2000) text = text.substring(0, 2000);
+                if (text.length() < 2) continue;
+                int cjk = 0, letters = 0;
+                for (int k = 0; k < text.length(); k++) {
+                    char ch = text.charAt(k);
+                    if (ch >= 0x4E00 && ch <= 0x9FFF) cjk++;
+                    if (Character.isLetter(ch)) letters++;
+                }
+                if (letters > 0 && cjk * 2 > letters)
+                    out.set(i, new String[]{text, ""});
+                else
+                    out.set(i, new String[]{"", text});
+            }
+        } catch (Exception ignored) {
+            // Encrypted/damaged text layer: image import still works.
+        } finally {
+            try { if (doc != null) doc.close(); } catch (Exception ignored) {}
+            try { if (in != null) in.close(); } catch (Exception ignored) {}
+        }
+        return out;
+    }
+
+    // Crop near-white borders (scanned book pages have big margins
+    // that make the text tiny on TV); keep a small pad. Returns the
+    // original bitmap when nothing meaningful can be trimmed.
+    private Bitmap trimWhiteMargins(Bitmap bitmap) {
+        try {
+            int w = bitmap.getWidth(), h = bitmap.getHeight();
+            int step = Math.max(1, Math.min(w, h) / 400);
+            int top = h, bottom = -1, left = w, right = -1;
+            for (int y = 0; y < h; y += step) {
+                for (int x = 0; x < w; x += step) {
+                    int px = bitmap.getPixel(x, y);
+                    if (Color.red(px) < 242 || Color.green(px) < 242
+                            || Color.blue(px) < 242) {
+                        if (y < top) top = y;
+                        if (y > bottom) bottom = y;
+                        if (x < left) left = x;
+                        if (x > right) right = x;
+                    }
+                }
+            }
+            if (bottom < 0) return bitmap;
+            int pad = 12;
+            left = Math.max(0, left - pad);
+            top = Math.max(0, top - pad);
+            right = Math.min(w - 1, right + pad);
+            bottom = Math.min(h - 1, bottom + pad);
+            int cw = right - left + 1, ch = bottom - top + 1;
+            if (cw >= w * 0.97 && ch >= h * 0.97) return bitmap;
+            if (cw < w * 0.25 || ch < h * 0.25) return bitmap;
+            Bitmap cropped = Bitmap.createBitmap(bitmap, left, top, cw, ch);
+            if (cropped != bitmap) bitmap.recycle();
+            return cropped;
+        } catch (Exception ignored) {
+            return bitmap;
+        }
+    }
     private long renderPdfPages(Uri uri, File dir, String bookId,
                                 JSONArray pages) throws Exception {
         ParcelFileDescriptor fd = getContentResolver()
@@ -1764,10 +1851,11 @@ public class MainActivity extends Activity {
             if (count > MY_MAX_PAGES) {
                 throw new IOException("too many pages");
             }
+            List<String[]> texts = extractPdfTexts(uri, count);
             for (int i = 0; i < count; i++) {
                 PdfRenderer.Page page = renderer.openPage(i);
                 try {
-                    int width = 1280;
+                    int width = 1600;
                     int height = Math.max(1, (int) Math.round(
                             (double) page.getHeight() * width
                                     / Math.max(1, page.getWidth())));
@@ -1781,6 +1869,7 @@ public class MainActivity extends Activity {
                     bitmap.eraseColor(Color.WHITE);
                     page.render(bitmap, null, null,
                             PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    bitmap = trimWhiteMargins(bitmap);
                     File out = new File(dir, "page-" + (i + 1) + ".jpg");
                     long size = saveJpeg(bitmap, out);
                     bitmap.recycle();
@@ -1788,7 +1877,9 @@ public class MainActivity extends Activity {
                     if (total > MY_MAX_BOOK_BYTES) {
                         throw new IOException("book too large");
                     }
-                    pages.put(myPageJson(bookId, out, size));
+                    String[] tx = i < texts.size()
+                            ? texts.get(i) : new String[]{"", ""};
+                    pages.put(myPageJson(bookId, out, size, tx[0], tx[1]));
                 } finally {
                     page.close();
                 }
@@ -1832,6 +1923,7 @@ public class MainActivity extends Activity {
             if (scaled != bitmap) bitmap.recycle();
             bitmap = scaled;
         }
+        bitmap = trimWhiteMargins(bitmap);
         long size = saveJpeg(bitmap, out);
         bitmap.recycle();
         return size;

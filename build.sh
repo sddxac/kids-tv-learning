@@ -14,26 +14,32 @@ OUT="$PWD/build"
 rm -rf "$OUT"
 mkdir -p "$OUT/gen" "$OUT/classes" "$OUT/dex"
 
+echo "== stage assets + PdfBox-Android (v3.8, Apache-2.0) =="
+mkdir -p "$OUT/assets" "$OUT/pdfbox"
+cp -R "$APP/assets/." "$OUT/assets/"
+(cd "$OUT/pdfbox" && unzip -oq "$OLDPWD/libs/pdfbox-android.aar")
+cp -R "$OUT/pdfbox/assets/." "$OUT/assets/"
 echo "== aapt2 compile =="
 "$BT/aapt2" compile --dir "$APP/res" -o "$OUT/res.zip"
 echo "== aapt2 link =="
 "$BT/aapt2" link -o "$OUT/app-unsigned.apk" \
   -I "$ANDROID_JAR" \
   --manifest "$APP/AndroidManifest.xml" \
-  -A "$APP/assets" \
+  -A "$OUT/assets" \
   --java "$OUT/gen" \
   "$OUT/res.zip"
 
 echo "== javac =="
 find "$APP/java" -name "*.java" > "$OUT/sources.txt"
 javac -encoding UTF-8 -source 8 -target 8 -bootclasspath "$ANDROID_JAR" \
+  -cp "$OUT/pdfbox/classes.jar" \
   -d "$OUT/classes" @"$OUT/sources.txt" 2>/dev/null || \
-javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR" \
+javac -encoding UTF-8 --release 8 -cp "$ANDROID_JAR:$OUT/pdfbox/classes.jar" \
   -d "$OUT/classes" @"$OUT/sources.txt"
 
 echo "== d8 =="
 "$BT/d8" --lib "$ANDROID_JAR" --min-api 24 --output "$OUT/dex" \
-  $(find "$OUT/classes" -name "*.class")
+  "$OUT/pdfbox/classes.jar" $(find "$OUT/classes" -name "*.class")
 
 echo "== package dex =="
 cd "$OUT/dex" && zip -q "$OUT/app-unsigned.apk" classes.dex && cd "$OLDPWD"
@@ -52,10 +58,10 @@ fi
 echo "== apksigner sign =="
 "$BT/apksigner" sign --ks "$PWD/kids-tv.keystore" --ks-pass "pass:$KEYSTORE_PASS" \
   --key-pass "pass:$KEYSTORE_PASS" --ks-key-alias kidstv \
-  --out "$OUT/kids-tv-learning-v3.7.apk" "$OUT/app-aligned.apk"
+  --out "$OUT/kids-tv-learning-v3.8.apk" "$OUT/app-aligned.apk"
 
 echo "== verify =="
-"$BT/apksigner" verify --verbose "$OUT/kids-tv-learning-v3.7.apk"
-"$BT/aapt2" dump badging "$OUT/kids-tv-learning-v3.7.apk" | head -30
-ls -lh "$OUT/kids-tv-learning-v3.7.apk"
+"$BT/apksigner" verify --verbose "$OUT/kids-tv-learning-v3.8.apk"
+"$BT/aapt2" dump badging "$OUT/kids-tv-learning-v3.8.apk" | head -30
+ls -lh "$OUT/kids-tv-learning-v3.8.apk"
 echo "BUILD_OK"

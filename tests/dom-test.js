@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 28/3.7',
+  assert('v3.3 android localized label + version 29/3.8',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="28"') &&
-    man33.includes('android:versionName="3.7"') &&
+    man33.includes('android:versionCode="29"') &&
+    man33.includes('android:versionName="3.8"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2573,6 +2573,75 @@ setTimeout(async () => {
     d.body.textContent.includes('全部掌握'));
   w.progress.played = savedPlayed37; w.saveProgress();
   w.store.set('ktv-plan-config', null); w.store.set('ktv-plan-day', null);
+  w.closeModal(); w.goHome();
+
+  // ---- v3.8: PDF text/title/zoom/delete ----
+  assert('v3.8 cleanMyTitle strips hash suffix + underscores',
+    w.cleanMyTitle('Can_I_Play_Too_________58fee3946a6a6931f10377e8.5ca11b6900000000170209af.1eb2cd650236a89_1_afom.pdf')
+      .indexOf('58fee') < 0 &&
+    w.cleanMyTitle('Can_I_Play_Too.pdf') === 'Can I Play Too');
+  assert('v3.8 display title truncates with ellipsis',
+    w.myDisplayTitle('x'.repeat(60), 34).endsWith('…') &&
+    w.myDisplayTitle('Short', 34) === 'Short');
+  assert('v3.8 import note: text vs scanned',
+    w.myImportNote({pages: [{textEn: 'Hello'}]}).length > 0 &&
+    w.myBookHasText({pages: [{textEn: 'Hello'}]}) &&
+    !w.myBookHasText({pages: [{textEn: '', textZh: ''}]}));
+  // seed a my-book + link, fav + continue pointing at it
+  const delBook = {id: 'del38', title: 'Delete Me Please This Is A Very Long Title For Truncation Test',
+    kind: 'import', created: Date.now(),
+    pages: [{img: 'n:del38/page-1.jpg', imgSize: 100, textEn: 'I can play.', textZh: '',
+             audio: '', audioSize: 0}]};
+  w.saveMyBooks(w.myBooks().concat([delBook]));
+  const delLink38 = w.addMyLink('Del Link', 'https://example.com/books');
+  w.toggleFavouriteBook('my:del38');
+  w.rememberBookPosition('my:del38', 0);
+  w.go('books', w.buildBooksMenu);
+  assert('v3.8 shelf card has visible delete button',
+    !!d.querySelector('.my-shelf-delete[data-book-id="del38"]') &&
+    !!d.querySelector('.my-shelf-delete[data-link-id]'));
+  // shelf delete -> parent gate first
+  d.querySelector('.my-shelf-delete[data-book-id="del38"]').click();
+  assert('v3.8 shelf delete asks parent gate first',
+    d.getElementById('modal').classList.contains('show') &&
+    d.body.textContent.includes('家长验证'));
+  w.closeModal();
+  // reader: zoom toggle + delete button + truncated header
+  w.showScreen('reader-my', s => w.buildMyReader(s, 'del38', 0));
+  assert('v3.8 reader header title truncated',
+    d.querySelector('h1.title').textContent.includes('…'));
+  assert('v3.8 reader has zoom wrap + delete button',
+    !!d.getElementById('my-zoom-wrap') &&
+    !!d.getElementById('my-reader-delete-btn'));
+  const zoomImg = d.getElementById('reader-img');
+  zoomImg.style.display = '';
+  d.getElementById('my-zoom-wrap').click();
+  assert('v3.8 tap page toggles zoom transform',
+    d.getElementById('my-zoom-wrap').classList.contains('zoomed'));
+  d.getElementById('my-zoom-wrap').click();
+  assert('v3.8 tap again unzooms',
+    !d.getElementById('my-zoom-wrap').classList.contains('zoomed'));
+  // deleteMyBook cleans fav/continue/positions
+  await w.deleteMyBook('del38');
+  const st38 = w.bookState();
+  assert('v3.8 delete removes book + fav + continue + position',
+    !w.myBookById('del38') &&
+    st38.favs.indexOf('my:del38') < 0 &&
+    !('my:del38' in st38.positions) &&
+    (!st38.last || st38.last.key !== 'my:del38'));
+  // manage page: visible pink delete buttons for books + links, confirm
+  w.go('my-manage', w.buildMyManage);
+  const linkDelBtn = d.querySelector('.my-manage-link-delete[data-link-id="' + delLink38.id + '"]');
+  assert('v3.8 manage link delete visible', !!linkDelBtn);
+  linkDelBtn.click();
+  assert('v3.8 manage link delete asks confirm',
+    d.getElementById('modal').classList.contains('show'));
+  const confirmBtn = [...d.querySelectorAll('#modal-btns .btn')]
+    .find(b => b.textContent.includes('确定删除') ||
+               b.textContent.includes('Delete'));
+  confirmBtn.click();
+  assert('v3.8 link deleted after confirm',
+    !w.myLinks().some(x => x.title === 'Del Link'));
   w.closeModal(); w.goHome();
 
   const realErrors = errors.filter(e =>

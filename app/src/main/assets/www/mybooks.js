@@ -22,6 +22,50 @@ function myBookById(id){
  return null;
 }
 function myBookKey(id){return "my:"+id;}
+/* v3.8 title cleanup: imported filenames often carry hash suffixes
+   ("Can_I_Play_Too___58fee3946a...170209af.pdf"). Strip extension,
+   underscores, hex/hash tokens and trailing id numbers so the shelf
+   and reader show a clean title. Full title stays editable. */
+function cleanMyTitle(name){
+ var s=String(name||"").trim();
+ s=s.replace(/\.[A-Za-z0-9]{2,5}$/,"");
+ s=s.replace(/[_]+/g," ").replace(/\s+/g," ");
+ var tokens=[];
+ var parts=s.split(" ");
+ for(var i=0;i<parts.length;i++){
+  var tok=parts[i];if(!tok)continue;
+  var bare=tok.replace(/^[（(\[【]+|[）)\]】]+$/g,"");
+  /* hash/id token: drop it and everything after (download suffix) */
+  if(/[0-9a-fA-F]{12,}/.test(bare))break;
+  if(/^[A-Za-z0-9]{16,}$/.test(bare)&&/\d/.test(bare)&&
+     /[A-Za-z]/.test(bare))break;
+  if(/^\d{6,}$/.test(bare))continue;
+  tokens.push(tok);
+ }
+ s=tokens.join(" ").replace(/\s+/g," ")
+   .replace(/[\s\-–—·.]+$/,"").trim();
+ if(s.length>60)s=s.slice(0,60).trim();
+ return s;
+}
+function myDisplayTitle(title,max){
+ var s=String(title||"");
+ max=max||34;
+ return s.length>max?s.slice(0,max-1)+"…":s;
+}
+function myBookHasText(book){
+ return !!book&&(book.pages||[]).some(function(pg){
+  return (pg.textEn&&pg.textEn.trim())||(pg.textZh&&pg.textZh.trim());
+ });
+}
+/* Friendly note when an imported book has no readable text
+   (scanned/image-only PDF): say so + how to get narration. */
+function myImportNote(book){
+ if(myBookHasText(book))
+  return L("已提取到文字，阅读时应用会朗读。",
+           "Text extracted — the app will read it aloud.");
+ return L("这本没有文字层（扫描版 PDF），应用读不了文字。可以录音、加整本音频，或在家长区编辑里补文字。",
+          "No text layer found (scanned PDF), so the app cannot read it aloud. Record narration, add book audio, or type text in the parent editor.");
+}
 function myNewId(){
  return "b"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
 }
@@ -180,6 +224,17 @@ function myResolveRef(ref){
 function deleteMyBook(id){
  var book=myBookById(id);
  saveMyBooks(myBooks().filter(function(b){return b.id!==id;}));
+ /* v3.8: also drop favourite / continue / position entries so a
+    deleted book never lingers on the shelf or home screen. */
+ try{
+  var key=myBookKey(id),st=bookState();
+  st.favs=st.favs.filter(function(k){return k!==key;});
+  delete st.positions[key];delete st.online[key];
+  if(st.last&&st.last.key===key)st.last=null;
+  saveBookState(st);
+ }catch(e){}
+ if(myBookAudio&&myBookAudio.bookId===id)stopMyBookAudio();
+ stopMyAudio();
  if(!book)return Promise.resolve();
  if(nativeBridge&&nativeBridge.deleteMyBook){
   try{nativeBridge.deleteMyBook(id);}catch(e){}
@@ -191,6 +246,50 @@ function deleteMyBook(id){
   jobs.push(myDeleteRef(p.img));jobs.push(myDeleteRef(p.audio));
  });
  return Promise.all(jobs);
+}
+
+/* v3.8 easy delete: confirm dialog everywhere; from child areas
+   (shelf card / reader) a parent gate comes first. Frees storage
+   via deleteMyBook (native dir / IndexedDB blobs). */
+function confirmDeleteMyBook(book,after,needGate){
+ var ask=function(){
+  showModal("🗑️ "+L("确定删除《","Delete “")+
+   myDisplayTitle(book.title,40)+L("》吗？","”?")+"\n"+
+   L("这本书和它的录音/音频会从本机删掉，释放 "+
+     myFmtSize(myBookSize(book))+"。删掉不能恢复。",
+     "This book and its recordings/audio will be removed from this device, freeing "+
+     myFmtSize(myBookSize(book))+". This cannot be undone."),
+   [{label:L("取消","Cancel"),cls:"green",fn:function(){}},
+    {label:L("确定删除","Delete"),cls:"pink",fn:function(){
+      deleteMyBook(book.id).then(function(){
+       showToast(L("已删除，空间释放啦","Deleted — storage freed"),3500);
+       if(after)after();
+      });
+    }}]);
+ };
+ if(needGate)parentGateCheck(ask);else ask();
+}
+function confirmDeleteMyLink(item,after,needGate){
+ var ask=function(){
+  showModal("🗑️ "+L("确定删除链接《","Delete link “")+
+   myDisplayTitle(item.title,40)+L("》吗？","”?"),
+   [{label:L("取消","Cancel"),cls:"green",fn:function(){}},
+    {label:L("确定删除","Delete"),cls:"pink",fn:function(){
+      deleteMyLink(item.id);
+      showToast(L("链接已删除","Link deleted"),3000);
+      if(after)after();
+    }}]);
+ };
+ if(needGate)parentGateCheck(ask);else ask();
+}
+function myDeleteBtn(label,onClick){
+ var b=el("button","focusable my-delete-btn",label||"🗑️");
+ b.setAttribute("aria-label",L("删除","Delete"));
+ b.addEventListener("click",function(ev){
+  if(ev&&ev.stopPropagation)ev.stopPropagation();
+  sndPop();onClick();
+ });
+ return b;
 }
 
 /* ---- native bridge callback helper ---- */
@@ -237,6 +336,36 @@ function myPickFiles(accept,multiple){
   input.click();
  });
 }
+/* v3.8: crop near-white borders on a canvas (scanned pages) so
+   the picture/text fills the reader instead of sitting tiny in
+   white margins. Returns a new canvas, or the original. */
+function myTrimCanvas(canvas){
+ try{
+  var w=canvas.width,h=canvas.height;
+  var ctx=canvas.getContext("2d");
+  var data=ctx.getImageData(0,0,w,h).data;
+  var step=Math.max(1,Math.floor(Math.min(w,h)/400));
+  var top=h,bottom=-1,left=w,right=-1;
+  for(var y=0;y<h;y+=step)for(var x=0;x<w;x+=step){
+   var i=(y*w+x)*4;
+   if(data[i]<242||data[i+1]<242||data[i+2]<242){
+    if(y<top)top=y;if(y>bottom)bottom=y;
+    if(x<left)left=x;if(x>right)right=x;
+   }
+  }
+  if(bottom<0)return canvas;
+  var pad=12;
+  left=Math.max(0,left-pad);top=Math.max(0,top-pad);
+  right=Math.min(w-1,right+pad);bottom=Math.min(h-1,bottom+pad);
+  var cw=right-left+1,ch=bottom-top+1;
+  if(cw>=w*0.97&&ch>=h*0.97)return canvas;
+  if(cw<w*0.25||ch<h*0.25)return canvas;
+  var out=document.createElement("canvas");
+  out.width=cw;out.height=ch;
+  out.getContext("2d").drawImage(canvas,left,top,cw,ch,0,0,cw,ch);
+  return out;
+ }catch(e){return canvas;}
+}
 function myImageFileToBlob(file){
  return new Promise(function(resolve,reject){
   var url=URL.createObjectURL(file);
@@ -250,6 +379,7 @@ function myImageFileToBlob(file){
     var ctx=canvas.getContext("2d");
     ctx.fillStyle="#fff";ctx.fillRect(0,0,canvas.width,canvas.height);
     ctx.drawImage(img,0,0,canvas.width,canvas.height);
+    canvas=myTrimCanvas(canvas);
     URL.revokeObjectURL(url);
     if(canvas.toBlob)
      canvas.toBlob(function(b){
@@ -305,6 +435,7 @@ function myWebImportPdf(file){
      .then(function(tc){
       var text=(tc.items||[]).map(function(it){return it.str;})
        .join(" ").replace(/\s+/g," ").trim().slice(0,2000);
+      canvas=myTrimCanvas(canvas);
       return new Promise(function(resolve,reject){
        canvas.toBlob(function(blob){
         if(!blob){reject(new Error("pdf render failed"));return;}
@@ -342,7 +473,7 @@ function myWebImportFiles(files){
  images.sort(function(a,b){
   return a.name.localeCompare(b.name,undefined,{numeric:true});
  });
- var title=(pdfs[0]||images[0]).name.replace(/\.[^.]+$/,"").slice(0,80);
+ var title=cleanMyTitle((pdfs[0]||images[0]).name);
  var pagesPromise;
  if(pdfs.length){
   pagesPromise=myWebImportPdf(pdfs[0]);
@@ -411,11 +542,13 @@ function startMyImportPick(after){
  promise.then(function(book){
   if(!book||book.cancelled)return;
   if(!book.pages||!book.pages.length)throw new Error("unsupported file");
+  book.title=cleanMyTitle(book.title)||L("我的绘本","My Book");
   book.created=book.created||Date.now();
   book.size=myBookSize(book);
   var all=myBooks();all.push(book);saveMyBooks(all);
   showModal("📚 "+L("导入成功！","Imported!")+"\n《"+book.title+"》· "+
    book.pages.length+" "+L("页","pages")+" · "+myFmtSize(book.size)+"\n"+
+   myImportNote(book)+"\n"+
    L("在绘本页的「我的绘本」里就能读。家长区可以改书名、加文字、录音，或添加整本音频（mp3 等）。",
      "Find it under My Books. In the parent area you can rename it, add text, record narration, or attach a whole-book audio file (mp3 etc.)."),
    [{label:L("现在就读","Read now"),cls:"green",fn:function(){
@@ -589,18 +722,65 @@ function buildMyReader(scr,bookId,page){
  }
  page=Math.max(0,Math.min(page||0,book.pages.length-1));
  rememberBookPosition(myBookKey(bookId),page);
- topBar(scr,"📖 "+book.title);
+ topBar(scr,"📖 "+myDisplayTitle(book.title,34));
  var p=book.pages[page];
+ var hasText=!!(p.textEn||p.textZh);
  var wrap=el("div","row grow");
  wrap.style.alignItems="center";wrap.style.justifyContent="center";
- wrap.style.gap="3vw";
+ wrap.style.gap="2vw";
  var left=el("div","center");
- var img=el("img","");img.id="reader-img";img.alt="";
+ /* v3.8: page image fills the reader (trimmed at import); tap/OK
+    toggles zoom, arrows/drag pan while zoomed. */
+ var zoomWrap=el("button","focusable my-zoom-wrap");
+ zoomWrap.id="my-zoom-wrap";
+ zoomWrap.setAttribute("aria-label",
+  L("放大/缩小页面","Zoom page in/out"));
+ var img=el("img","my-page-img"+(hasText?"":" my-page-img-big"));
+ img.id="reader-img";img.alt="";
  img.style.display=p.img?"":"none";
- left.appendChild(img);
+ zoomWrap.appendChild(img);
+ zoomWrap.appendChild(el("div","my-zoom-hint",
+  "🔍 "+L("点图放大","Tap to zoom")));
+ var zoomed=false,panX=0,panY=0;
+ function applyZoom(){
+  img.style.transform=zoomed?
+   "scale(1.9) translate("+panX+"px,"+panY+"px)":"";
+  zoomWrap.classList.toggle("zoomed",zoomed);
+ }
+ zoomWrap.addEventListener("click",function(){
+  if(!p.img)return;
+  zoomed=!zoomed;panX=0;panY=0;applyZoom();sndPop();
+ });
+ zoomWrap.addEventListener("keydown",function(ev){
+  if(!zoomed)return;
+  var k=ev.key,step=36;
+  if(k==="ArrowLeft")panX+=step;
+  else if(k==="ArrowRight")panX-=step;
+  else if(k==="ArrowUp")panY+=step;
+  else if(k==="ArrowDown")panY-=step;
+  else return;
+  panX=Math.max(-260,Math.min(260,panX));
+  panY=Math.max(-200,Math.min(200,panY));
+  applyZoom();
+  ev.preventDefault();ev.stopPropagation();
+ },true);
+ var dragFrom=null;
+ zoomWrap.addEventListener("pointerdown",function(ev){
+  if(zoomed)dragFrom={x:ev.clientX,y:ev.clientY,px:panX,py:panY};
+ });
+ zoomWrap.addEventListener("pointermove",function(ev){
+  if(!dragFrom)return;
+  panX=Math.max(-260,Math.min(260,
+   dragFrom.px+(ev.clientX-dragFrom.x)/1.9));
+  panY=Math.max(-200,Math.min(200,
+   dragFrom.py+(ev.clientY-dragFrom.y)/1.9));
+  applyZoom();
+ });
+ zoomWrap.addEventListener("pointerup",function(){dragFrom=null;});
+ left.appendChild(zoomWrap);
  if(!p.img)left.appendChild(el("div","page-emoji","📕"));
  wrap.appendChild(left);
- var right=el("div","");right.style.maxWidth="42vw";
+ var right=el("div","");right.style.maxWidth=hasText?"38vw":"24vw";
  var mode=langMode();
  if(mode!=="zh"&&p.textEn){
   var enLine=el("div","");enLine.id="reader-text";
@@ -661,9 +841,10 @@ function buildMyReader(scr,bookId,page){
    }
    armAutoTurn(myPageNarration(p,book,page,advance),advance);}
  }));
- if(book.audio&&book.audio.ref){
+ {
   var audioRow=el("div","row");audioRow.style.justifyContent="center";
   audioRow.style.marginTop="1vh";
+  if(book.audio&&book.audio.ref){
   var audioBtn=makeBtn((myBookAudioPlaying(bookId)?"⏸️ ":"▶️ ")+
    L("整本音频","Book audio")+
    (book.audio.name?" · "+book.audio.name:""),"purple small",
@@ -675,6 +856,17 @@ function buildMyReader(scr,bookId,page){
    });
   audioBtn.id="my-book-audio-btn";
   audioRow.appendChild(audioBtn);
+  }
+  var delBtn=makeBtn("🗑️ "+L("删除这本书","Delete this book"),
+   "ghost small",function(){
+    cancelAutoTurn();stopMyAudio();stopMyBookAudio();
+    confirmDeleteMyBook(book,function(){
+     goBack();
+     showScreen("books",buildBooksMenu);
+    },true);
+   });
+  delBtn.id="my-reader-delete-btn";
+  audioRow.appendChild(delBtn);
   scr.appendChild(audioRow);
  }
  var autoToken=++readerAutoToken;
@@ -717,7 +909,7 @@ function myShelfSection(scr){
   var wrapCard=el("div","");wrapCard.style.position="relative";
   var btn=el("button","book-card focusable my-book-card");
   btn.innerHTML='<div style="font-size:4.6vw;line-height:1.2">📕</div>'+
-   '<div class="bt">'+esc(book.title)+'</div>'+
+   '<div class="bt">'+esc(myDisplayTitle(book.title,40))+'</div>'+
    '<div class="bp">'+book.pages.length+" "+L("页","pages")+" · "+
    myFmtSize(myBookSize(book))+"</div>";
   var cover=book.pages[0]&&book.pages[0].img;
@@ -732,7 +924,26 @@ function myShelfSection(scr){
    }
    im.src=url;
   });
+  var longPressTimer=null,longPressed=false;
+  btn.addEventListener("pointerdown",function(){
+   longPressed=false;
+   longPressTimer=setTimeout(function(){
+    longPressed=true;
+    confirmDeleteMyBook(book,function(){
+     showScreen("books",buildBooksMenu);},true);
+   },750);
+  });
+  ["pointerup","pointerleave","pointercancel"].forEach(function(evName){
+   btn.addEventListener(evName,function(){
+    if(longPressTimer)clearTimeout(longPressTimer);});
+  });
+  btn.addEventListener("contextmenu",function(ev){
+   ev.preventDefault();
+   confirmDeleteMyBook(book,function(){
+    showScreen("books",buildBooksMenu);},true);
+  });
   btn.addEventListener("click",function(){
+   if(longPressed){longPressed=false;return;}
    sndPop();
    var start=Math.min(rememberedPage(myBookKey(book.id)),
     book.pages.length-1);
@@ -740,15 +951,31 @@ function myShelfSection(scr){
   });
   wrapCard.appendChild(btn);
   wrapCard.appendChild(favHeartBtn(myBookKey(book.id)));
+  var shelfDel=myDeleteBtn("🗑️",function(){
+   confirmDeleteMyBook(book,function(){
+    showScreen("books",buildBooksMenu);},true);
+  });
+  shelfDel.classList.add("my-shelf-delete");
+  shelfDel.dataset.bookId=book.id;
+  wrapCard.appendChild(shelfDel);
   grid.appendChild(wrapCard);
  });
  links.forEach(function(item){
+  var wrapCard=el("div","");wrapCard.style.position="relative";
   var btn=el("button","book-card focusable my-link-card");
   btn.innerHTML='<div style="font-size:4.6vw;line-height:1.2">🔗</div>'+
-   '<div class="bt">'+esc(item.title)+'</div>'+
+   '<div class="bt">'+esc(myDisplayTitle(item.title,40))+'</div>'+
    '<div class="bp">'+L("打开原网站 ↗","Open website ↗")+"</div>";
   btn.addEventListener("click",function(){sndPop();openMyLink(item);});
-  grid.appendChild(btn);
+  wrapCard.appendChild(btn);
+  var linkDel=myDeleteBtn("🗑️",function(){
+   confirmDeleteMyLink(item,function(){
+    showScreen("books",buildBooksMenu);},true);
+  });
+  linkDel.classList.add("my-shelf-delete");
+  linkDel.dataset.linkId=item.id;
+  wrapCard.appendChild(linkDel);
+  grid.appendChild(wrapCard);
  });
  scr.appendChild(grid);
 }
@@ -1394,7 +1621,7 @@ function buildMyManage(scr){
  books.forEach(function(book){
   var row=el("div","row");row.style.alignItems="center";
   row.style.marginBottom="1vh";
-  row.appendChild(el("div","badge","📕 "+esc(book.title)+" · "+
+  row.appendChild(el("div","badge","📕 "+esc(myDisplayTitle(book.title,40))+" · "+
    book.pages.length+" "+L("页","pages")+" · "+
    myFmtSize(myBookSize(book))));
   row.appendChild(makeBtn("📖 "+L("读","Read"),"green small",
@@ -1425,17 +1652,14 @@ function buildMyManage(scr){
     }).catch(function(err){
      showToast(myImportErrorText(err),6000);});
    }));
-  row.appendChild(makeBtn("🗑️ "+L("删除","Delete"),"ghost small",
+  var manageDel=makeBtn("🗑️ "+L("删除","Delete"),"pink small",
    function(){
-    showModal(L("确定删除《","Delete “")+book.title+L("》吗？文件会从本机删掉。",
-     "”? Its files will be removed from this device."),
-     [{label:L("取消","Cancel"),cls:"green",fn:function(){}},
-      {label:L("确定删除","Delete"),cls:"pink",fn:function(){
-        deleteMyBook(book.id).then(function(){
-         showScreen("my-manage",buildMyManage);
-        });
-      }}]);
-   }));
+    confirmDeleteMyBook(book,function(){
+     showScreen("my-manage",buildMyManage);},false);
+   });
+  manageDel.classList.add("my-manage-delete");
+  manageDel.dataset.bookId=book.id;
+  row.appendChild(manageDel);
   body.appendChild(row);
  });
  body.appendChild(el("div","badge","🔗 "+L("我的链接","My Links")));
@@ -1478,11 +1702,14 @@ function buildMyManage(scr){
     addLinkBtn.textContent="💾 "+L("保存链接","Save link");
     setFocus(linkTitle);
    }));
-  row.appendChild(makeBtn("🗑️ "+L("删除","Delete"),"ghost small",
+  var manageLinkDel=makeBtn("🗑️ "+L("删除","Delete"),"pink small",
    function(){
-    deleteMyLink(item.id);
-    showScreen("my-manage",buildMyManage);
-   }));
+    confirmDeleteMyLink(item,function(){
+     showScreen("my-manage",buildMyManage);},false);
+   });
+  manageLinkDel.classList.add("my-manage-link-delete");
+  manageLinkDel.dataset.linkId=item.id;
+  row.appendChild(manageLinkDel);
   body.appendChild(row);
  });
 }

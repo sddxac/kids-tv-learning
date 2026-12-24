@@ -107,6 +107,15 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.2vh 0 .8vh;text-shadow:0 .3v
 .book-card .bt{font-size:1.15vw;font-weight:bold;line-height:1.3;height:6.4vh;overflow:hidden;margin-top:.6vh}
 .book-card .bp{font-size:.95vw;color:#667}
 #reader-img{max-height:62vh;max-width:52vw;border-radius:1.6vw;box-shadow:0 1.2vh 3vh rgba(0,0,0,.4);background:#fff}
+/* v3.8 My Books reader: page fills the screen, tap/OK zoom + pan;
+   shelf delete buttons (parent-gated) top-left of cards. */
+.my-zoom-wrap{position:relative;background:none;border:none;padding:0;cursor:pointer;overflow:hidden;border-radius:1.6vw;max-width:62vw}
+.my-zoom-wrap .my-page-img{max-height:66vh;max-width:60vw;width:auto;height:auto;display:block;transition:transform .25s}
+.my-zoom-wrap .my-page-img-big{max-height:68vh;max-width:74vw}
+.my-zoom-wrap.zoomed .my-page-img{cursor:grab}
+.my-zoom-hint{position:absolute;right:.7vw;bottom:.8vh;background:rgba(20,24,60,.72);color:#fff;font-size:1vw;padding:.35vh .8vw;border-radius:2vw;pointer-events:none}
+.my-delete-btn{position:absolute;top:.6vh;left:.6vw;z-index:3;background:rgba(255,255,255,.92);border:none;border-radius:50%;font-size:1.7vw;width:3.4vw;height:3.4vw;line-height:1;cursor:pointer}
+.title{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:62vw}
 #reader-text{font-size:2.3vw;line-height:1.55;font-weight:bold}
 .page-emoji{font-size:11vw;line-height:1.2;animation:bob 3.4s ease-in-out infinite}
 .book-scene{width:min(42vw,58vh);max-width:88vw;height:auto;border:.45vw solid #fff3d6;border-radius:2vw .9vw 2.1vw 1vw/1vw 2.1vw .9vw 2vw;box-shadow:0 1.4vh 3.4vh rgba(0,0,0,.42);background:#fff8e1}
