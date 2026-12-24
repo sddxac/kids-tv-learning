@@ -130,6 +130,11 @@ public class MainActivity extends Activity {
     // still in use) instead of running two ML Kit tasks at once on a
     // low-memory TV box. The JS cancel itself stays immediate.
     private final Object ocrLock = new Object();
+    // v4.6 save-online-book: generation token; cancel bumps it, the
+    // download loop checks between chunks and cleans its temp dir.
+    private final AtomicInteger saveGen = new AtomicInteger(0);
+    private final AtomicBoolean saveInFlight = new AtomicBoolean(false);
+    private final AtomicInteger saveActiveGen = new AtomicInteger(-1);
     private final Object onlineLock = new Object();
     private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
     private static final String TTS_UA =
@@ -1481,6 +1486,124 @@ public class MainActivity extends Activity {
             ocrGen.incrementAndGet();
         }
 
+
+        // ---- v4.6: save an online (CC BY) book locally for offline
+        // reading. Downloads the EPUB, parses pages (text + images)
+        // into filesDir/mybooks/<bookId>/ (same private store as My
+        // Books, survives app updates), falls back to H5P page images
+        // if the EPUB has no readable pages. Progress via
+        // window.__saveProgress(doneBytes,totalBytes,seq); result
+        // {pages:[{text,imgFile,imgSize}],coverFile,coverSize,size}.
+        @JavascriptInterface
+        public void saveOnlineBook(final String bookId,
+                                   final String epubUrl,
+                                   final String thumbUrl,
+                                   final String h5pJson,
+                                   final int jsSeq,
+                                   final String callbackId) {
+            if (bookId == null
+                    || !bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
+                sendCallback(callbackId, "{\"error\":\"bad book\"}");
+                return;
+            }
+            if (saveInFlight.get()
+                    && saveActiveGen.get() == saveGen.get()) {
+                sendCallback(callbackId,
+                        "{\"error\":\"save already running\"}");
+                return;
+            }
+            final int gen = saveGen.incrementAndGet();
+            saveActiveGen.set(gen);
+            saveInFlight.set(true);
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    File base = new File(getFilesDir(), "mybooks");
+                    File tmp = new File(base, bookId + ".tmp-save");
+                    File dest = new File(base, bookId);
+                    try {
+                        deleteRecursive(tmp);
+                        tmp.mkdirs();
+                        JSONArray pages = null;
+                        String epubErr = null;
+                        try {
+                            byte[] data = downloadBytes(epubUrl,
+                                    40L * 1024 * 1024, gen, jsSeq);
+                            if (gen != saveGen.get())
+                                throw new IOException("cancelled");
+                            pages = parseEpubPages(data, tmp, null);
+                        } catch (Exception e) {
+                            epubErr = String.valueOf(e.getMessage());
+                            if ("cancelled".equals(epubErr)) throw e;
+                            pages = null;
+                        }
+                        if (pages == null || pages.length() == 0) {
+                            pages = downloadH5pPages(h5pJson, tmp,
+                                    gen, jsSeq);
+                        }
+                        if (pages == null || pages.length() == 0) {
+                            throw new IOException(epubErr == null
+                                    ? "no readable pages" : epubErr);
+                        }
+                        if (pages.length() > 80) {
+                            throw new IOException("book too long");
+                        }
+                        // Cover thumbnail (best effort).
+                        String coverFile = "";
+                        long coverSize = 0;
+                        if (thumbUrl != null && !thumbUrl.isEmpty()
+                                && hostAllowed(thumbUrl)) {
+                            try {
+                                byte[] img = downloadBytes(thumbUrl,
+                                        5L * 1024 * 1024, gen, jsSeq);
+                                String ext = thumbUrl.toLowerCase(
+                                        Locale.US).contains(".png")
+                                        ? ".png" : ".jpg";
+                                coverFile = "cover" + ext;
+                                FileOutputStream fos = new FileOutputStream(
+                                        new File(tmp, coverFile));
+                                fos.write(img); fos.close();
+                                coverSize = img.length;
+                            } catch (Exception ignored) {
+                                coverFile = ""; coverSize = 0;
+                            }
+                        }
+                        if (gen != saveGen.get())
+                            throw new IOException("cancelled");
+                        deleteRecursive(dest);
+                        if (!tmp.renameTo(dest))
+                            throw new IOException("cannot store book");
+                        JSONObject out = new JSONObject();
+                        out.put("pages", pages);
+                        out.put("coverFile", coverFile);
+                        out.put("coverSize", coverSize);
+                        out.put("size", dirSize(dest));
+                        if (gen == saveGen.get())
+                            sendCallback(callbackId, out.toString());
+                    } catch (Exception e) {
+                        deleteRecursive(tmp);
+                        if (gen == saveGen.get()) {
+                            String msg = String.valueOf(e.getMessage());
+                            if ("cancelled".equals(msg)) {
+                                sendCallback(callbackId,
+                                        "{\"cancelled\":true}");
+                            } else {
+                                sendCallback(callbackId, "{\"error\":"
+                                        + JSONObject.quote(msg) + "}");
+                            }
+                        }
+                    } finally {
+                        if (saveActiveGen.get() == gen)
+                            saveInFlight.set(false);
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void cancelSaveOnlineBook() {
+            saveGen.incrementAndGet();
+        }
+
         @JavascriptInterface
         public void exitApp() {
             runOnUiThread(new Runnable() {
@@ -2255,6 +2378,8 @@ public class MainActivity extends Activity {
                             myRefToDataUrl(page.optString("audio", "")));
                 }
             }
+            book.put("coverData",
+                    myRefToDataUrl(book.optString("cover", "")));
             JSONObject audio = book.optJSONObject("audio");
             if (audio != null) {
                 audio.put("data",
@@ -2335,14 +2460,29 @@ public class MainActivity extends Activity {
                 String title = src.optString("title", "My Book");
                 book.put("title", title.length() > 80
                         ? title.substring(0, 80) : title);
-                book.put("kind", "import".equals(src.optString("kind"))
-                        ? "import" : "made");
+                String kind = src.optString("kind");
+                book.put("kind", "import".equals(kind) ? "import"
+                        : "saved".equals(kind) ? "saved" : "made");
+                // v4.6: keep online-save attribution through backup.
+                String[] keep = {"source", "epubUrl", "publisher",
+                        "license", "level", "pageUrl", "attribution"};
+                for (String k : keep) {
+                    String v = src.optString(k, "");
+                    if (!v.isEmpty()) book.put(k, v);
+                }
+                String coverName = writeBackupData(dir, "cover",
+                        src.optString("coverData", ""));
+                if (!coverName.isEmpty()) {
+                    book.put("cover", "n:" + bookId + "/" + coverName);
+                    book.put("coverSize",
+                            new File(dir, coverName).length());
+                }
                 JSONArray pages = new JSONArray();
                 long size = 0;
                 JSONArray srcPages = src.optJSONArray("pages");
                 if (srcPages != null) {
                     for (int j = 0; j < srcPages.length()
-                            && j < MY_MAX_PAGES; j++) {
+                            && j < 80; j++) {
                         JSONObject sp = srcPages.getJSONObject(j);
                         JSONObject page = new JSONObject();
                         String imgName = writeBackupData(dir, "page",
@@ -2423,11 +2563,102 @@ public class MainActivity extends Activity {
         });
     }
 
+
+    private void sendSaveProgress(final long done, final long total,
+                                  final int jsSeq) {
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (webView != null) webView.evaluateJavascript(
+                        "window.__saveProgress && "
+                        + "window.__saveProgress(" + done + ","
+                        + total + "," + jsSeq + ")", null);
+            }
+        });
+    }
+
+    // Download with allowlist + size cap + cancel checks + progress.
+    private byte[] downloadBytes(String url, long cap, int gen,
+                                 int jsSeq) throws Exception {
+        if (!hostAllowed(url)) throw new IOException("host not allowed");
+        HttpURLConnection c = open(url);
+        int code = c.getResponseCode();
+        if (code < 200 || code >= 300)
+            throw new IOException("HTTP " + code);
+        long total = c.getContentLengthLong();
+        InputStream in = c.getInputStream();
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n; long done = 0, lastSent = 0;
+        while ((n = in.read(buf)) > 0) {
+            if (gen != saveGen.get()) {
+                in.close();
+                throw new IOException("cancelled");
+            }
+            done += n;
+            if (done > cap) {
+                in.close();
+                throw new IOException("book too large");
+            }
+            bos.write(buf, 0, n);
+            if (done - lastSent >= 65536) {
+                lastSent = done;
+                sendSaveProgress(done, total, jsSeq);
+            }
+        }
+        in.close();
+        sendSaveProgress(done, total > 0 ? total : done, jsSeq);
+        return bos.toByteArray();
+    }
+
+    // H5P page-image fallback for saving (picture-only book).
+    private JSONArray downloadH5pPages(String h5pJson, File dir,
+                                       int gen, int jsSeq)
+            throws Exception {
+        JSONArray urls;
+        try { urls = new JSONArray(h5pJson == null ? "[]" : h5pJson); }
+        catch (Exception e) { return new JSONArray(); }
+        JSONArray pages = new JSONArray();
+        for (int i = 0; i < urls.length() && i < 80; i++) {
+            String url = urls.optString(i, "");
+            if (url.isEmpty() || !hostAllowed(url)) continue;
+            byte[] img = downloadBytes(url, 10L * 1024 * 1024,
+                    gen, jsSeq);
+            String ext = url.toLowerCase(Locale.US).contains(".png")
+                    ? ".png" : ".jpg";
+            String name = "page-" + (i + 1) + ext;
+            FileOutputStream fos = new FileOutputStream(
+                    new File(dir, name));
+            fos.write(img); fos.close();
+            JSONObject page = new JSONObject();
+            page.put("text", "");
+            page.put("img", "");
+            page.put("imgFile", name);
+            page.put("imgSize", img.length);
+            pages.put(page);
+            sendSaveProgress(i + 1, urls.length(), jsSeq);
+        }
+        return pages;
+    }
+
     private String parseEpub(byte[] data, String sourceUrl) throws Exception {
         File dir = new File(getCacheDir(), "books/" + Math.abs(sourceUrl.hashCode()));
         if (!dir.exists()) dir.mkdirs();
+        String prefix = "https://" + BOOK_IMG_HOST + BOOK_IMG_PREFIX
+                + dir.getName() + "/";
+        JSONObject out = new JSONObject();
+        out.put("pages", parseEpubPages(data, dir, prefix));
+        return out.toString();
+    }
+
+    // Parse EPUB pages into dir. imgUrlPrefix non-null: page.img is a
+    // served URL (online reading from cache); null: img empty and
+    // imgFile/imgSize describe the stored file (v4.6 local save).
+    private JSONArray parseEpubPages(byte[] data, File dir,
+                                     String imgUrlPrefix) throws Exception {
+        if (!dir.exists()) dir.mkdirs();
         Map<String, String> textPages = new HashMap<>();
         Map<String, String> imageFiles = new HashMap<>();
+        Map<String, Long> imageSizes = new HashMap<>();
         String opfXml = "";
         String dirCanonical = dir.getCanonicalPath() + File.separator;
         ZipInputStream zis = new ZipInputStream(new java.io.ByteArrayInputStream(data));
@@ -2478,11 +2709,10 @@ public class MainActivity extends Activity {
                     fos.close();
                     // Served via shouldInterceptRequest; WebView file
                     // access is disabled, so file:// would not load.
-                    String imgUrl = "https://" + BOOK_IMG_HOST + BOOK_IMG_PREFIX
-                            + dir.getName() + "/" + safe;
-                    imageFiles.put(name, imgUrl);
+                    imageFiles.put(name, safe);
                     String base = name.substring(name.lastIndexOf('/') + 1);
-                    imageFiles.put(base, imgUrl);
+                    imageFiles.put(base, safe);
+                    imageSizes.put(safe, (long) bytes.length);
                 }
                 zis.closeEntry();
             }
@@ -2546,7 +2776,12 @@ public class MainActivity extends Activity {
             if (text.isEmpty() && img.isEmpty()) continue;
             JSONObject page = new JSONObject();
             page.put("text", text);
-            page.put("img", img);
+            page.put("img", img.isEmpty() || imgUrlPrefix == null
+                    ? "" : imgUrlPrefix + img);
+            page.put("imgFile", img);
+            page.put("imgSize", img.isEmpty() ? 0L
+                    : imageSizes.containsKey(img)
+                            ? imageSizes.get(img) : 0L);
             kept.add(page);
             keptAlt.add(alt.toLowerCase(Locale.US));
         }
@@ -2582,9 +2817,7 @@ public class MainActivity extends Activity {
         if (langOk && textOk) {
             for (JSONObject pg : kept) pages.put(pg);
         }
-        JSONObject out = new JSONObject();
-        out.put("pages", pages);
-        return out.toString();
+        return pages;
     }
 
     private int leadingNumber(String path) {

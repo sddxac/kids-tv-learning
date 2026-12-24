@@ -159,6 +159,7 @@ function myBookSize(book){
   total+=(+p.imgSize||0)+(+p.audioSize||0);
  });
  total+=(book&&book.audio&&+book.audio.size)||0;
+ total+=(book&&+book.coverSize)||0;
  return Math.max(total,(book&&+book.size)||0);
 }
 function myBooksTotalSize(){
@@ -251,6 +252,7 @@ function deleteMyBook(id){
   return Promise.resolve();
  }
  var jobs=[];
+ if(book.cover)jobs.push(myDeleteRef(book.cover));
  if(book.audio)jobs.push(myDeleteRef(book.audio.ref));
  (book.pages||[]).forEach(function(p){
   jobs.push(myDeleteRef(p.img));jobs.push(myDeleteRef(p.audio));
@@ -925,6 +927,14 @@ function buildMyReader(scr,bookId,page){
   audioRow.appendChild(delBtn);
   scr.appendChild(audioRow);
  }
+ if(book.source==="online"){
+  var attr=el("div","footer-note",
+   esc(book.attribution||("《"+book.title+"》· "+
+    (book.publisher||"")+" · "+(book.license||"CC BY")))+
+   " · "+L("已保存到本地，没网也能读","Saved on this device — reads offline"));
+  attr.id="saved-attribution";
+  scr.appendChild(attr);
+ }
  var autoToken=++readerAutoToken;
  var narration=new Promise(function(resolve){
   setTimeout(function(){
@@ -1275,38 +1285,15 @@ function runMyOcr(book,after,onlyIndices){
 }
 
 /* ---- shelf sections (called from buildBooksMenu) ---- */
-function myShelfSection(scr){
- var books=myBooks(),links=myLinks();
- var head=el("div","row");
- head.style.alignItems="center";head.style.margin="0 0 1vh";
- head.appendChild(el("div","badge","📚 "+L("我的绘本","My Books")+
-  (books.length?" · "+myFmtSize(myBooksTotalSize()):"")));
- head.appendChild(makeBtn("📥 "+L("导入绘本","Import"),"green small",
-  function(){parentGateCheck(function(){startMyImport(function(){
-   showScreen("books",buildBooksMenu);});});}));
- head.appendChild(makeBtn("✏️ "+L("做绘本","Make a book"),"pink small",
-  function(){parentGateCheck(function(){
-   startMyMaker(null);});}));
- head.appendChild(makeBtn("🔗 "+L("我的链接","My Links"),"blue small",
-  function(){parentGateCheck(function(){
-   go("my-manage",buildMyManage);});}));
- scr.appendChild(head);
- if(!books.length&&!links.length){
-  scr.appendChild(el("p","subtitle",LB(
-   "家长可以导入自己做的 PDF/图片绘本，或在应用里做一本带录音的绘本。",
-   "Parents can import their own PDF/image books, or make one here with recorded narration.")));
-  return;
- }
- var grid=el("div","grid");grid.id="my-book-grid";
- grid.style.flex="none";grid.style.overflow="visible";
- books.forEach(function(book){
+function myBookCard(book){
   var wrapCard=el("div","");wrapCard.style.position="relative";
   var btn=el("button","book-card focusable my-book-card");
   btn.innerHTML='<div style="font-size:4.6vw;line-height:1.2">📕</div>'+
    '<div class="bt">'+esc(myDisplayTitle(book.title,40))+'</div>'+
    '<div class="bp">'+book.pages.length+" "+L("页","pages")+" · "+
-   myFmtSize(myBookSize(book))+"</div>";
-  var cover=book.pages[0]&&book.pages[0].img;
+   myFmtSize(myBookSize(book))+
+   (book.source==="online"?" · ⬇️ "+L("已保存","Saved"):"")+"</div>";
+  var cover=book.cover||(book.pages[0]&&book.pages[0].img);
   if(cover)myResolveRef(cover).then(function(url){
    if(!url)return;
    var im=btn.querySelector("img");
@@ -1352,8 +1339,54 @@ function myShelfSection(scr){
   shelfDel.classList.add("my-shelf-delete");
   shelfDel.dataset.bookId=book.id;
   wrapCard.appendChild(shelfDel);
-  grid.appendChild(wrapCard);
- });
+  return wrapCard;
+}
+function myShelfSection(scr){
+ var allBooks=myBooks(),links=myLinks();
+ var books=allBooks.filter(function(b){return b.source!=="online";});
+ var savedBooks=allBooks.filter(function(b){return b.source==="online";});
+ var head=el("div","row");
+ head.style.alignItems="center";head.style.margin="0 0 1vh";
+ head.appendChild(el("div","badge","📚 "+L("我的绘本","My Books")+
+  (books.length?" · "+myFmtSize(books.reduce(function(sum,b){
+    return sum+myBookSize(b);},0)):"")));
+ head.appendChild(makeBtn("📥 "+L("导入绘本","Import"),"green small",
+  function(){parentGateCheck(function(){startMyImport(function(){
+   showScreen("books",buildBooksMenu);});});}));
+ head.appendChild(makeBtn("✏️ "+L("做绘本","Make a book"),"pink small",
+  function(){parentGateCheck(function(){
+   startMyMaker(null);});}));
+ head.appendChild(makeBtn("🔗 "+L("我的链接","My Links"),"blue small",
+  function(){parentGateCheck(function(){
+   go("my-manage",buildMyManage);});}));
+ scr.appendChild(head);
+ if(!books.length&&!links.length&&!savedBooks.length){
+  scr.appendChild(el("p","subtitle",LB(
+   "家长可以导入自己做的 PDF/图片绘本，或在应用里做一本带录音的绘本。在线绘本点「保存到本地」后也会出现在这里的「已保存」。",
+   "Parents can import their own PDF/image books, or make one here with recorded narration. Online books you save appear under Saved here.")));
+  return;
+ }
+ if(savedBooks.length){
+  var savedHead=el("div","row");
+  savedHead.style.alignItems="center";savedHead.style.margin="0 0 1vh";
+  var savedBadge=el("div","badge","⬇️ "+L("已保存","Saved")+" · "+
+   savedBooks.length+" "+L("本","book(s)")+" · "+
+   myFmtSize(savedBooks.reduce(function(sum,b){
+    return sum+myBookSize(b);},0))+" · "+
+   L("没网也能读","reads offline"));
+  savedBadge.id="saved-books-badge";
+  savedHead.appendChild(savedBadge);
+  scr.appendChild(savedHead);
+  var savedGrid=el("div","grid");savedGrid.id="saved-book-grid";
+  savedGrid.style.flex="none";savedGrid.style.overflow="visible";
+  savedBooks.forEach(function(book){
+   savedGrid.appendChild(myBookCard(book));
+  });
+  scr.appendChild(savedGrid);
+ }
+ var grid=el("div","grid");grid.id="my-book-grid";
+ grid.style.flex="none";grid.style.overflow="visible";
+ books.forEach(function(book){grid.appendChild(myBookCard(book));});
  links.forEach(function(item){
   var wrapCard=el("div","");wrapCard.style.position="relative";
   var btn=el("button","book-card focusable my-link-card");
@@ -1818,6 +1851,8 @@ function myBuildBackup(){
     jobs.push(myRefToData(copy.audio.ref).then(function(d){
      copy.audio.data=d;
     }));
+   jobs.push(myRefToData(copy.cover).then(function(d){
+    copy.coverData=d;}));
    return Promise.all(jobs).then(function(){out.push(copy);});
   });
  });
@@ -1842,10 +1877,19 @@ function myApplyBackup(backup){
  backup.books.forEach(function(src){
   chain=chain.then(function(){
    var book={id:myNewId(),title:String(src.title||"My Book").slice(0,80),
-    kind:src.kind==="import"?"import":"made",
+    kind:src.kind==="import"?"import":
+     src.kind==="saved"?"saved":"made",
     pages:[],audio:null,size:0,created:Date.now()};
+   ["source","epubUrl","publisher","license","level","pageUrl",
+    "attribution"].forEach(function(k){
+     if(src[k])book[k]=String(src[k]).slice(0,300);});
+   if(src.coverData){
+    var cb=myDataUrlToBlob(src.coverData);
+    if(cb)jobs.push(myPutBlob(cb).then(function(ref){
+     book.cover=ref;book.coverSize=cb.size;}));
+   }
    var jobs=[];
-   (src.pages||[]).slice(0,MY_MAX_PAGES).forEach(function(pg){
+   (src.pages||[]).slice(0,80).forEach(function(pg){
     var page={img:"",imgSize:0,textZh:pg.textZh||"",
      textEn:pg.textEn||"",audio:"",audioSize:0,
      audioName:pg.audioName||""};

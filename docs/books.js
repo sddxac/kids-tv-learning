@@ -963,6 +963,218 @@ function validateBookPages(pages,title){
  }
  return kept;
 }
+
+/* ---- v4.6: save online books locally (offline reading) ----
+   Online books are CC BY (filterCatalog enforces it); saving keeps
+   pages + attribution on this device only, in the My Books store
+   (filesDir / IndexedDB), so it survives app updates and works
+   offline. Duplicate saves are detected by EPUB URL. */
+function savedOnlineBook(epub){
+ if(!epub||typeof myBooks!=="function")return null;
+ var all=myBooks();
+ for(var i=0;i<all.length;i++)
+  if(all[i].source==="online"&&all[i].epubUrl===epub)return all[i];
+ return null;
+}
+function onlineAttribution(book){
+ return "《"+book.title+"》· "+(book.publisher||"Global Digital Library")+
+  " · "+(book.license||"CC BY")+
+  " · via Global Digital Library / StoryWeaver";
+}
+var saveBookSeq=0,saveBookCancel=false;
+window.__saveProgress=function(done,total,seq){
+ if(seq!==saveBookSeq||saveBookCancel)return;
+ var t=document.getElementById("modal-text");
+ if(!t)return;
+ var pct=total>0?Math.min(100,Math.round(done*100/total)):0;
+ t.textContent="⬇️ "+L("正在保存到本地…","Saving to this device…")+"\n"+
+  (total>0?pct+"% · ":"")+
+  L("保存后没网也能看、能朗读。","Once saved it works offline, with narration.");
+};
+function finishSaveOnlineBook(book,pages,coverRef,coverSize,pictureOnly){
+ var id=myNewId();
+ var stored={
+  id:id,title:String(book.title||"Book").slice(0,80),
+  kind:"saved",source:"online",epubUrl:book.epub||"",
+  publisher:book.publisher||"",license:book.license||"CC BY",
+  level:book.level||"",pageUrl:book.page||"",
+  attribution:onlineAttribution(book),
+  cover:coverRef||"",coverSize:coverSize||0,
+  pages:pages,audio:null,size:0,created:Date.now(),savedAt:Date.now()
+ };
+ stored.size=myBookSize(stored);
+ var all=myBooks();all.push(stored);saveMyBooks(all);
+ showModal("✅ "+L("保存好啦！","Saved!")+"\n《"+stored.title+"》· "+
+  pages.length+" "+L("页","pages")+" · "+myFmtSize(stored.size)+"\n"+
+  (pictureOnly?L("网页版只能保存图片版（没有文字朗读）；电视版可保存完整版。\n",
+                 "Web saves pictures only (no text narration); the TV app saves the full book.\n"):"")+
+  L("在书架「已保存」里找它，没网也能读。更新应用不会删掉它。",
+    "Find it under Saved on the shelf — it reads offline and survives app updates."),
+  [{label:L("现在就读","Read now"),cls:"green",fn:function(){
+     go("reader-my",function(sc){buildMyReader(sc,id,0);});}},
+   {label:L("好的","OK"),cls:"ghost",fn:function(){}}]);
+ return stored;
+}
+function saveOnlineBookFlow(book){
+ var existing=savedOnlineBook(book.epub);
+ if(existing){
+  showModal("⬇️ "+L("这本已经保存过啦","Already saved")+"\n《"+
+   existing.title+"》· "+existing.pages.length+" "+
+   L("页","pages")+" · "+myFmtSize(myBookSize(existing))+"\n"+
+   L("不用重复保存，没网也能在书架「已保存」里读。",
+     "No need to save it again — read it offline under Saved on the shelf."),
+   [{label:L("打开已保存的","Open saved copy"),cls:"green",fn:function(){
+      go("reader-my",function(sc){buildMyReader(sc,existing.id,0);});}},
+    {label:L("删除已保存的","Delete saved copy"),cls:"pink",fn:function(){
+      confirmDeleteMyBook(existing,function(){
+       showScreen("books",buildBooksMenu);},true);}},
+    {label:L("取消","Cancel"),cls:"ghost",fn:function(){}}]);
+  return;
+ }
+ var seq=++saveBookSeq;saveBookCancel=false;
+ var cancelled=false;
+ function cancel(){
+  cancelled=true;saveBookCancel=true;
+  if(nativeBridge&&nativeBridge.cancelSaveOnlineBook)
+   try{nativeBridge.cancelSaveOnlineBook();}catch(e){}
+  showToast(L("已取消保存","Save cancelled"),3000);
+ }
+ showModal("⬇️ "+L("正在保存到本地…","Saving to this device…")+"\n"+
+  L("保存后没网也能看、能朗读。","Once saved it works offline, with narration."),
+  [{label:L("取消","Cancel"),cls:"ghost",fn:cancel}],
+  {onDismiss:cancel});
+ function fail(err){
+  if(cancelled||seq!==saveBookSeq)return;
+  showModal("📡 "+L("保存失败","Could not save")+"\n"+
+   L("可能没网或这本书暂时下不了。检查网络后再试一次。",
+     "Maybe no internet, or this book cannot download right now. Check the connection and retry."),
+   [{label:L("重试","Retry"),cls:"green",fn:function(){
+      saveOnlineBookFlow(book);}},
+    {label:L("以后再说","Later"),cls:"ghost",fn:function(){}}]);
+ }
+ if(nativeBridge&&nativeBridge.saveOnlineBook){
+  var bookId=myNewId();
+  myNativeCall("saveOnlineBook",
+   [bookId,book.epub||"",book.thumb||"",
+    JSON.stringify(book.h5p||[]),seq],300000)
+  .then(function(j){
+   if(cancelled||seq!==saveBookSeq){
+    if(nativeBridge.deleteMyBook)
+     try{nativeBridge.deleteMyBook(bookId);}catch(e){}
+    return;
+   }
+   var raw=validateBookPages((j.pages||[]).map(function(pg){
+    return {text:pg.text||"",img:pg.imgFile||""};
+   }),book.title);
+   /* validateBookPages may drop front/back matter; map back to
+      stored files by matching order of kept imgFile/text. */
+   var used={},pages=[];
+   raw.forEach(function(pg){
+    var src=null;
+    (j.pages||[]).forEach(function(cand,ci){
+     if(src||used[ci])return;
+     if(pg.img&&cand.imgFile===pg.img){src=cand;used[ci]=true;}
+    });
+    if(!src)(j.pages||[]).forEach(function(cand,ci){
+     if(src||used[ci])return;
+     if(!cand.imgFile){src=cand;used[ci]=true;}
+    });
+    src=src||{};
+    pages.push({
+     img:src.imgFile?"n:"+bookId+"/"+src.imgFile:"",
+     imgSize:src.imgSize||0,textEn:pg.text||"",textZh:"",
+     audio:"",audioSize:0});
+   });
+   if(!pages.length){
+    if(nativeBridge.deleteMyBook)
+     try{nativeBridge.deleteMyBook(bookId);}catch(e){}
+    fail(new Error("no pages"));return;
+   }
+   var pictureOnly=!pages.some(function(pg){return pg.textEn;});
+   /* Reuse the native bookId/dir: finish with that id. */
+   var stored={
+    id:bookId,title:String(book.title||"Book").slice(0,80),
+    kind:"saved",source:"online",epubUrl:book.epub||"",
+    publisher:book.publisher||"",license:book.license||"CC BY",
+    level:book.level||"",pageUrl:book.page||"",
+    attribution:onlineAttribution(book),
+    cover:j.coverFile?"n:"+bookId+"/"+j.coverFile:"",
+    coverSize:j.coverSize||0,
+    pages:pages,audio:null,size:0,created:Date.now(),savedAt:Date.now()
+   };
+   stored.size=Math.max(myBookSize(stored),j.size||0);
+   var all=myBooks();all.push(stored);saveMyBooks(all);
+   showModal("✅ "+L("保存好啦！","Saved!")+"\n《"+stored.title+"》· "+
+    pages.length+" "+L("页","pages")+" · "+myFmtSize(stored.size)+"\n"+
+    (pictureOnly?L("这本只有图片，没有文字朗读。\n",
+                   "This copy is pictures only, with no text narration.\n"):"")+
+    L("在书架「已保存」里找它，没网也能读。更新应用不会删掉它。",
+      "Find it under Saved on the shelf — it reads offline and survives app updates."),
+    [{label:L("现在就读","Read now"),cls:"green",fn:function(){
+       go("reader-my",function(sc){buildMyReader(sc,bookId,0);});}},
+     {label:L("好的","OK"),cls:"ghost",fn:function(){}}]);
+  }).catch(function(err){
+   if(err&&/cancelled/.test(String(err.message||err)))return;
+   fail(err);
+  });
+  return;
+ }
+ /* Web: EPUB fetch is CORS-blocked on GDL today, so try it (works
+    if GDL enables CORS), else save H5P page images fetchable here.
+    Pictures-only is stated plainly; nothing is scraped. */
+ var webPages=null;
+ nativeEpub(book.epub).then(function(j){
+  var pages=validateBookPages((j&&j.pages)||[],book.title);
+  if(!pages.length)throw new Error("no pages");
+  var chain=Promise.resolve(),out=[];
+  pages.forEach(function(pg){
+   chain=chain.then(function(){
+    if(cancelled)throw new Error("cancelled");
+    if(!pg.img){out.push({img:"",imgSize:0,textEn:pg.text||"",
+      textZh:"",audio:"",audioSize:0});return;}
+    return fetch(pg.img).then(function(r){return r.blob();})
+     .then(function(blob){
+      return myPutBlob(blob).then(function(ref){
+       out.push({img:ref,imgSize:blob.size,textEn:pg.text||"",
+        textZh:"",audio:"",audioSize:0});});
+     }).catch(function(){
+      out.push({img:"",imgSize:0,textEn:pg.text||"",textZh:"",
+       audio:"",audioSize:0});});
+   });
+  });
+  return chain.then(function(){webPages=out;});
+ }).catch(function(){
+  var urls=book.h5p||[];
+  if(!urls.length)throw new Error("nothing fetchable");
+  var chain=Promise.resolve(),out=[];
+  urls.forEach(function(u,i){
+   chain=chain.then(function(){
+    if(cancelled)throw new Error("cancelled");
+    window.__saveProgress(i+1,urls.length,seq);
+    return fetch(u).then(function(r){
+     if(!r.ok)throw new Error("HTTP "+r.status);
+     return r.blob();
+    }).then(function(blob){
+     return myPutBlob(blob).then(function(ref){
+      out.push({img:ref,imgSize:blob.size,textEn:"",textZh:"",
+       audio:"",audioSize:0});});
+    });
+   });
+  });
+  return chain.then(function(){
+   if(out.length<3)throw new Error("too few pages");
+   webPages=out;
+  });
+ }).then(function(){
+  if(cancelled||seq!==saveBookSeq)return;
+  var pictureOnly=!webPages.some(function(pg){return pg.textEn;});
+  finishSaveOnlineBook(book,webPages,"",0,pictureOnly);
+ }).catch(function(err){
+  if(cancelled||/cancelled/.test(String(err&&err.message||err)))return;
+  fail(err);
+ });
+}
+
 function buildOnlineReader(scr,book,page){
  topBar(scr,"📖 "+L(book.zhTitle,book.title));
  var body=el("div","grow");scr.appendChild(body);
@@ -1022,6 +1234,15 @@ function buildOnlineReader(scr,book,page){
    next:function(){cancelAutoTurn();advance();},
    read:function(){armAutoTurn(readPage(),advance);}
   }));
+  var saveRow=el("div","row");saveRow.style.justifyContent="center";
+  saveRow.style.marginTop="1vh";
+  var already=savedOnlineBook(book.epub);
+  var saveBtn=makeBtn(already?"✅ "+L("已保存 · 没网也能读","Saved · reads offline")
+    :"⬇️ "+L("保存到本地","Save to this device"),"green small",
+   function(){cancelAutoTurn();saveOnlineBookFlow(book);});
+  saveBtn.id="online-save-btn";
+  saveRow.appendChild(saveBtn);
+  body.appendChild(saveRow);
   body.appendChild(el("div","footer-note",
    "《"+esc(book.title)+"》· "+esc(book.publisher)+" · "+esc(book.license)+
    " · via Global Digital Library / StoryWeaver"));

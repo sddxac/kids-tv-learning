@@ -1,9 +1,9 @@
 {
-  "versionCode": 36,
-  "versionName": "4.5",
+  "versionCode": 37,
+  "versionName": "4.6",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.5/kids-tv-learning.apk",
-  "apkSize": 42041816,
-  "notesZh": "首页板块图标和文字放大填满；中文模式也朗读数学算式（双语只读一次），页码不再朗读，全角数学符号可识别；识字取消后重试更安全（串行识别，图片用完才释放）。",
-  "notesEn": "Home tiles now fill with bigger icons and text; maths equations are read in Chinese mode too (once in bilingual), page numbers are skipped, full-width maths symbols are recognised; OCR cancel/retry is safer (serialised recognition, image freed only after use)."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.6/kids-tv-learning.apk",
+  "apkSize": 42050008,
+  "notesZh": "在线绘本可保存到本地：阅读页点「保存到本地」，整本下载（图片+文字+CC BY 署名）存本机，书架「已保存」没网也能看、能朗读；重复保存自动识别，可删除释放空间，更新应用不会丢。网页版受跨域限制可能只能保存图片版。",
+  "notesEn": "Save online books to this device: tap Save in the reader to download the whole book (pictures, text and CC BY attribution) for offline reading with narration under Saved on the shelf. Duplicates are detected, deleting frees space, and app updates keep saved books. The web version may only save pictures due to CORS."
 }

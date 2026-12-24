@@ -3173,6 +3173,114 @@ setTimeout(async () => {
     javaSrc.includes('Tasks.await(task);') &&
     !javaSrc.includes('t.interrupt()'));
 
+
+  // ---- v4.6: save online books locally (offline) ----
+  const saveBook46 = {title:'The Little Seed', publisher:'StoryWeaver',
+    license:'CC-BY 4.0', level:'Level 1', thumb:'https://content.digitallibrary.io/t.jpg',
+    epub:'https://content.digitallibrary.io/seed.epub',
+    page:'https://digitallibrary.io/seed', h5p:[]};
+  let saveCalls46 = 0, cancelCalls46 = 0;
+  w.nativeBridge = w.nativeBridge || {};
+  w.nativeBridge.saveOnlineBook = function(bookId, epub, thumb, h5p, seq, cbId){
+    saveCalls46++;
+    w.__saveProgress(50, 100, seq);
+    setTimeout(() => w.__nativeCb(cbId, JSON.stringify({
+      pages:[
+        {text:'A little seed sleeps in the soil.', imgFile:'p1.jpg', imgSize:1000},
+        {text:'Rain falls and the seed wakes up.', imgFile:'p2.jpg', imgSize:2000},
+        {text:'A green sprout grows tall and strong.', imgFile:'p3.jpg', imgSize:3000}],
+      coverFile:'cover.jpg', coverSize:500, size:6500})), 10);
+  };
+  w.nativeBridge.cancelSaveOnlineBook = function(){ cancelCalls46++; };
+  w.nativeBridge.deleteMyBook = function(){};
+  w.saveOnlineBookFlow(saveBook46);
+  assert('v4.6 save progress modal shows percent',
+    d.body.textContent.includes('50%'));
+  await new Promise(r => setTimeout(r, 120));
+  const saved46 = w.savedOnlineBook(saveBook46.epub);
+  assert('v4.6 saved book stored with pages/text/attribution',
+    !!saved46 && saved46.pages.length === 3 &&
+    saved46.pages[0].textEn.includes('little seed') &&
+    saved46.pages[0].img.startsWith('n:') &&
+    saved46.attribution.includes('CC-BY') &&
+    saved46.attribution.includes('Global Digital Library'));
+  assert('v4.6 saved size shown incl cover',
+    w.myBookSize(saved46) >= 6500);
+  // duplicate detection: no second download
+  w.closeModal();
+  w.saveOnlineBookFlow(saveBook46);
+  assert('v4.6 duplicate save detected, no re-download',
+    saveCalls46 === 1 &&
+    (d.body.textContent.includes('已经保存') ||
+     d.body.textContent.includes('Already saved')));
+  w.closeModal();
+  // shelf Saved section + card
+  w.showScreen('books', w.buildBooksMenu);
+  assert('v4.6 shelf Saved section with size + offline note',
+    !!d.querySelector('#saved-book-grid') &&
+    d.body.textContent.includes('已保存') &&
+    d.querySelector('#saved-book-grid').textContent.includes('The Little Seed'));
+  // reader attribution + offline text
+  w.showScreen('reader-my', sc => w.buildMyReader(sc, saved46.id, 0));
+  assert('v4.6 saved reader shows attribution + offline note',
+    !!d.querySelector('#saved-attribution') &&
+    d.body.textContent.includes('CC-BY') &&
+    d.body.textContent.includes('little seed'));
+  // online reader save button reflects saved state
+  w.epubCache[saveBook46.epub] = [
+    {text:'A little seed sleeps in the soil.', img:''},
+    {text:'Rain falls and the seed wakes up.', img:''}];
+  w.showScreen('reader-online', sc => w.buildOnlineReader(sc, saveBook46, 0));
+  assert('v4.6 online reader save button shows saved',
+    !!d.querySelector('#online-save-btn') &&
+    /已保存|Saved/.test(d.querySelector('#online-save-btn').textContent));
+  // cancel path: hanging native, cancel ends, stale result ignored
+  let staleSaveCb46 = null;
+  w.nativeBridge.saveOnlineBook = function(bookId, epub, thumb, h5p, seq, cbId){
+    staleSaveCb46 = cbId;
+  };
+  const book46b = Object.assign({}, saveBook46,
+    {title:'Other Book', epub:'https://content.digitallibrary.io/other.epub'});
+  w.saveOnlineBookFlow(book46b);
+  await new Promise(r => setTimeout(r, 30));
+  const cancelSaveBtn46 = [...d.querySelectorAll('#modal-btns button')]
+    .find(b => /取消|Cancel/.test(b.textContent));
+  cancelSaveBtn46.click();
+  assert('v4.6 save cancel calls native cancel', cancelCalls46 >= 1);
+  if (staleSaveCb46) w.__nativeCb(staleSaveCb46, JSON.stringify({
+    pages:[{text:'Stale page text here now.', imgFile:'x.jpg', imgSize:1}],
+    coverFile:'', coverSize:0, size:1}));
+  await new Promise(r => setTimeout(r, 60));
+  assert('v4.6 stale save result not stored',
+    !w.savedOnlineBook(book46b.epub));
+  // backup round-trip preserves saved attribution (web apply)
+  const backup46 = {format:'ktv-mybooks-backup', version:1, links:[],
+    books:[{title:'Seed Copy', kind:'saved', source:'online',
+      epubUrl:saveBook46.epub, publisher:'StoryWeaver',
+      license:'CC-BY 4.0', attribution:saved46.attribution,
+      pages:[{textEn:'A little seed sleeps.', textZh:'', imgData:'', audioData:''}]}]};
+  const imported46 = await w.myApplyBackup(backup46);
+  const copy46 = w.myBooks().find(b => b.title === 'Seed Copy');
+  assert('v4.6 backup restore keeps saved kind/attribution',
+    imported46 === 1 && !!copy46 && copy46.kind === 'saved' &&
+    copy46.source === 'online' &&
+    copy46.attribution.includes('CC-BY'));
+  if (copy46) await w.deleteMyBook(copy46.id);
+  // delete frees entry
+  await w.deleteMyBook(saved46.id);
+  assert('v4.6 delete removes saved book',
+    !w.savedOnlineBook(saveBook46.epub));
+  delete w.nativeBridge.saveOnlineBook;
+  delete w.nativeBridge.cancelSaveOnlineBook;
+  w.closeModal(); w.goHome();
+  assert('v4.6 native save bridge + filesDir + cancel + h5p fallback',
+    javaSrc.includes('public void saveOnlineBook') &&
+    javaSrc.includes('cancelSaveOnlineBook') &&
+    javaSrc.includes('downloadH5pPages') &&
+    javaSrc.includes('".tmp-save"') &&
+    javaSrc.includes('parseEpubPages') &&
+    javaSrc.includes('__saveProgress'));
+
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
     !e.includes('Not implemented') && !e.includes('Could not load') &&
