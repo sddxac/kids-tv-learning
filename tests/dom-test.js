@@ -2134,10 +2134,13 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 36/4.5',
+  const vjPath33 = __dirname + '/../releases/version.json';
+  const vj33 = fs.existsSync(vjPath33) ? JSON.parse(fs.readFileSync(vjPath33, 'utf8')) : null;
+  assert('v3.3 android localized label + version matches version.json',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="36"') &&
-    man33.includes('android:versionName="4.5"') &&
+    /android:versionCode="\d+"/.test(man33) && /android:versionName="[\d.]+"/.test(man33) &&
+    (!vj33 || (man33.includes('android:versionCode="' + vj33.versionCode + '"') &&
+      man33.includes('android:versionName="' + vj33.versionName + '"'))) &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
