@@ -110,8 +110,8 @@ function buildHome(scr){
   function(){go("weak-words",buildWeakWords);});
  weakBtn.id="home-weak-btn";foot.appendChild(weakBtn);
  foot.appendChild(makeBtn("👨‍👩‍👧 "+L("家长区 / 关于","Parents / About"),"ghost small",parentGate));
- var updBtn=makeBtn(isWeb()?"🌐 "+L("网页版 · 自动更新","Web · auto-updates")
-   :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
+ var updBtn=makeBtn(isWeb()?"⬇️ "+L("下载电视版 APK","Download TV APK")
+   :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){isWeb()?downloadApk():checkForUpdates();});
  updBtn.id="check-update-btn";foot.appendChild(updBtn);
  if(!isWeb())foot.appendChild(makeBtn("🚪 "+L("退出","Exit"),"ghost small",showExitConfirm));
  scr.appendChild(foot);
@@ -292,8 +292,8 @@ function buildCredits(scr){
       [{label:L("好的","OK"),"cls":"green",fn:function(){}}]);
    }}]);
  }));
- var updBtn2=makeBtn(isWeb()?"🌐 "+L("网页版 · 自动更新","Web · auto-updates")
-   :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
+ var updBtn2=makeBtn(isWeb()?"⬇️ "+L("下载电视版 APK","Download TV APK")
+   :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){isWeb()?downloadApk():checkForUpdates();});
  updBtn2.id="check-update-btn-parent";row.appendChild(updBtn2);
  row.appendChild(makeBtn("⬅ "+L("返回首页","Home"),"blue small",function(){goHome();}));
  scr.appendChild(row);
@@ -318,6 +318,8 @@ function updateTtsStatus(){
    native PackageInfo version, and on request downloads the APK via the
    native bridge (progress %) and hands it to the system installer,
    which always asks the user to confirm. */
+var APK_DOWNLOAD_URL="https://github.com/sddxac/kids-tv-learning/releases/latest/download/kids-tv-learning.apk";
+function downloadApk(){window.open(APK_DOWNLOAD_URL,"_blank");}
 var UPDATE_JSON_URL="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/version.json";
 var UPDATE_APK_BASE="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/";
 /* v2.9: APKs now ship as GitHub Release assets (download counts visible,

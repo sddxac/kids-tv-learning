@@ -1806,9 +1806,10 @@ setTimeout(async () => {
   w.nativeBridge = null;
   assert('web isWeb true without bridge', w.isWeb() === true);
   w.goHome(); await wait(30);
-  assert('web home update btn is web variant + focusable',
+  assert('web home APK download btn + stable latest URL',
     !!d.getElementById('check-update-btn') &&
-    d.getElementById('check-update-btn').textContent.includes('网页版'));
+    d.getElementById('check-update-btn').textContent.includes('APK') &&
+    w.APK_DOWNLOAD_URL === 'https://github.com/sddxac/kids-tv-learning/releases/latest/download/kids-tv-learning.apk');
   w.localStorage.removeItem('ktv-update-check-day');
   w.silentUpdateCheck(); await wait(40);
   assert('v2.8 web silent check skipped (no banner)',
