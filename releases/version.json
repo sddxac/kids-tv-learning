@@ -1,9 +1,9 @@
 {
-  "versionCode": 30,
-  "versionName": "3.9",
+  "versionCode": 31,
+  "versionName": "4.0",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.9/kids-tv-learning.apk",
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.0/kids-tv-learning.apk",
   "apkSize": 40901099,
-  "notesZh": "扫描版绘本可以 OCR 识字朗读了：导入没有文字的 PDF/图片后点「OCR 识字」，应用在本机认出中英文文字并朗读（离线、不上传）；已导入的书在家长区也能识字，认错的字可在编辑里改。APK 变大到约 39MB（内置识字引擎）。",
-  "notesEn": "Scanned books can now be read aloud with OCR: after importing a PDF/images with no text, tap OCR and the app recognises English/Chinese words on-device (offline, nothing uploaded). Existing books can be OCR'd from the parent area; fix mistakes in Edit. APK grows to ~39MB (built-in OCR engine)."
+  "notesZh": "导入没有文字的扫描版绘本时自动 OCR 识字朗读，不用再多点一下（有进度、可取消，本机离线）；家长区可关掉自动识字，老书仍可手动点「OCR 识字」。",
+  "notesEn": "Imported scanned books with no text now OCR automatically for read-aloud — no extra tap (progress + cancel, fully on-device). Parents can turn auto-OCR off; older books still have the manual OCR button."
 }

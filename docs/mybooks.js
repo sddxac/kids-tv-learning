@@ -59,10 +59,18 @@ function myBookHasText(book){
 }
 /* Friendly note when an imported book has no readable text
    (scanned/image-only PDF): say so + how to get narration. */
+/* v4.0: auto-OCR on import (default ON, parent can turn off).
+   Imported pages with no text are recognised automatically with
+   progress + cancel; manual OCR button stays for old books. */
+function myAutoOcrOn(){return store.get("ktv-auto-ocr",true)!==false;}
+function setMyAutoOcr(on){store.set("ktv-auto-ocr",!!on);}
 function myImportNote(book){
  if(myBookHasText(book))
   return L("已提取到文字，阅读时应用会朗读。",
            "Text extracted — the app will read it aloud.");
+ if(myAutoOcrOn())
+  return L("这本没有文字层（扫描版 PDF），将自动 OCR 识字来朗读（本机进行，可取消）。",
+           "No text layer (scanned PDF) — OCR will run automatically for read-aloud (on-device, cancellable).");
  return L("这本没有文字层（扫描版 PDF）。可以点「OCR 识字」让应用认出文字来朗读，或录音、加整本音频、在家长区编辑里补文字。",
           "No text layer (scanned PDF). Tap OCR to recognise the words for read-aloud, or record narration, add book audio, or type text in the parent editor.");
 }
@@ -546,6 +554,11 @@ function startMyImportPick(after){
   book.created=book.created||Date.now();
   book.size=myBookSize(book);
   var all=myBooks();all.push(book);saveMyBooks(all);
+  if(myOcrNeededPages(book).length&&myAutoOcrOn()){
+   showToast("📚 "+L("导入成功！正在自动识字…","Imported! Recognising text automatically…"),60000);
+   runMyOcr(book,after);
+   return;
+  }
   showModal("📚 "+L("导入成功！","Imported!")+"\n《"+book.title+"》· "+
    book.pages.length+" "+L("页","pages")+" · "+myFmtSize(book.size)+"\n"+
    myImportNote(book)+"\n"+
@@ -1015,6 +1028,7 @@ function runMyOcr(book,after){
    });
   });
   saveMyBooks(all);
+  book=myBookById(book.id)||book;
   showModal("🔍 "+(myOcrCancel?
     L("识字已取消","OCR cancelled"):
     L("识字完成！","OCR done!"))+"\n"+

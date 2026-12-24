@@ -4,7 +4,7 @@
    ~1600, far too many to precache). Cross-origin requests (GDL,
    Wikipedia, online TTS) always go to the network.
    Bump CACHE when the shell changes; web-build.sh stamps it. */
-var CACHE = "ktv-web-5a4266cabfcf";
+var CACHE = "ktv-web-c767fc390385";
 var CORE = ["./", "index.html", "art.js", "phonics.js", "narration.js",
   "maths.js", "thinking.js", "books.js", "why.js", "adventure.js",
   "home.js", "mybooks.js", "epub-web.js", "manifest.webmanifest", "icon.svg"];

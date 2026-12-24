@@ -134,3 +134,7 @@
   in libs/tessdata/. OCR runs fully offline on-device. Web version
   loads Tesseract.js (Apache-2.0) from CDN on demand; page images
   are never uploaded.
+
+- Auto-OCR (v4.0): imported pages with no text are OCR-recognised
+  automatically on import (progress + cancel, parent toggle
+  ktv-auto-ocr default ON); manual OCR remains for older books.

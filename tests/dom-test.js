@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 30/3.9',
+  assert('v3.3 android localized label + version 31/4.0',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="30"') &&
-    man33.includes('android:versionName="3.9"') &&
+    man33.includes('android:versionCode="31"') &&
+    man33.includes('android:versionName="4.0"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2686,6 +2686,73 @@ setTimeout(async () => {
   if (prevOcr) w.nativeBridge.ocrMyBook = prevOcr;
   else delete w.nativeBridge.ocrMyBook;
   await w.deleteMyBook('ocr39');
+  w.closeModal(); w.goHome();
+
+
+  // ---- v4.0: auto-OCR on import (default ON, parent toggle) ----
+  w.localStorage.removeItem('ktv-auto-ocr');
+  assert('v4.0 auto-OCR default ON', w.myAutoOcrOn() === true);
+  w.setMyAutoOcr(false);
+  assert('v4.0 auto-OCR off persists', w.myAutoOcrOn() === false);
+  w.setMyAutoOcr(true);
+  assert('v4.0 auto-OCR back on persists', w.myAutoOcrOn() === true);
+  // parent toggle button
+  w.go('credits', w.buildCredits);
+  const ocrTgl = d.getElementById('auto-ocr-toggle-btn');
+  assert('v4.0 parent auto-OCR toggle present + pressed',
+    !!ocrTgl && ocrTgl.getAttribute('aria-pressed') === 'true');
+  ocrTgl.click();
+  assert('v4.0 parent toggle turns auto-OCR off',
+    w.myAutoOcrOn() === false &&
+    d.getElementById('auto-ocr-toggle-btn')
+      .getAttribute('aria-pressed') === 'false');
+  d.getElementById('auto-ocr-toggle-btn').click();
+  assert('v4.0 parent toggle turns auto-OCR back on',
+    w.myAutoOcrOn() === true);
+  // import with no text -> OCR runs automatically, no extra tap
+  w.store.set('ktv-copyright-ack', true);
+  w.nativeBridge = w.nativeBridge || {};
+  let ocrCalls40 = 0;
+  w.nativeBridge.ocrMyBook = function(bookId, refsJson, cbId) {
+    ocrCalls40++;
+    setTimeout(() => w.__nativeCb && w.__nativeCb(cbId, JSON.stringify(
+      {texts: ['Auto recognised page.'], cancelled: false})), 10);
+  };
+  w.nativeBridge.pickMyBookImport = function(cbId) {
+    setTimeout(() => w.__nativeCb && w.__nativeCb(cbId, JSON.stringify(
+      {id: 'auto40', title: 'Scanned_Auto', kind: 'import',
+       created: Date.now(), pages: [{img: 'n:auto40/page-1.jpg',
+       imgSize: 10, textEn: '', textZh: '', audio: '', audioSize: 0}]})), 10);
+  };
+  w.startMyImportPick(function(){});
+  await new Promise(r => setTimeout(r, 400));
+  assert('v4.0 import no-text auto-runs OCR + stores text',
+    ocrCalls40 === 1 &&
+    w.myBookById('auto40').pages[0].textEn.includes('Auto recognised'));
+  assert('v4.0 OCR done modal offers Read now (no re-OCR needed)',
+    d.body.textContent.includes('现在就读') ||
+    d.body.textContent.includes('Read now'));
+  w.closeModal();
+  // auto OFF -> import does not OCR, manual button offered
+  w.setMyAutoOcr(false);
+  w.nativeBridge.pickMyBookImport = function(cbId) {
+    setTimeout(() => w.__nativeCb && w.__nativeCb(cbId, JSON.stringify(
+      {id: 'auto41', title: 'Scanned_Manual', kind: 'import',
+       created: Date.now(), pages: [{img: 'n:auto41/page-1.jpg',
+       imgSize: 10, textEn: '', textZh: '', audio: '', audioSize: 0}]})), 10);
+  };
+  w.startMyImportPick(function(){});
+  await new Promise(r => setTimeout(r, 400));
+  assert('v4.0 auto-OCR off: import does not OCR, manual offered',
+    ocrCalls40 === 1 &&
+    !w.myBookById('auto41').pages[0].textEn &&
+    d.body.textContent.includes('OCR'));
+  w.closeModal();
+  w.setMyAutoOcr(true);
+  delete w.nativeBridge.pickMyBookImport;
+  delete w.nativeBridge.ocrMyBook;
+  await w.deleteMyBook('auto40');
+  await w.deleteMyBook('auto41');
   w.closeModal(); w.goHome();
 
   const realErrors = errors.filter(e =>
