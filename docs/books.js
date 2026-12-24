@@ -207,6 +207,16 @@ function continueReadingEntry(){
    open:function(){go("reader-offline",function(s){
     buildOfflineReader(s,idx,page,false);});}};
  }
+ if(key.indexOf("my:")===0){
+  var myId=key.slice(3);
+  var myBook=(typeof myBookById==="function")?myBookById(myId):null;
+  if(!myBook||!myBook.pages.length)return null;
+  if(page>=myBook.pages.length)page=myBook.pages.length-1;
+  return {key:key,page:page,cover:"📕",
+   zhTitle:myBook.title,enTitle:myBook.title,
+   open:function(){go("reader-my",function(s){
+    buildMyReader(s,myId,page);});}};
+ }
  var meta=st.online[key];
  if(!meta)return null;
  return {key:key,page:page,cover:"🌐",
@@ -219,6 +229,9 @@ function favouriteBooks(){
   if(key.indexOf("off:")===0){
    var idx=+key.slice(4);
    if(OFFLINE_BOOKS[idx])out.push({key:key,idx:idx,book:OFFLINE_BOOKS[idx]});
+  }else if(key.indexOf("my:")===0){
+   var mb=(typeof myBookById==="function")?myBookById(key.slice(3)):null;
+   if(mb)out.push({key:key,myBook:mb});
   }else if(st.online[key]){
    out.push({key:key,online:st.online[key]});
   }
@@ -476,6 +489,7 @@ function buildBooksMenu(scr){
    go("books-online",buildOnlineBooks);
  }));
  scr.appendChild(row);
+ if(typeof myShelfSection==="function")myShelfSection(scr);
  scr.appendChild(el("p","subtitle",LB("下面是离线小绘本（没网也能看，中英双语，内置朗读）：","Offline mini-books below (no internet needed, bilingual, built-in narration):")));
  if(isWeb()){
   var offNote=el("div","footer-note",LB(
@@ -512,6 +526,23 @@ function buildBooksMenu(scr){
   wrapCard.appendChild(favHeartBtn(offlineBookKey(idx)));
   grid.appendChild(wrapCard);
  });
+ if(booksShelfFilter==="fav"){
+  favouriteBooks().forEach(function(f){
+   if(!f.myBook)return;
+   var mb=f.myBook;
+   var wrapCard=el("div","");wrapCard.style.position="relative";
+   var btn=el("button","book-card focusable my-book-card");
+   btn.innerHTML='<div style="font-size:4.6vw;line-height:1.2">📕</div>'+
+    '<div class="bt">'+esc(mb.title)+'</div>'+
+    '<div class="bp">'+mb.pages.length+" "+L("页","pages")+"</div>";
+   btn.addEventListener("click",function(){
+    sndPop();go("reader-my",function(s){buildMyReader(s,mb.id,0);});
+   });
+   wrapCard.appendChild(btn);
+   wrapCard.appendChild(favHeartBtn(f.key));
+   grid.appendChild(wrapCard);
+  });
+ }
  /* favourite online books also live on this shelf */
  if(booksShelfFilter==="fav"){
   favouriteBooks().forEach(function(f){

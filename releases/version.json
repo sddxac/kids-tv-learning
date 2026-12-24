@@ -1,9 +1,9 @@
 {
-  "versionCode": 25,
-  "versionName": "3.4",
+  "versionCode": 26,
+  "versionName": "3.5",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.4/kids-tv-learning.apk",
-  "apkSize": 28727568,
-  "notesZh": "修复绘本测验页底部答案被裁切（电视和手机）：插图按高度封顶、菜单可滚动、短横屏压缩、挖孔屏铺满。",
-  "notesEn": "Fixed the book-quiz answer cards being cut off on TV and phone: height-capped illustrations, scrollable menus, short-landscape compression, punch-hole display fill."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.5/kids-tv-learning.apk",
+  "apkSize": 28756307,
+  "notesZh": "我的绘本：导入自己做的PDF/图片绘本、应用内做绘本（选图+打字+录音）、上传逐页/整本音频并可标记同步、链接书签、备份导出/导入。内容只存本机，更新不丢。",
+  "notesEn": "My Books: import your own PDF/image books, make books in-app (image + text + voice recording), attach per-page or whole-book audio with tap-to-mark sync, link bookmarks, backup export/import. Stored on-device only, survives updates."
 }

@@ -10,6 +10,10 @@ SRC="app/src/main/assets/www"
 rm -rf docs
 mkdir -p docs
 cp -R "$SRC"/. docs/
+# pdf.js (Apache-2.0) only for the web PDF import; the APK uses
+# native PdfRenderer and does not bundle it.
+mkdir -p docs/pdfjs
+cp tools/pdfjs/pdf.min.js tools/pdfjs/pdf.worker.min.js docs/pdfjs/
 touch docs/.nojekyll
 # Stamp the service-worker cache with a content hash so browsers pick
 # up new shell files after each web build.

@@ -1,7 +1,22 @@
 package com.kidstv.learning;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.ClipData;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.Canvas;
+import android.graphics.Color;
+import android.graphics.Matrix;
+import android.graphics.pdf.PdfRenderer;
+import android.media.ExifInterface;
+import android.media.MediaRecorder;
+import android.os.ParcelFileDescriptor;
+import android.provider.OpenableColumns;
+import android.util.Base64;
 import android.content.pm.PackageInfo;
 import android.content.res.AssetFileDescriptor;
 import android.provider.Settings;
@@ -106,6 +121,27 @@ public class MainActivity extends Activity {
     // can stay fully disabled instead of exposing file:// cache paths.
     private static final String BOOK_IMG_HOST = "kids-tv.local";
     private static final String BOOK_IMG_PREFIX = "/book-img/";
+    // v3.5 My Books: parent-imported/made books + voice recordings in
+    // app-private filesDir/mybooks/<bookId>/, served via the same fake
+    // host intercept so WebView file access stays disabled.
+    private static final String MY_BOOK_PREFIX = "/mybook/";
+    private static final int REQ_PICK_IMPORT = 4101;
+    private static final int REQ_PICK_IMAGE = 4102;
+    private static final int REQ_RECORD_AUDIO = 4103;
+    private static final int REQ_PICK_AUDIO = 4104;
+    private static final int REQ_EXPORT_BACKUP = 4105;
+    private static final int REQ_IMPORT_BACKUP = 4106;
+    private String pendingBackupPayload = null;
+    private static final int MY_MAX_PAGES = 60;
+    private static final long MY_MAX_FILE_BYTES = 50L * 1024 * 1024;
+    private static final long MY_MAX_BOOK_BYTES = 80L * 1024 * 1024;
+    private String pendingPickCallback = null;
+    private String pendingPickBookId = null;
+    private MediaRecorder myRecorder = null;
+    private File myRecordingFile = null;
+    private long myRecordingStartedAt = 0;
+    private String pendingRecordBookId = null;
+    private String pendingRecordCallback = null;
 
     private static final String[] ALLOWED_HOSTS = {
             "content.digitallibrary.io",
@@ -184,6 +220,11 @@ public class MainActivity extends Activity {
                         && uri.getPath() != null
                         && uri.getPath().startsWith(BOOK_IMG_PREFIX)) {
                     return serveBookImage(uri.getPath());
+                }
+                if (BOOK_IMG_HOST.equals(uri.getHost())
+                        && uri.getPath() != null
+                        && uri.getPath().startsWith(MY_BOOK_PREFIX)) {
+                    return serveMyBookFile(uri.getPath());
                 }
                 return null;
             }
@@ -272,6 +313,44 @@ public class MainActivity extends Activity {
         }
     }
 
+    private WebResourceResponse serveMyBookFile(String path) {
+        try {
+            String rest = path.substring(MY_BOOK_PREFIX.length());
+            int slash = rest.indexOf('/');
+            if (slash <= 0) throw new IOException("bad my-book path");
+            String bookId = rest.substring(0, slash);
+            String fileName = rest.substring(slash + 1);
+            if (!bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")
+                    || !fileName.matches("[A-Za-z0-9][A-Za-z0-9._-]*")
+                    || fileName.contains("..")) {
+                throw new IOException("bad my-book path");
+            }
+            File base = new File(getFilesDir(), "mybooks");
+            File f = new File(new File(base, bookId), fileName);
+            String basePath = base.getCanonicalPath() + File.separator;
+            if (!f.getCanonicalPath().startsWith(basePath) || !f.isFile()) {
+                throw new IOException("my-book file not found");
+            }
+            String lower = fileName.toLowerCase(Locale.US);
+            String mime = lower.endsWith(".png") ? "image/png"
+                    : lower.endsWith(".webp") ? "image/webp"
+                    : lower.endsWith(".m4a") ? "audio/mp4"
+                    : lower.endsWith(".mp3") ? "audio/mpeg"
+                    : lower.endsWith(".wav") ? "audio/wav"
+                    : lower.endsWith(".ogg") ? "audio/ogg"
+                    : lower.endsWith(".aac") ? "audio/aac"
+                    : "image/jpeg";
+            HashMap<String, String> headers = new HashMap<>();
+            headers.put("Cache-Control", "no-store");
+            return new WebResourceResponse(mime, null, 200, "OK", headers,
+                    new FileInputStream(f));
+        } catch (Exception e) {
+            return new WebResourceResponse("text/plain", "UTF-8", 404, "Not Found",
+                    new HashMap<String, String>(),
+                    new java.io.ByteArrayInputStream(new byte[0]));
+        }
+    }
+
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
         if (hasFocus) hideSystemUi();
@@ -291,6 +370,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        cancelMyRecordingInternal();
         stopOnlineTts();
         stopClipPlayer();
         if (tts != null) { try { tts.stop(); tts.shutdown(); } catch (Exception ignored) {} }
@@ -1033,6 +1113,259 @@ public class MainActivity extends Activity {
             }).start();
         }
 
+        // ---- v3.5 My Books: import / maker image / recording ----
+        @JavascriptInterface
+        public void pickMyBookImport(final String callbackId) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    pendingPickCallback = callbackId;
+                    pendingPickBookId = null;
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("*/*");
+                    i.putExtra(Intent.EXTRA_MIME_TYPES,
+                            new String[]{"application/pdf", "image/*"});
+                    i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                    try {
+                        startActivityForResult(i, REQ_PICK_IMPORT);
+                    } catch (Exception e) {
+                        pendingPickCallback = null;
+                        sendCallback(callbackId,
+                                "{\"error\":\"no file picker\"}");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void pickMyBookImage(final String bookId,
+                                    final String callbackId) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    pendingPickCallback = callbackId;
+                    pendingPickBookId = bookId;
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("image/*");
+                    try {
+                        startActivityForResult(i, REQ_PICK_IMAGE);
+                    } catch (Exception e) {
+                        pendingPickCallback = null;
+                        sendCallback(callbackId,
+                                "{\"error\":\"no file picker\"}");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void pickMyBookAudio(final String bookId,
+                                    final String callbackId) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    pendingPickCallback = callbackId;
+                    pendingPickBookId = bookId;
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("audio/*");
+                    try {
+                        startActivityForResult(i, REQ_PICK_AUDIO);
+                    } catch (Exception e) {
+                        pendingPickCallback = null;
+                        sendCallback(callbackId,
+                                "{\"error\":\"no file picker\"}");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void startMyRecording(final String bookId,
+                                     final String callbackId) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (!getPackageManager().hasSystemFeature(
+                            PackageManager.FEATURE_MICROPHONE)) {
+                        sendCallback(callbackId,
+                                "{\"error\":\"no-mic\"}");
+                        return;
+                    }
+                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                            != PackageManager.PERMISSION_GRANTED) {
+                        pendingRecordBookId = bookId;
+                        pendingRecordCallback = callbackId;
+                        requestPermissions(new String[]{
+                                Manifest.permission.RECORD_AUDIO},
+                                REQ_RECORD_AUDIO);
+                        return;
+                    }
+                    beginMyRecording(bookId, callbackId);
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void stopMyRecording(final String callbackId) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (myRecorder == null) {
+                        sendCallback(callbackId,
+                                "{\"error\":\"not recording\"}");
+                        return;
+                    }
+                    File f = myRecordingFile;
+                    long duration = System.currentTimeMillis()
+                            - myRecordingStartedAt;
+                    try {
+                        myRecorder.stop();
+                    } catch (Exception e) {
+                        releaseMyRecorder();
+                        if (f != null) f.delete();
+                        sendCallback(callbackId,
+                                "{\"error\":\"empty recording\"}");
+                        return;
+                    }
+                    releaseMyRecorder();
+                    if (f == null || !f.isFile() || f.length() < 1024) {
+                        if (f != null) f.delete();
+                        sendCallback(callbackId,
+                                "{\"error\":\"empty recording\"}");
+                        return;
+                    }
+                    try {
+                        JSONObject o = new JSONObject();
+                        o.put("file", f.getParentFile().getName()
+                                + "/" + f.getName());
+                        o.put("size", f.length());
+                        o.put("durationMs", duration);
+                        sendCallback(callbackId, o.toString());
+                    } catch (Exception e) {
+                        sendCallback(callbackId,
+                                "{\"error\":\"recording failed\"}");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void cancelMyRecording() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    cancelMyRecordingInternal();
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void deleteMyBook(final String bookId) {
+            if (bookId == null
+                    || !bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) return;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    deleteRecursive(new File(
+                            new File(getFilesDir(), "mybooks"), bookId));
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void deleteMyBookFile(final String ref) {
+            if (ref == null) return;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        int slash = ref.indexOf('/');
+                        if (slash <= 0) return;
+                        String bookId = ref.substring(0, slash);
+                        String fileName = ref.substring(slash + 1);
+                        if (!bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")
+                                || !fileName.matches(
+                                        "[A-Za-z0-9][A-Za-z0-9._-]*")
+                                || fileName.contains("..")) return;
+                        File base = new File(getFilesDir(), "mybooks");
+                        File f = new File(new File(base, bookId), fileName);
+                        String basePath = base.getCanonicalPath()
+                                + File.separator;
+                        if (f.getCanonicalPath().startsWith(basePath)) {
+                            f.delete();
+                        }
+                    } catch (Exception ignored) {}
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void myBooksStorage(final String callbackId) {
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    long bytes = dirSize(new File(getFilesDir(), "mybooks"));
+                    sendCallback(callbackId,
+                            "{\"bytes\":" + bytes + "}");
+                }
+            }).start();
+        }
+
+        // Link bookmarks: open the original https site in the system
+        // browser/app. No content is fetched by this app.
+        @JavascriptInterface
+        public boolean openExternalLink(final String url) {
+            try {
+                Uri uri = Uri.parse(url == null ? "" : url);
+                if (!"https".equalsIgnoreCase(uri.getScheme())
+                        || uri.getHost() == null
+                        || !uri.getHost().contains(".")) return false;
+                Intent i = new Intent(Intent.ACTION_VIEW, uri);
+                i.addCategory(Intent.CATEGORY_BROWSABLE);
+                startActivity(i);
+                return true;
+            } catch (Exception e) {
+                return false;
+            }
+        }
+
+        @JavascriptInterface
+        public void exportMyBackup(final String metadataJson,
+                                   final String callbackId) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    pendingPickCallback = callbackId;
+                    pendingBackupPayload = metadataJson;
+                    Intent i = new Intent(Intent.ACTION_CREATE_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/json");
+                    i.putExtra(Intent.EXTRA_TITLE,
+                            "kids-learning-park-mybooks-backup.json");
+                    try {
+                        startActivityForResult(i, REQ_EXPORT_BACKUP);
+                    } catch (Exception e) {
+                        pendingPickCallback = null;
+                        pendingBackupPayload = null;
+                        sendCallback(callbackId,
+                                "{\"error\":\"no file picker\"}");
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void importMyBackup(final String callbackId) {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    pendingPickCallback = callbackId;
+                    Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                    i.addCategory(Intent.CATEGORY_OPENABLE);
+                    i.setType("application/json");
+                    try {
+                        startActivityForResult(i, REQ_IMPORT_BACKUP);
+                    } catch (Exception e) {
+                        pendingPickCallback = null;
+                        sendCallback(callbackId,
+                                "{\"error\":\"no file picker\"}");
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void exitApp() {
             runOnUiThread(new Runnable() {
@@ -1041,6 +1374,706 @@ public class MainActivity extends Activity {
         }
     }
 
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode,
+                                    Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == REQ_EXPORT_BACKUP
+                || requestCode == REQ_IMPORT_BACKUP) {
+            final String cb = pendingPickCallback;
+            final String payload = pendingBackupPayload;
+            pendingPickCallback = null;
+            pendingBackupPayload = null;
+            if (cb == null) return;
+            if (resultCode != RESULT_OK || data == null
+                    || data.getData() == null) {
+                sendCallback(cb, "{\"cancelled\":true}");
+                return;
+            }
+            final Uri uri = data.getData();
+            final boolean isExport = requestCode == REQ_EXPORT_BACKUP;
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        String json = isExport
+                                ? writeMyBackup(uri, payload)
+                                : readMyBackup(uri);
+                        sendCallback(cb, json);
+                    } catch (Exception e) {
+                        sendCallback(cb, "{\"error\":"
+                                + JSONObject.quote(String.valueOf(
+                                        e.getMessage())) + "}");
+                    }
+                }
+            }).start();
+            return;
+        }
+        if (requestCode != REQ_PICK_IMPORT
+                && requestCode != REQ_PICK_IMAGE
+                && requestCode != REQ_PICK_AUDIO) return;
+        final String callbackId = pendingPickCallback;
+        final String bookId = pendingPickBookId;
+        pendingPickCallback = null;
+        pendingPickBookId = null;
+        if (callbackId == null) return;
+        if (resultCode != RESULT_OK || data == null) {
+            sendCallback(callbackId, "{\"cancelled\":true}");
+            return;
+        }
+        final List<Uri> uris = new ArrayList<>();
+        ClipData clip = data.getClipData();
+        if (clip != null) {
+            for (int i = 0; i < clip.getItemCount(); i++) {
+                Uri u = clip.getItemAt(i).getUri();
+                if (u != null) uris.add(u);
+            }
+        } else if (data.getData() != null) {
+            uris.add(data.getData());
+        }
+        if (uris.isEmpty()) {
+            sendCallback(callbackId, "{\"cancelled\":true}");
+            return;
+        }
+        final boolean isImport = requestCode == REQ_PICK_IMPORT;
+        final boolean isAudio = requestCode == REQ_PICK_AUDIO;
+        new Thread(new Runnable() {
+            @Override public void run() {
+                try {
+                    String json = isImport
+                            ? importMyBook(uris)
+                            : isAudio
+                            ? importMyBookAudio(bookId, uris.get(0))
+                            : importMyBookImage(bookId, uris.get(0));
+                    sendCallback(callbackId, json);
+                } catch (Exception e) {
+                    sendCallback(callbackId, "{\"error\":"
+                            + JSONObject.quote(String.valueOf(
+                                    e.getMessage())) + "}");
+                }
+            }
+        }).start();
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int requestCode,
+            String[] permissions, int[] grantResults) {
+        super.onRequestPermissionsResult(requestCode, permissions,
+                grantResults);
+        if (requestCode != REQ_RECORD_AUDIO) return;
+        String callbackId = pendingRecordCallback;
+        String bookId = pendingRecordBookId;
+        pendingRecordCallback = null;
+        pendingRecordBookId = null;
+        if (callbackId == null) return;
+        boolean granted = grantResults.length > 0
+                && grantResults[0] == PackageManager.PERMISSION_GRANTED;
+        if (granted) beginMyRecording(bookId, callbackId);
+        else sendCallback(callbackId,
+                "{\"error\":\"mic permission denied\"}");
+    }
+
+    private void beginMyRecording(String bookId, String callbackId) {
+        try {
+            if (myRecorder != null) {
+                sendCallback(callbackId,
+                        "{\"error\":\"already recording\"}");
+                return;
+            }
+            if (bookId == null
+                    || !bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
+                sendCallback(callbackId, "{\"error\":\"bad book\"}");
+                return;
+            }
+            File dir = new File(new File(getFilesDir(), "mybooks"), bookId);
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, "rec-" + System.currentTimeMillis()
+                    + ".m4a");
+            MediaRecorder recorder = new MediaRecorder();
+            recorder.setAudioSource(MediaRecorder.AudioSource.MIC);
+            recorder.setOutputFormat(MediaRecorder.OutputFormat.MPEG_4);
+            recorder.setAudioEncoder(MediaRecorder.AudioEncoder.AAC);
+            recorder.setAudioEncodingBitRate(64000);
+            recorder.setAudioSamplingRate(44100);
+            recorder.setMaxDuration(120000);
+            recorder.setOutputFile(out.getAbsolutePath());
+            recorder.prepare();
+            recorder.start();
+            myRecorder = recorder;
+            myRecordingFile = out;
+            myRecordingStartedAt = System.currentTimeMillis();
+            sendCallback(callbackId, "{\"ok\":true}");
+        } catch (Exception e) {
+            releaseMyRecorder();
+            if (myRecordingFile != null) myRecordingFile.delete();
+            myRecordingFile = null;
+            sendCallback(callbackId, "{\"error\":"
+                    + JSONObject.quote("recording failed: "
+                            + e.getMessage()) + "}");
+        }
+    }
+
+    private void releaseMyRecorder() {
+        if (myRecorder != null) {
+            try { myRecorder.release(); } catch (Exception ignored) {}
+            myRecorder = null;
+        }
+    }
+
+    private void cancelMyRecordingInternal() {
+        if (myRecorder != null) {
+            try { myRecorder.stop(); } catch (Exception ignored) {}
+            releaseMyRecorder();
+        }
+        if (myRecordingFile != null) {
+            myRecordingFile.delete();
+            myRecordingFile = null;
+        }
+    }
+
+    private String queryDisplayName(Uri uri) {
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(uri, null, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME);
+                if (idx >= 0) {
+                    String name = c.getString(idx);
+                    if (name != null && !name.isEmpty()) return name;
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return "My Book";
+    }
+
+    private long querySize(Uri uri) {
+        Cursor c = null;
+        try {
+            c = getContentResolver().query(uri, null, null, null, null);
+            if (c != null && c.moveToFirst()) {
+                int idx = c.getColumnIndex(OpenableColumns.SIZE);
+                if (idx >= 0 && !c.isNull(idx)) return c.getLong(idx);
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (c != null) c.close();
+        }
+        return -1;
+    }
+
+    private String newMyBookId() {
+        return "b" + Long.toString(System.currentTimeMillis(), 36)
+                + Integer.toString((int) (Math.random() * 1000000), 36);
+    }
+
+    private String importMyBook(List<Uri> uris) throws Exception {
+        List<Uri> pdfs = new ArrayList<>();
+        List<Uri> images = new ArrayList<>();
+        long sourceBytes = 0;
+        for (Uri uri : uris) {
+            String type = getContentResolver().getType(uri);
+            String name = queryDisplayName(uri).toLowerCase(Locale.US);
+            long size = querySize(uri);
+            if (size > 0) sourceBytes += size;
+            if ("application/pdf".equals(type) || name.endsWith(".pdf")) {
+                pdfs.add(uri);
+            } else if (type != null && type.startsWith("image/")) {
+                images.add(uri);
+            }
+        }
+        if (sourceBytes > MY_MAX_FILE_BYTES) {
+            throw new IOException("file too large");
+        }
+        if (!pdfs.isEmpty() && uris.size() > 1) {
+            throw new IOException("pdf must be alone");
+        }
+        if (pdfs.isEmpty() && images.isEmpty()) {
+            throw new IOException("unsupported file");
+        }
+        if (images.size() > MY_MAX_PAGES) {
+            throw new IOException("too many pages");
+        }
+        Collections.sort(images, new Comparator<Uri>() {
+            @Override public int compare(Uri a, Uri b) {
+                return queryDisplayName(a).compareToIgnoreCase(
+                        queryDisplayName(b));
+            }
+        });
+        String bookId = newMyBookId();
+        File dir = new File(new File(getFilesDir(), "mybooks"), bookId);
+        dir.mkdirs();
+        try {
+            JSONArray pages = new JSONArray();
+            long total = 0;
+            String title;
+            if (!pdfs.isEmpty()) {
+                title = stripExtension(queryDisplayName(pdfs.get(0)));
+                total = renderPdfPages(pdfs.get(0), dir, bookId, pages);
+            } else {
+                title = stripExtension(queryDisplayName(images.get(0)));
+                for (int i = 0; i < images.size(); i++) {
+                    File out = new File(dir, "page-" + (i + 1) + ".jpg");
+                    long size = decodeAndSaveImage(images.get(i), out);
+                    total += size;
+                    if (total > MY_MAX_BOOK_BYTES) {
+                        throw new IOException("book too large");
+                    }
+                    pages.put(myPageJson(bookId, out, size));
+                }
+            }
+            JSONObject book = new JSONObject();
+            book.put("id", bookId);
+            book.put("title", title.isEmpty() ? "My Book" : title);
+            book.put("kind", "import");
+            book.put("pages", pages);
+            book.put("size", total);
+            book.put("created", System.currentTimeMillis());
+            return book.toString();
+        } catch (Exception e) {
+            deleteRecursive(dir);
+            throw e;
+        }
+    }
+
+    private String importMyBookImage(String bookId, Uri uri)
+            throws Exception {
+        if (bookId == null
+                || !bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
+            throw new IOException("bad book");
+        }
+        long size = querySize(uri);
+        if (size > MY_MAX_FILE_BYTES) throw new IOException("file too large");
+        File dir = new File(new File(getFilesDir(), "mybooks"), bookId);
+        dir.mkdirs();
+        File out = new File(dir, "img-" + System.currentTimeMillis()
+                + ".jpg");
+        long saved = decodeAndSaveImage(uri, out);
+        JSONObject o = new JSONObject();
+        o.put("file", bookId + "/" + out.getName());
+        o.put("size", saved);
+        return o.toString();
+    }
+
+    private String importMyBookAudio(String bookId, Uri uri)
+            throws Exception {
+        if (bookId == null
+                || !bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
+            throw new IOException("bad book");
+        }
+        String name = queryDisplayName(uri);
+        String lower = name.toLowerCase(Locale.US);
+        String ext = lower.endsWith(".mp3") ? "mp3"
+                : lower.endsWith(".m4a") ? "m4a"
+                : lower.endsWith(".wav") ? "wav"
+                : lower.endsWith(".ogg") ? "ogg"
+                : lower.endsWith(".aac") ? "aac" : "";
+        if (ext.isEmpty()) throw new IOException("unsupported file");
+        long size = querySize(uri);
+        if (size > MY_MAX_FILE_BYTES) throw new IOException("file too large");
+        File dir = new File(new File(getFilesDir(), "mybooks"), bookId);
+        dir.mkdirs();
+        File out = new File(dir, "audio-" + System.currentTimeMillis()
+                + "." + ext);
+        InputStream in = getContentResolver().openInputStream(uri);
+        if (in == null) throw new IOException("unsupported file");
+        FileOutputStream fos = new FileOutputStream(out);
+        byte[] buf = new byte[65536];
+        int n; long total = 0;
+        try {
+            while ((n = in.read(buf)) > 0) {
+                total += n;
+                if (total > MY_MAX_FILE_BYTES) {
+                    fos.close(); in.close(); out.delete();
+                    throw new IOException("file too large");
+                }
+                fos.write(buf, 0, n);
+            }
+        } finally {
+            try { fos.close(); } catch (Exception ignored) {}
+            try { in.close(); } catch (Exception ignored) {}
+        }
+        JSONObject o = new JSONObject();
+        o.put("file", bookId + "/" + out.getName());
+        o.put("size", out.length());
+        o.put("name", name.length() > 80 ? name.substring(0, 80) : name);
+        return o.toString();
+    }
+
+    private JSONObject myPageJson(String bookId, File out, long size)
+            throws Exception {
+        JSONObject page = new JSONObject();
+        page.put("img", "n:" + bookId + "/" + out.getName());
+        page.put("imgSize", size);
+        page.put("textZh", "");
+        page.put("textEn", "");
+        page.put("audio", "");
+        page.put("audioSize", 0);
+        return page;
+    }
+
+    private String stripExtension(String name) {
+        String n = name == null ? "" : name.trim();
+        int dot = n.lastIndexOf('.');
+        if (dot > 0) n = n.substring(0, dot);
+        return n.length() > 80 ? n.substring(0, 80) : n;
+    }
+
+    // Native PDF import is image-only (PdfRenderer has no text API);
+    // parents can add text / record narration in the editor. The web
+    // import extracts text via PDF.js.
+    private long renderPdfPages(Uri uri, File dir, String bookId,
+                                JSONArray pages) throws Exception {
+        ParcelFileDescriptor fd = getContentResolver()
+                .openFileDescriptor(uri, "r");
+        if (fd == null) throw new IOException("unsupported file");
+        PdfRenderer renderer = null;
+        long total = 0;
+        try {
+            renderer = new PdfRenderer(fd);
+            int count = renderer.getPageCount();
+            if (count <= 0) throw new IOException("unsupported file");
+            if (count > MY_MAX_PAGES) {
+                throw new IOException("too many pages");
+            }
+            for (int i = 0; i < count; i++) {
+                PdfRenderer.Page page = renderer.openPage(i);
+                try {
+                    int width = 1280;
+                    int height = Math.max(1, (int) Math.round(
+                            (double) page.getHeight() * width
+                                    / Math.max(1, page.getWidth())));
+                    if (height > 1920) {
+                        width = Math.max(1, (int) Math.round(
+                                (double) width * 1920 / height));
+                        height = 1920;
+                    }
+                    Bitmap bitmap = Bitmap.createBitmap(width, height,
+                            Bitmap.Config.ARGB_8888);
+                    bitmap.eraseColor(Color.WHITE);
+                    page.render(bitmap, null, null,
+                            PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY);
+                    File out = new File(dir, "page-" + (i + 1) + ".jpg");
+                    long size = saveJpeg(bitmap, out);
+                    bitmap.recycle();
+                    total += size;
+                    if (total > MY_MAX_BOOK_BYTES) {
+                        throw new IOException("book too large");
+                    }
+                    pages.put(myPageJson(bookId, out, size));
+                } finally {
+                    page.close();
+                }
+            }
+            return total;
+        } finally {
+            if (renderer != null) renderer.close();
+            fd.close();
+        }
+    }
+
+    private long decodeAndSaveImage(Uri uri, File out) throws Exception {
+        BitmapFactory.Options bounds = new BitmapFactory.Options();
+        bounds.inJustDecodeBounds = true;
+        InputStream in = getContentResolver().openInputStream(uri);
+        if (in == null) throw new IOException("unsupported file");
+        BitmapFactory.decodeStream(in, null, bounds);
+        in.close();
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
+            throw new IOException("unsupported file");
+        }
+        int sample = 1;
+        while (Math.max(bounds.outWidth, bounds.outHeight) / (sample * 2)
+                >= 1600) {
+            sample *= 2;
+        }
+        BitmapFactory.Options opts = new BitmapFactory.Options();
+        opts.inSampleSize = sample;
+        in = getContentResolver().openInputStream(uri);
+        Bitmap bitmap = BitmapFactory.decodeStream(in, null, opts);
+        if (in != null) in.close();
+        if (bitmap == null) throw new IOException("unsupported file");
+        bitmap = applyExifRotation(uri, bitmap);
+        int maxSide = Math.max(bitmap.getWidth(), bitmap.getHeight());
+        if (maxSide > 1600) {
+            float scale = 1600f / maxSide;
+            Bitmap scaled = Bitmap.createScaledBitmap(bitmap,
+                    Math.max(1, Math.round(bitmap.getWidth() * scale)),
+                    Math.max(1, Math.round(bitmap.getHeight() * scale)),
+                    true);
+            if (scaled != bitmap) bitmap.recycle();
+            bitmap = scaled;
+        }
+        long size = saveJpeg(bitmap, out);
+        bitmap.recycle();
+        return size;
+    }
+
+    private Bitmap applyExifRotation(Uri uri, Bitmap bitmap) {
+        InputStream in = null;
+        try {
+            in = getContentResolver().openInputStream(uri);
+            if (in == null) return bitmap;
+            ExifInterface exif = new ExifInterface(in);
+            int orientation = exif.getAttributeInt(
+                    ExifInterface.TAG_ORIENTATION,
+                    ExifInterface.ORIENTATION_NORMAL);
+            int degrees = orientation == ExifInterface.ORIENTATION_ROTATE_90
+                    ? 90 : orientation == ExifInterface.ORIENTATION_ROTATE_180
+                    ? 180 : orientation == ExifInterface.ORIENTATION_ROTATE_270
+                    ? 270 : 0;
+            if (degrees == 0) return bitmap;
+            Matrix matrix = new Matrix();
+            matrix.postRotate(degrees);
+            Bitmap rotated = Bitmap.createBitmap(bitmap, 0, 0,
+                    bitmap.getWidth(), bitmap.getHeight(), matrix, true);
+            if (rotated != bitmap) bitmap.recycle();
+            return rotated;
+        } catch (Exception ignored) {
+            return bitmap;
+        } finally {
+            if (in != null) try { in.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private long saveJpeg(Bitmap bitmap, File out) throws Exception {
+        Bitmap flat = bitmap;
+        if (bitmap.hasAlpha()) {
+            flat = Bitmap.createBitmap(bitmap.getWidth(),
+                    bitmap.getHeight(), Bitmap.Config.ARGB_8888);
+            Canvas canvas = new Canvas(flat);
+            canvas.drawColor(Color.WHITE);
+            canvas.drawBitmap(bitmap, 0, 0, null);
+        }
+        FileOutputStream fos = new FileOutputStream(out);
+        try {
+            if (!flat.compress(Bitmap.CompressFormat.JPEG, 85, fos)) {
+                throw new IOException("image encode failed");
+            }
+        } finally {
+            fos.close();
+            if (flat != bitmap) flat.recycle();
+        }
+        return out.length();
+    }
+
+    private void deleteRecursive(File f) {
+        if (f == null || !f.exists()) return;
+        if (f.isDirectory()) {
+            File[] children = f.listFiles();
+            if (children != null) {
+                for (File child : children) deleteRecursive(child);
+            }
+        }
+        f.delete();
+    }
+
+    private long dirSize(File f) {
+        if (f == null || !f.exists()) return 0;
+        if (f.isFile()) return f.length();
+        long total = 0;
+        File[] children = f.listFiles();
+        if (children != null) {
+            for (File child : children) total += dirSize(child);
+        }
+        return total;
+    }
+
+    private String myRefToDataUrl(String ref) {
+        try {
+            if (ref == null || !ref.startsWith("n:")) return "";
+            String rest = ref.substring(2);
+            int slash = rest.indexOf('/');
+            if (slash <= 0) return "";
+            String bookId = rest.substring(0, slash);
+            String fileName = rest.substring(slash + 1);
+            if (!bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")
+                    || !fileName.matches("[A-Za-z0-9][A-Za-z0-9._-]*")
+                    || fileName.contains("..")) return "";
+            File f = new File(new File(new File(getFilesDir(), "mybooks"),
+                    bookId), fileName);
+            if (!f.isFile()) return "";
+            byte[] bytes = new byte[(int) f.length()];
+            FileInputStream in = new FileInputStream(f);
+            int off = 0, n;
+            while ((n = in.read(bytes, off, bytes.length - off)) > 0) {
+                off += n;
+            }
+            in.close();
+            String lower = fileName.toLowerCase(Locale.US);
+            String mime = lower.endsWith(".png") ? "image/png"
+                    : lower.endsWith(".m4a") ? "audio/mp4"
+                    : lower.endsWith(".mp3") ? "audio/mpeg"
+                    : lower.endsWith(".wav") ? "audio/wav"
+                    : lower.endsWith(".ogg") ? "audio/ogg"
+                    : lower.endsWith(".aac") ? "audio/aac"
+                    : "image/jpeg";
+            return "data:" + mime + ";base64,"
+                    + Base64.encodeToString(bytes, Base64.NO_WRAP);
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
+    private String writeMyBackup(Uri uri, String metadataJson)
+            throws Exception {
+        JSONObject meta = new JSONObject(metadataJson == null
+                ? "{}" : metadataJson);
+        JSONArray books = meta.optJSONArray("books");
+        if (books == null) books = new JSONArray();
+        for (int i = 0; i < books.length(); i++) {
+            JSONObject book = books.getJSONObject(i);
+            JSONArray pages = book.optJSONArray("pages");
+            if (pages != null) {
+                for (int j = 0; j < pages.length(); j++) {
+                    JSONObject page = pages.getJSONObject(j);
+                    page.put("imgData",
+                            myRefToDataUrl(page.optString("img", "")));
+                    page.put("audioData",
+                            myRefToDataUrl(page.optString("audio", "")));
+                }
+            }
+            JSONObject audio = book.optJSONObject("audio");
+            if (audio != null) {
+                audio.put("data",
+                        myRefToDataUrl(audio.optString("ref", "")));
+            }
+        }
+        JSONObject backup = new JSONObject();
+        backup.put("format", "ktv-mybooks-backup");
+        backup.put("version", 1);
+        backup.put("books", books);
+        backup.put("links", meta.optJSONArray("links") == null
+                ? new JSONArray() : meta.optJSONArray("links"));
+        java.io.OutputStream out = getContentResolver()
+                .openOutputStream(uri, "wt");
+        if (out == null) throw new IOException("cannot write backup");
+        out.write(backup.toString().getBytes(StandardCharsets.UTF_8));
+        out.close();
+        return "{\"ok\":true}";
+    }
+
+    private String writeBackupData(File dir, String prefix,
+                                   String dataUrl) throws Exception {
+        if (dataUrl == null || dataUrl.isEmpty()) return "";
+        int comma = dataUrl.indexOf(',');
+        if (comma < 0) return "";
+        String header = dataUrl.substring(0, comma);
+        String ext = header.contains("image/png") ? "png"
+                : header.contains("audio/mp4") ? "m4a"
+                : header.contains("audio/mpeg") ? "mp3"
+                : header.contains("audio/wav") ? "wav"
+                : header.contains("audio/ogg") ? "ogg"
+                : header.contains("audio/aac") ? "aac" : "jpg";
+        byte[] bytes = Base64.decode(dataUrl.substring(comma + 1),
+                Base64.DEFAULT);
+        if (bytes.length > MY_MAX_FILE_BYTES) {
+            throw new IOException("file too large");
+        }
+        File out = new File(dir, prefix + "-"
+                + System.currentTimeMillis() + "-"
+                + (int) (Math.random() * 100000) + "." + ext);
+        FileOutputStream fos = new FileOutputStream(out);
+        fos.write(bytes);
+        fos.close();
+        return out.getName();
+    }
+
+    private String readMyBackup(Uri uri) throws Exception {
+        InputStream in = getContentResolver().openInputStream(uri);
+        if (in == null) throw new IOException("bad backup");
+        ByteArrayOutputStream bos = new ByteArrayOutputStream();
+        byte[] buf = new byte[65536];
+        int n; long total = 0;
+        while ((n = in.read(buf)) > 0) {
+            total += n;
+            if (total > 300L * 1024 * 1024) {
+                in.close();
+                throw new IOException("file too large");
+            }
+            bos.write(buf, 0, n);
+        }
+        in.close();
+        JSONObject backup = new JSONObject(
+                new String(bos.toByteArray(), StandardCharsets.UTF_8));
+        if (!"ktv-mybooks-backup".equals(backup.optString("format"))) {
+            throw new IOException("bad backup");
+        }
+        JSONArray srcBooks = backup.optJSONArray("books");
+        JSONArray outBooks = new JSONArray();
+        if (srcBooks != null) {
+            for (int i = 0; i < srcBooks.length(); i++) {
+                JSONObject src = srcBooks.getJSONObject(i);
+                String bookId = newMyBookId();
+                File dir = new File(new File(getFilesDir(), "mybooks"),
+                        bookId);
+                dir.mkdirs();
+                JSONObject book = new JSONObject();
+                book.put("id", bookId);
+                String title = src.optString("title", "My Book");
+                book.put("title", title.length() > 80
+                        ? title.substring(0, 80) : title);
+                book.put("kind", "import".equals(src.optString("kind"))
+                        ? "import" : "made");
+                JSONArray pages = new JSONArray();
+                long size = 0;
+                JSONArray srcPages = src.optJSONArray("pages");
+                if (srcPages != null) {
+                    for (int j = 0; j < srcPages.length()
+                            && j < MY_MAX_PAGES; j++) {
+                        JSONObject sp = srcPages.getJSONObject(j);
+                        JSONObject page = new JSONObject();
+                        String imgName = writeBackupData(dir, "page",
+                                sp.optString("imgData", ""));
+                        String audioName = writeBackupData(dir, "audio",
+                                sp.optString("audioData", ""));
+                        page.put("img", imgName.isEmpty() ? ""
+                                : "n:" + bookId + "/" + imgName);
+                        page.put("imgSize", imgName.isEmpty() ? 0
+                                : new File(dir, imgName).length());
+                        page.put("textZh", sp.optString("textZh", ""));
+                        page.put("textEn", sp.optString("textEn", ""));
+                        page.put("audio", audioName.isEmpty() ? ""
+                                : "n:" + bookId + "/" + audioName);
+                        page.put("audioSize", audioName.isEmpty() ? 0
+                                : new File(dir, audioName).length());
+                        size += page.optLong("imgSize")
+                                + page.optLong("audioSize");
+                        pages.put(page);
+                    }
+                }
+                book.put("pages", pages);
+                JSONObject srcAudio = src.optJSONObject("audio");
+                if (srcAudio != null
+                        && !srcAudio.optString("data", "").isEmpty()) {
+                    String name = writeBackupData(dir, "book-audio",
+                            srcAudio.optString("data", ""));
+                    if (!name.isEmpty()) {
+                        JSONObject audio = new JSONObject();
+                        audio.put("ref", "n:" + bookId + "/" + name);
+                        audio.put("size", new File(dir, name).length());
+                        audio.put("name", srcAudio.optString("name", ""));
+                        JSONArray ts = srcAudio.optJSONArray("timestamps");
+                        audio.put("timestamps",
+                                ts == null ? new JSONArray() : ts);
+                        book.put("audio", audio);
+                        size += audio.optLong("size");
+                    }
+                }
+                book.put("size", size);
+                book.put("created", System.currentTimeMillis());
+                if (pages.length() > 0) outBooks.put(book);
+                else deleteRecursive(dir);
+            }
+        }
+        JSONObject result = new JSONObject();
+        result.put("books", outBooks);
+        result.put("links", backup.optJSONArray("links") == null
+                ? new JSONArray() : backup.optJSONArray("links"));
+        return result.toString();
+    }
 
     private void sendUpdateProgress(final int pct) {
         runOnUiThread(new Runnable() {

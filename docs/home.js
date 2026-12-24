@@ -140,10 +140,10 @@ function buildCredits(scr){
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
   isWeb()
-   ? ["<b>Kids Learning Park 儿童学习乐园 v3.4（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
-      "<b>Kids Learning Park 儿童学习乐园 v3.4 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
-   : ["<b>Kids Learning Park 儿童学习乐园 v3.4</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-      "<b>Kids Learning Park 儿童学习乐园 v3.4</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+   ? ["<b>Kids Learning Park 儿童学习乐园 v3.5（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
+      "<b>Kids Learning Park 儿童学习乐园 v3.5 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
+   : ["<b>Kids Learning Park 儿童学习乐园 v3.5</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+      "<b>Kids Learning Park 儿童学习乐园 v3.5</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -213,6 +213,18 @@ function buildCredits(scr){
  musicBtn.setAttribute("aria-pressed",musicOn?"true":"false");
  rateRow.appendChild(musicBtn);
  scr.appendChild(rateRow);
+ var myRow=el("div","row");myRow.style.justifyContent="center";myRow.style.marginTop="1.2vh";
+ var importBtn=makeBtn("📥 "+L("导入绘本","Import book"),"green small",function(){
+  startMyImport(function(){showScreen("credits",buildCredits);});});
+ importBtn.id="my-import-btn-parent";myRow.appendChild(importBtn);
+ var makeBtn2=makeBtn("✏️ "+L("做绘本","Make a book"),"pink small",function(){
+  myDraft=null;go("my-maker",function(s){buildMyMaker(s,null,0);});});
+ makeBtn2.id="my-make-btn-parent";myRow.appendChild(makeBtn2);
+ var manageBtn=makeBtn("🗂️ "+L("我的绘本与链接","My Books & Links"),"blue small",function(){
+  go("my-manage",buildMyManage);});
+ manageBtn.id="my-manage-btn-parent";myRow.appendChild(manageBtn);
+ myRow.appendChild(el("div","badge","💾 "+myFmtSize(myBooksTotalSize())));
+ scr.appendChild(myRow);
  var row=el("div","row");row.style.justifyContent="center";row.style.marginTop="1.6vh";
  row.appendChild(makeBtn("🔊 "+L("声音测试","Sound Test"),"green small",function(){
   updateTtsStatus();

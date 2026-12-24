@@ -3,7 +3,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const www = path.join(__dirname, '..', 'app/src/main/assets/www') + '/';
 let html = fs.readFileSync(www + 'index.html', 'utf8');
-for (const f of ['epub-web.js', 'art.js', 'phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'why.js', 'adventure.js', 'home.js']) {
+for (const f of ['epub-web.js', 'art.js', 'phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'mybooks.js', 'why.js', 'adventure.js', 'home.js']) {
   html = html.replace('<script src="' + f + '"></script>',
     '<script>' + fs.readFileSync(www + f, 'utf8') + '</script>');
 }
@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 25/3.4',
+  assert('v3.3 android localized label + version 26/3.5',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="25"') &&
-    man33.includes('android:versionName="3.4"') &&
+    man33.includes('android:versionCode="26"') &&
+    man33.includes('android:versionName="3.5"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2197,6 +2197,173 @@ setTimeout(async () => {
       assert('v3.4 quiz <= 85vh on ' + label +
         ' (budget ' + b.quiz.toFixed(1) + 'vh)', b.quiz <= 85);
     });
+
+
+  // ---- v3.5: My Books import + maker + recording + link bookmarks ----
+  const mySrc = fs.readFileSync(www + 'mybooks.js', 'utf8');
+  const javaSrc = fs.readFileSync(__dirname +
+    '/../app/src/main/java/com/kidstv/learning/MainActivity.java', 'utf8');
+  assert('v3.5 bookmark URL validation https only',
+    w.validBookmarkUrl('https://www.getepic.com/books') !== '' &&
+    w.validBookmarkUrl('http://example.com') === '' &&
+    w.validBookmarkUrl('javascript:alert(1)') === '' &&
+    w.validBookmarkUrl('https://user:pass@example.com/') === '' &&
+    w.validBookmarkUrl('not a url') === '');
+  const link1 = w.addMyLink('Epic', 'https://www.getepic.com/');
+  assert('v3.5 bookmark add/edit/delete CRUD',
+    !!link1 && w.myLinks().length === 1 &&
+    w.updateMyLink(link1.id, 'Epic Books', 'https://www.getepic.com/books') &&
+    w.myLinks()[0].title === 'Epic Books' &&
+    !w.updateMyLink(link1.id, 'Bad', 'http://insecure.example.com'));
+  w.deleteMyLink(link1.id);
+  assert('v3.5 bookmark deleted', w.myLinks().length === 0);
+  // maker flow: create draft, type title/text, save, shelf + reader
+  w.myDraft = null;
+  w.go('my-maker', s => w.buildMyMaker(s, null, 0));
+  assert('v3.5 maker renders title/text/record/save controls',
+    !!d.getElementById('my-title-input') &&
+    !!d.getElementById('my-text-zh') &&
+    !!d.getElementById('my-text-en') &&
+    !!d.getElementById('my-record-btn') &&
+    !!d.getElementById('my-pick-image-btn') &&
+    !!d.getElementById('my-save-btn'));
+  d.getElementById('my-title-input').value = 'My Day';
+  d.getElementById('my-text-en').value = 'I see a cat.';
+  d.getElementById('my-text-zh').value = '我看见一只猫。';
+  // typing keys must not trigger D-pad navigation inside inputs
+  const titleEl = d.getElementById('my-title-input');
+  titleEl.dispatchEvent(new w.KeyboardEvent('keydown',
+    {key: ' ', bubbles: true}));
+  assert('v3.5 space key inside input not hijacked',
+    d.getElementById('my-title-input').value === 'My Day');
+  d.getElementById('my-save-btn').click();
+  await new Promise(r => setTimeout(r, 60));
+  assert('v3.5 maker save persists book to My Books',
+    w.myBooks().length === 1 && w.myBooks()[0].title === 'My Day' &&
+    w.myBooks()[0].pages[0].textEn === 'I see a cat.');
+  const savedId = w.myBooks()[0].id;
+  assert('v3.5 saved modal offers read now',
+    d.body.textContent.includes('My Day'));
+  w.go('books', w.buildBooksMenu);
+  assert('v3.5 shelf shows My Books section + card + import/make buttons',
+    d.body.textContent.includes('My Books') &&
+    d.querySelectorAll('.my-book-card').length === 1 &&
+    d.body.textContent.includes('Import') &&
+    d.body.textContent.includes('Make a book'));
+  w.showScreen('reader-my', s => w.buildMyReader(s, savedId, 0));
+  assert('v3.5 my reader shows text + controls',
+    d.body.textContent.includes('I see a cat.') &&
+    d.body.textContent.includes('我看见一只猫'));
+  // recorded voice wins over TTS in narration choice (mocked audio ref)
+  const recBook = JSON.parse(JSON.stringify(w.myBooks()[0]));
+  recBook.pages[0].audio = 'w:fake-recording';
+  recBook.pages[0].audioSize = 12345;
+  w.saveMyBooks([recBook]);
+  assert('v3.5 narration prefers recording + size accounting',
+    mySrc.includes('if(page.audio)return playMyAudio(page.audio)') &&
+    w.myBookSize(recBook) >= 12345 &&
+    w.myFmtSize(1536).includes('KB'));
+  // import flow mocked: web image import rejects unsupported, caps enforced
+  let importErr = '';
+  try {
+    await w.myWebImportFiles([{name: 'x.exe', type: 'application/x-msdownload', size: 10}]);
+  } catch (e) { importErr = e.message; }
+  assert('v3.5 web import rejects unsupported file',
+    importErr.includes('unsupported'));
+  let capErr = '';
+  try {
+    await w.myWebImportFiles([{name: 'big.pdf', type: 'application/pdf',
+      size: 60 * 1024 * 1024}]);
+  } catch (e) { capErr = e.message; }
+  assert('v3.5 web import enforces 50MB cap', capErr.includes('too large'));
+  assert('v3.5 import error text friendly + bilingual',
+    w.myImportErrorText(new Error('too many pages')).length > 10);
+  // manage screen: books + link form
+  w.closeModal();
+  w.go('my-manage', w.buildMyManage);
+  assert('v3.5 manage screen lists book + link form + storage',
+    d.body.textContent.includes('My Day') &&
+    !!d.getElementById('my-link-title') &&
+    !!d.getElementById('my-link-url') &&
+    !!d.getElementById('my-add-link-btn') &&
+    !!d.getElementById('my-storage-note'));
+  d.getElementById('my-link-title').value = 'Story Site';
+  d.getElementById('my-link-url').value = 'https://example.com/books';
+  d.getElementById('my-add-link-btn').click();
+  assert('v3.5 manage add-link saves bookmark',
+    w.myLinks().length === 1 && w.myLinks()[0].title === 'Story Site');
+  // native bridge + manifest declarations
+  assert('v3.5 native SAF import + PdfRenderer + MediaRecorder + mic permission',
+    javaSrc.includes('ACTION_OPEN_DOCUMENT') &&
+    javaSrc.includes('PdfRenderer') &&
+    javaSrc.includes('MediaRecorder') &&
+    javaSrc.includes('FEATURE_MICROPHONE') &&
+    javaSrc.includes('REQ_RECORD_AUDIO') &&
+    javaSrc.includes('serveMyBookFile') &&
+    javaSrc.includes('openExternalLink') &&
+    man33.includes('android.permission.RECORD_AUDIO') &&
+    man33.includes('android.hardware.microphone'));
+  assert('v3.5 web pdf.js lazy load + IndexedDB storage + getUserMedia',
+    mySrc.includes('pdfjs/pdf.min.js') &&
+    mySrc.includes('indexedDB.open') &&
+    mySrc.includes('getUserMedia') &&
+    mySrc.includes('MediaRecorder') &&
+    fs.existsSync(__dirname + '/../tools/pdfjs/pdf.min.js') &&
+    fs.existsSync(__dirname + '/../tools/pdfjs/pdf.worker.min.js'));
+  assert('v3.5 audio attachment: page/book audio, priority, native pick',
+    mySrc.includes('myPickAudio') &&
+    mySrc.includes('toggleMyBookAudio') &&
+    mySrc.includes('my-book-audio-btn') &&
+    mySrc.includes('my-page-audio-btn') &&
+    mySrc.includes('my-book-audio-attach-btn') &&
+    mySrc.indexOf('if(page.audio)return playMyAudio') <
+      mySrc.indexOf('if(book&&book.audio') &&
+    javaSrc.includes('pickMyBookAudio') &&
+    javaSrc.includes('importMyBookAudio') &&
+    javaSrc.includes('audio/wav'));
+  // whole-book audio reader button renders when attached
+  const audioBook = JSON.parse(JSON.stringify(w.myBooks()[0]));
+  audioBook.pages[0].audio = '';
+  audioBook.audio = {ref: 'w:fake-book-audio', size: 9999, name: 'story.mp3'};
+  w.saveMyBooks([audioBook]);
+  w.closeModal();
+  w.showScreen('reader-my', s => w.buildMyReader(s, audioBook.id, 0));
+  assert('v3.5 reader shows whole-book audio play/pause button',
+    !!d.getElementById('my-book-audio-btn') &&
+    d.body.textContent.includes('story.mp3') &&
+    w.myBookSize(audioBook) >= 9999);
+  assert('v3.5 backup export/import + persistence + sync timestamps',
+    mySrc.includes('ktv-mybooks-backup') &&
+    mySrc.includes('startMyBackupExport') &&
+    mySrc.includes('startMyBackupImport') &&
+    mySrc.includes('myAudioTimestamps') &&
+    mySrc.includes('my-sync-mark') &&
+    javaSrc.includes('exportMyBackup') &&
+    javaSrc.includes('importMyBackup') &&
+    javaSrc.includes('ACTION_CREATE_DOCUMENT') &&
+    fs.readFileSync(www + 'sw.js', 'utf8').includes('IndexedDB'));
+  // backup round-trip (mocked blobs: text-only book + link)
+  const backup = await w.myBuildBackup();
+  assert('v3.5 backup build has format/books/links',
+    backup.format === 'ktv-mybooks-backup' &&
+    Array.isArray(backup.books) && Array.isArray(backup.links));
+  const beforeBooks = w.myBooks().length;
+  const restored = await w.myApplyBackup(JSON.parse(JSON.stringify(backup)));
+  assert('v3.5 backup round-trip merges with fresh ids',
+    restored >= 1 && w.myBooks().length === beforeBooks + restored &&
+    new Set(w.myBooks().map(b => b.id)).size === w.myBooks().length);
+  let badBackup = false;
+  try { await w.myApplyBackup({format: 'nope'}); } catch (e) { badBackup = true; }
+  assert('v3.5 bad backup rejected', badBackup);
+  assert('v3.5 audio guide bilingual in maker + import',
+    mySrc.includes('myAudioGuideHtml') &&
+    mySrc.includes('逐页音频最准') &&
+    mySrc.includes('per-page audio syncs best') &&
+    mySrc.includes('my-audio-guide'));
+  assert('v3.5 no scraping: bookmarks only open external site',
+    mySrc.includes('window.open(url') &&
+    !mySrc.includes('fetch(item.url') &&
+    javaSrc.includes('ACTION_VIEW'));
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

@@ -110,7 +110,14 @@
   parent hint when a voice pack is missing, parent-area status/sound-test.
 
 ## Code
-- Original HTML/CSS/JS + single Java WebView shell. No third-party libraries.
+- Original HTML/CSS/JS + single Java WebView shell.
+- Web PDF import (v3.5): PDF.js 3.11.174 by Mozilla Foundation,
+  Apache License 2.0 (tools/pdfjs/, copied into docs/pdfjs/ by
+  web-build.sh; not bundled in the APK, which uses native PdfRenderer).
+- My Books (v3.5): parent-imported/made books and voice recordings are
+  the family's own content, stored only on-device (app-private files /
+  browser IndexedDB), never uploaded. Link bookmarks open the original
+  site; no third-party book content is fetched or scraped.
 - Build: Temurin JDK 17 + Android SDK build-tools 34 (aapt2/d8/zipalign/
   apksigner), hand-rolled `build.sh`. Signing keystore: `kids-tv.keystore`
   in project root — keep it; updates must use the same key.

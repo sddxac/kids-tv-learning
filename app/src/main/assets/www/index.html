@@ -185,6 +185,9 @@ body.reduced-motion *,body.reduced-motion *::before,body.reduced-motion *::after
 .lang-btn{border:none;background:transparent;color:#fff;font-family:inherit;font-weight:bold;font-size:1.35vw;padding:.7vh 1.1vw;border-radius:1.6vw;cursor:pointer}
 .lang-btn.selected{background:#ffd166;color:#223}
 .lang-sub{font-size:.82em;opacity:.92}
+.my-input{display:block;width:min(72vw,900px);margin:0 auto 1.2vh;padding:1.4vh 1.6vw;border:.3vw solid rgba(255,255,255,.45);border-radius:1.2vw;background:rgba(255,255,255,.96);color:#223;font:inherit;font-size:1.6vw}
+textarea.my-input{resize:vertical}
+#my-maker-body .my-input,#my-manage-body .my-input{margin-left:0}
 .loading{font-size:2.2vw;font-weight:bold;text-align:center;padding:6vh 0}
 .spin{display:inline-block;animation:spin 1.4s linear infinite;font-size:3.4vw}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -1042,6 +1045,7 @@ function playClipSeq(names,fallback){
  return trackProtectedAudio(playClipSeqInner(names,fallback));
 }
 function stopSpeak(){
+ if(window.__stopMyAudio)window.__stopMyAudio();
  stopWebTts();
  resetAudioGate();
  speechToken++; /* cancel pending online narration + its fallback */
@@ -1345,6 +1349,11 @@ function moveFocus(dir){
 }
 document.addEventListener("keydown",function(ev){
  var k=ev.key;
+ var tag=ev.target&&ev.target.tagName;
+ if(tag==="INPUT"||tag==="TEXTAREA"){
+  if(k==="Escape"){ev.target.blur();}
+  return; /* typing in maker/bookmark fields */
+ }
  if(k==="ArrowLeft"||k==="ArrowRight"||k==="ArrowUp"||k==="ArrowDown"){
   ev.preventDefault();
   if(window.__mazeKey&&window.__mazeKey(k))return;
@@ -1464,6 +1473,7 @@ if(isWeb()&&"serviceWorker" in navigator&&
 <script src="maths.js"></script>
 <script src="thinking.js"></script>
 <script src="books.js"></script>
+<script src="mybooks.js"></script>
 <script src="why.js"></script>
 <script src="adventure.js"></script>
 <script src="home.js"></script>
