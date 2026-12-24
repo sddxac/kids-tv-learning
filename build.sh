@@ -52,10 +52,10 @@ fi
 echo "== apksigner sign =="
 "$BT/apksigner" sign --ks "$PWD/kids-tv.keystore" --ks-pass "pass:$KEYSTORE_PASS" \
   --key-pass "pass:$KEYSTORE_PASS" --ks-key-alias kidstv \
-  --out "$OUT/kids-tv-learning-v3.6.apk" "$OUT/app-aligned.apk"
+  --out "$OUT/kids-tv-learning-v3.7.apk" "$OUT/app-aligned.apk"
 
 echo "== verify =="
-"$BT/apksigner" verify --verbose "$OUT/kids-tv-learning-v3.6.apk"
-"$BT/aapt2" dump badging "$OUT/kids-tv-learning-v3.6.apk" | head -30
-ls -lh "$OUT/kids-tv-learning-v3.6.apk"
+"$BT/apksigner" verify --verbose "$OUT/kids-tv-learning-v3.7.apk"
+"$BT/aapt2" dump badging "$OUT/kids-tv-learning-v3.7.apk" | head -30
+ls -lh "$OUT/kids-tv-learning-v3.7.apk"
 echo "BUILD_OK"

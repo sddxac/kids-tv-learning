@@ -21,6 +21,11 @@ Online EPUB text is cleaned and language-checked: DOCTYPE/CDATA/entity
 artifacts, non-Latin credit lines and publisher back matter are stripped,
 and books that do not read as English are refused with a friendly message.
 
+v3.7 adds Today's Plan (parent-configurable daily checklist with an
+optional gentle finish-before-free-play lock), Listening playlists
+(story/phonics/Why?/my-book audio with dim-screen mode) and a Weak
+Words book (unmastered sounds/words to practise until they clear).
+
 No ads, no login, no analytics. Progress (stars/stickers) stays on device.
 
 Latest APK (Android TV / box / phone): https://github.com/sddxac/kids-tv-learning/releases/latest/download/kids-tv-learning.apk

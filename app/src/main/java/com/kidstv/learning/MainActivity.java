@@ -896,6 +896,32 @@ public class MainActivity extends Activity {
             });
         }
 
+        // v3.7 listening player: pause/resume the current bundled clip
+        // without losing the sequence position.
+        @JavascriptInterface
+        public void pauseClips() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (clipPlayer != null) {
+                        try {
+                            if (clipPlayer.isPlaying()) clipPlayer.pause();
+                        } catch (Exception ignored) {}
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void resumeClips() {
+            runOnUiThread(new Runnable() {
+                @Override public void run() {
+                    if (clipPlayer != null && clipSeqId >= 0) {
+                        try { clipPlayer.start(); } catch (Exception ignored) {}
+                    }
+                }
+            });
+        }
+
         @JavascriptInterface
         public void stopClips() {
             runOnUiThread(new Runnable() {

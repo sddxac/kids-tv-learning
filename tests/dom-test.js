@@ -3,7 +3,7 @@ const path = require('path');
 const { JSDOM, VirtualConsole } = require('jsdom');
 const www = path.join(__dirname, '..', 'app/src/main/assets/www') + '/';
 let html = fs.readFileSync(www + 'index.html', 'utf8');
-for (const f of ['epub-web.js', 'art.js', 'phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'mybooks.js', 'why.js', 'adventure.js', 'home.js']) {
+for (const f of ['epub-web.js', 'art.js', 'phonics.js', 'narration.js', 'maths.js', 'thinking.js', 'books.js', 'mybooks.js', 'why.js', 'adventure.js', 'plan.js', 'home.js']) {
   html = html.replace('<script src="' + f + '"></script>',
     '<script>' + fs.readFileSync(www + f, 'utf8') + '</script>');
 }
@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 27/3.6',
+  assert('v3.3 android localized label + version 28/3.7',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="27"') &&
-    man33.includes('android:versionName="3.6"') &&
+    man33.includes('android:versionCode="28"') &&
+    man33.includes('android:versionName="3.7"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2398,14 +2398,182 @@ setTimeout(async () => {
     mySrc.includes('myCopyrightConfirm(function(){startMyBackupImportPick') &&
     mySrc.includes('Only import content you created or have the right to use'));
   w.showScreen('credits', w.buildCredits);
-  assert('v3.6 parent About full copyright notice + v3.6 label',
+  assert('v3.6 parent About full copyright notice + v3.7 label',
     d.body.textContent.includes('版权与责任') &&
     d.body.textContent.includes('Copyright & responsibility') &&
     d.body.textContent.includes('does not store, access, distribute') &&
     d.body.textContent.includes('CREDITS.md') &&
-    d.body.textContent.includes('v3.6') &&
+    d.body.textContent.includes('v3.7') &&
     homeSrc36.includes('Global Digital Library'));
   w.closeModal();
+
+
+  // ---- v3.7: Today's Plan + Listening + Weak Words ----
+  const planSrc = fs.readFileSync(www + 'plan.js', 'utf8');
+  w.store.set('ktv-plan-config', null); w.store.set('ktv-plan-day', null);
+  w.goHome();
+  assert('v3.7 home has plan/listening/weak entries',
+    !!d.getElementById('plan-btn') &&
+    d.getElementById('plan-btn').textContent.includes('0/5') &&
+    !!d.getElementById('home-listen-btn') &&
+    !!d.getElementById('home-weak-btn'));
+  assert('v3.7 plan defaults: 5 steps on, lock off',
+    w.planEnabledSteps().length === 5 &&
+    w.planConfig().lock === false &&
+    w.planProgress().total === 5 && !w.planLocked());
+  w.go('plan', w.buildPlan);
+  assert('v3.7 plan screen lists 5 focusable steps',
+    d.querySelectorAll('.plan-step').length === 5 &&
+    !!d.getElementById('plan-settings-btn'));
+  // parent config: turn maths off, lock on
+  const cfg37 = w.planConfig();
+  cfg37.steps.maths = false; cfg37.lock = true;
+  w.savePlanConfig(cfg37);
+  assert('v3.7 config persists + lock engages while incomplete',
+    w.planEnabledSteps().length === 4 && w.planLocked() === true);
+  w.goHome();
+  d.querySelector('.home-tile').click();
+  assert('v3.7 locked tile opens gentle plan modal, not the section',
+    d.getElementById('modal').classList.contains('show') &&
+    d.getElementById('modal-text').textContent.includes('今日计划') &&
+    d.getElementById('screen-home') !== null);
+  w.closeModal();
+  // parent override lifts lock for today
+  const day37 = w.planDay(); day37.override = true; w.savePlanDay(day37);
+  assert('v3.7 parent override lifts lock', w.planLocked() === false);
+  const day37b = w.planDay(); day37b.override = false; w.savePlanDay(day37b);
+  // completing steps: book hook + listening hook + direct marks
+  w.recordBookRead();
+  assert('v3.7 finishing a book ticks plan book step',
+    w.planDay().done.book === true);
+  assert('v3.7 markPlanDone idempotent',
+    w.markPlanDone('phonics') === true &&
+    w.markPlanDone('phonics') === false);
+  w.markPlanDone('thinking');
+  w.markPlanDone('listening');
+  assert('v3.7 all enabled steps done = complete + lock released',
+    w.planProgress().complete === true && w.planLocked() === false &&
+    w.planDay().celebrated === true);
+  w.closeModal();
+  // plan settings screen toggles
+  w.go('plan-settings', w.buildPlanSettings);
+  assert('v3.7 plan settings toggles + lock toggle render',
+    d.querySelectorAll('.plan-toggle').length === 5 &&
+    !!d.getElementById('plan-lock-toggle'));
+  d.getElementById('plan-toggle-maths').click();
+  assert('v3.7 settings toggle re-enables maths',
+    w.planConfig().steps.maths === true);
+  // reset plan state for later tests
+  w.store.set('ktv-plan-config', null); w.store.set('ktv-plan-day', null);
+  w.closeModal();
+
+  // listening playlists from existing assets only
+  const lists37 = w.listeningPlaylists();
+  const byId37 = {}; lists37.forEach(l => { byId37[l.id] = l; });
+  assert('v3.7 listening playlists books/phonics/why (+my when audio)',
+    byId37.books.tracks.length === w.OFFLINE_BOOKS.length &&
+    byId37.phonics.tracks.length >= 20 &&
+    byId37.why.tracks.length === w.WHY_CARDS.length);
+  let listenMissing = [];
+  lists37.forEach(l => l.tracks.forEach(t => (t.clips || []).forEach(c => {
+    const f = audioDir + c + '.mp3';
+    if (!fs.existsSync(f) || fs.statSync(f).size < 500) listenMissing.push(c);
+  })));
+  assert('v3.7 every listening clip exists on disk (' +
+    listenMissing.length + ' missing)', listenMissing.length === 0);
+  if (listenMissing.length) console.log('missing listen clips:', listenMissing.slice(0, 8));
+  // player flow with mocked clip playback
+  const realPlayClipSeq = w.playClipSeq;
+  let played37 = [];
+  w.playClipSeq = (names) => { played37.push(names.slice());
+    return Promise.resolve(true); };
+  w.store.set('ktv-plan-day', null);
+  w.saveListenPrefs({loop: false, shuffle: false});
+  w.go('listening', w.buildListening);
+  assert('v3.7 listening screen picker + controls',
+    !!d.getElementById('listen-list-books') &&
+    !!d.getElementById('listen-play-btn') &&
+    !!d.getElementById('listen-next-btn') &&
+    !!d.getElementById('listen-loop-btn') &&
+    !!d.getElementById('listen-shuffle-btn') &&
+    !!d.getElementById('listen-dim-btn'));
+  d.getElementById('listen-list-why').click();
+  await wait(80);
+  assert('v3.7 listening auto-advances + ticks plan listening step',
+    played37.length >= 2 && w.planDay().done.listening === true &&
+    d.getElementById('listen-now').textContent.includes('/'));
+  w.stopListening();
+  const playedBefore37 = played37.length;
+  await wait(60);
+  assert('v3.7 stop halts playlist advance',
+    played37.length === playedBefore37 &&
+    w.listenState.playing === false);
+  // pause/resume state (native bridge methods exist in Java)
+  w.listenState.playing = true; w.listenState.paused = false;
+  w.pauseListening();
+  assert('v3.7 pause state + native pauseClips/resumeClips bridge',
+    w.listenState.paused === true &&
+    javaSrc.includes('public void pauseClips()') &&
+    javaSrc.includes('public void resumeClips()'));
+  w.resumeListening();
+  assert('v3.7 resume clears paused', w.listenState.paused === false);
+  w.stopListening();
+  // dim screen overlay + wake
+  w.setListenDim(true);
+  assert('v3.7 dim overlay shows with wake button focused',
+    !!d.getElementById('listen-dim') &&
+    !!d.getElementById('listen-wake-btn'));
+  d.getElementById('listen-wake-btn').click();
+  assert('v3.7 wake removes dim overlay',
+    !d.getElementById('listen-dim'));
+  w.playClipSeq = realPlayClipSeq;
+  w.store.set('ktv-plan-day', null);
+
+  // weak words: derived from progress, mastered excluded
+  const savedPlayed37 = JSON.parse(JSON.stringify(w.progress.played || {}));
+  w.progress.played = {items: {
+    'sound:sh': {a: 4, c: 1},          // weak
+    'word:cat': {a: 3, c: 1},          // weak
+    'sound:s': {a: 4, c: 4},           // mastered
+    'word:dog': {a: 1, c: 1},          // one lucky try, not weak
+    'maths:count': {a: 5, c: 1}        // not sound/word, excluded
+  }, diff: {}, booksRead: 0, week: {key: '', stars: 0}};
+  const weak37 = w.weakItems();
+  assert('v3.7 weak items = unmastered sounds/words only',
+    weak37.length === 2 &&
+    weak37.some(i => i.key === 'sound:sh') &&
+    weak37.some(i => i.key === 'word:cat'));
+  w.go('weak-words', w.buildWeakWords);
+  assert('v3.7 weak book lists cards + practise-all',
+    d.querySelectorAll('.weak-card').length === 2 &&
+    !!d.getElementById('weak-practice-all'));
+  // practice a sound: correct answer records + advances
+  w.startWeakPractice([{key: 'sound:sh', kind: 'sound', id: 'sh',
+    a: 4, c: 1, acc: 0.25}]);
+  assert('v3.7 weak practice renders options',
+    d.querySelectorAll('#weak-body .option').length === 3);
+  const correct37 = [...d.querySelectorAll('#weak-body .option')]
+    .find(b => b.dataset.value === 'sh');
+  correct37.click();
+  assert('v3.7 weak practice records first-try result',
+    w.progress.played.items['sound:sh'].a === 5 &&
+    w.progress.played.items['sound:sh'].c === 2);
+  await wait(1800);
+  assert('v3.7 weak practice finish screen after last item',
+    d.body.textContent.includes('错词本') &&
+    (d.body.textContent.includes('练完啦') ||
+     d.body.textContent.includes('清空')));
+  // mastering removes from book; empty book celebrates
+  w.progress.played.items['sound:sh'] = {a: 5, c: 4};
+  w.progress.played.items['word:cat'] = {a: 4, c: 3};
+  assert('v3.7 mastered items leave the weak book',
+    w.weakItems().length === 0);
+  w.go('weak-words', w.buildWeakWords);
+  assert('v3.7 empty weak book celebration screen',
+    d.body.textContent.includes('全部掌握'));
+  w.progress.played = savedPlayed37; w.saveProgress();
+  w.store.set('ktv-plan-config', null); w.store.set('ktv-plan-day', null);
+  w.closeModal(); w.goHome();
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

@@ -1,9 +1,9 @@
 {
-  "versionCode": 27,
-  "versionName": "3.6",
+  "versionCode": 28,
+  "versionName": "3.7",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.6/kids-tv-learning.apk",
-  "apkSize": 28760403,
-  "notesZh": "新增版权提示：首次导入/做绘本前确认只使用自己创作或有权使用的内容；家长区与README加版权与责任说明。用户内容只存本机，开发者不保存不传播。",
-  "notesEn": "Copyright notices: confirm you created or have the right to use imported/made content before first use; copyright & responsibility section in parent About and README. User content stays on-device only."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.7/kids-tv-learning.apk",
+  "apkSize": 28768659,
+  "notesZh": "新增今日计划（家长可配每日清单，可选先完成再自由玩）、熏听播放列表（绘本/拼读/为什么/我的绘本音频，可息屏听）、错词本（还不熟的发音单词集中练习，掌握后消失）。",
+  "notesEn": "New Today's Plan (parent-configurable daily checklist, optional finish-before-free-play), Listening playlists (stories/phonics/Why?/my-book audio, dim-screen mode), and Weak Words book (practise unmastered sounds/words until they clear)."
 }

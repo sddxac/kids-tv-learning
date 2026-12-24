@@ -376,7 +376,7 @@ function adventureOptions(body,options,ansValue,onFirst,onCorrect,optNarrFn,optS
    if(correct){
     answered=true;b.classList.add("correct");sndCorrect();
     mascotReact("cheer");
-    addStars(1,"adventure");
+    addStars(1,adventureState&&adventureState.planStep?"today-plan":"adventure");
     fb.textContent="🎉 "+L("太棒了！","Well done!");
     if(onCorrect)onCorrect();
     advanceLater(function(){adventureNext(firstCorrect);},1600);
@@ -543,6 +543,22 @@ function adventureWhy(body){
 }
 function buildAdventureFinish(scr){
  var st=adventureState||{score:0,steps:[]};
+ if(st.planStep){ /* v3.7: plan mini-round finish */
+  var stepId=st.planStep;adventureState=null;
+  topBar(scr,"📋 "+L("今日计划","Today's Plan"));
+  var pc=el("div","center grow");
+  pc.innerHTML='<div class="big-emoji">✅</div><div class="question">'+
+   LB("这一步完成啦！","Step complete!")+"</div>";
+  var prow=el("div","row");prow.style.justifyContent="center";
+  prow.appendChild(makeBtn("📋 "+L("回今日计划","Back to Today's Plan"),
+   "green",function(){showScreen("plan",buildPlan);}));
+  prow.appendChild(makeBtn("🏠 "+L("回首页","Home"),"blue",
+   function(){goHome();}));
+  pc.appendChild(prow);scr.appendChild(pc);
+  mascotReact("cheer");sndCelebrate();confetti(30);
+  markPlanDone(stepId);
+  return;
+ }
  topBar(scr,"🗺️ "+L("今日冒险","Today's Adventure"));
  var c=el("div","center grow");
  c.innerHTML='<div class="chest-wrap">'+chestSvg()+'</div><div class="question">'+

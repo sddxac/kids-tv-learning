@@ -22,8 +22,17 @@ function buildHome(scr){
 
  var advRow=el("div","row");advRow.style.justifyContent="center";
  advRow.style.marginBottom=".6vh";
+ var pp=planProgress();
+ var planBtn=makeBtn("📋 "+L("今日计划","Today's Plan")+" "+
+  pp.done+"/"+pp.total+(pp.complete?" 🏆":""),"green",
+  function(){go("plan",buildPlan);});
+ planBtn.id="plan-btn";planBtn.style.fontSize="2.1vw";
+ planBtn.style.padding="1.4vh 3vw";
+ advRow.appendChild(planBtn);
  var advBtn=makeBtn("🗺️ "+L("今日冒险","Today's Adventure")+" 🧰","pink",
-  function(){adventureState=null;go("adventure",buildAdventure);});
+  function(){
+   if(planLocked()){planLockModal();return;}
+   adventureState=null;go("adventure",buildAdventure);});
  advBtn.id="adventure-btn";advBtn.style.fontSize="2.1vw";
  advBtn.style.padding="1.4vh 3.4vw";
  advRow.appendChild(advBtn);
@@ -32,7 +41,8 @@ function buildHome(scr){
   var cont=continueReadingEntry();
   if(cont){
    var contBtn=makeBtn("▶️ "+L("继续阅读","Continue")+" "+cont.cover,
-    "green",function(){sndPop();cont.open();});
+    "green",function(){sndPop();
+     if(planLocked()){planLockModal();return;}cont.open();});
    contBtn.id="home-continue-btn";
    contBtn.style.fontSize="1.8vw";contBtn.style.padding="1.4vh 2.2vw";
    advRow.appendChild(contBtn);
@@ -52,7 +62,8 @@ function buildHome(scr){
   b.style.background=t[5];
   b.innerHTML='<div class="icon">'+tileIcon(t[0])+'</div><div class="name">'+LB(t[1],t[2])+'</div>'+
    '<div class="desc">'+LB(t[3],t[4])+"</div>";
-  b.addEventListener("click",function(){sndPop();t[6]();});
+  b.addEventListener("click",function(){sndPop();
+   if(planLocked()){planLockModal();return;}t[6]();});
   grid.appendChild(b);
  });
  scr.appendChild(grid);
@@ -91,13 +102,21 @@ function buildHome(scr){
  scr.appendChild(rateRow);
  var foot=el("div","row");foot.style.justifyContent="center";
  foot.appendChild(makeBtn("🏆 "+L("我的贴纸","My Stickers"),"purple small",function(){go("stickers",buildStickers);}));
+ var listenBtn=makeBtn("🎧 "+L("熏听","Listening"),"blue small",
+  function(){go("listening",buildListening);});
+ listenBtn.id="home-listen-btn";foot.appendChild(listenBtn);
+ var weakCount=weakItems().length;
+ var weakBtn=makeBtn("🎯 "+L("错词本","Weak Words")+
+  (weakCount?" ("+weakCount+")":""),"pink small",
+  function(){go("weak-words",buildWeakWords);});
+ weakBtn.id="home-weak-btn";foot.appendChild(weakBtn);
  foot.appendChild(makeBtn("👨‍👩‍👧 "+L("家长区 / 关于","Parents / About"),"ghost small",parentGate));
  var updBtn=makeBtn(isWeb()?"🌐 "+L("网页版 · 自动更新","Web · auto-updates")
    :"🔄 "+L("检查更新","Check for updates"),"blue small",function(){checkForUpdates();});
  updBtn.id="check-update-btn";foot.appendChild(updBtn);
  if(!isWeb())foot.appendChild(makeBtn("🚪 "+L("退出","Exit"),"ghost small",showExitConfirm));
  scr.appendChild(foot);
- setFocus(advBtn);
+ setFocus(planBtn);
 }
 /* STICKERS + nextSticker() live in index.html (addStars needs them). */
 function buildStickers(scr){
@@ -140,10 +159,10 @@ function buildCredits(scr){
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
   isWeb()
-   ? ["<b>Kids Learning Park 儿童学习乐园 v3.6（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
-      "<b>Kids Learning Park 儿童学习乐园 v3.6 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
-   : ["<b>Kids Learning Park 儿童学习乐园 v3.6</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-      "<b>Kids Learning Park 儿童学习乐园 v3.6</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+   ? ["<b>Kids Learning Park 儿童学习乐园 v3.7（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
+      "<b>Kids Learning Park 儿童学习乐园 v3.7 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
+   : ["<b>Kids Learning Park 儿童学习乐园 v3.7</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+      "<b>Kids Learning Park 儿童学习乐园 v3.7</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -218,6 +237,18 @@ function buildCredits(scr){
  musicBtn.setAttribute("aria-pressed",musicOn?"true":"false");
  rateRow.appendChild(musicBtn);
  scr.appendChild(rateRow);
+ var planRow=el("div","row");
+ planRow.style.justifyContent="center";planRow.style.marginTop="1.2vh";
+ var planSetBtn=makeBtn("📋 "+L("今日计划设置","Today's Plan settings"),
+  "green small",function(){go("plan-settings",buildPlanSettings);});
+ planSetBtn.id="plan-settings-btn-parent";planRow.appendChild(planSetBtn);
+ var listenBtn2=makeBtn("🎧 "+L("熏听","Listening"),"blue small",
+  function(){go("listening",buildListening);});
+ planRow.appendChild(listenBtn2);
+ var weakBtn2=makeBtn("🎯 "+L("错词本","Weak Words"),"pink small",
+  function(){go("weak-words",buildWeakWords);});
+ planRow.appendChild(weakBtn2);
+ scr.appendChild(planRow);
  var myRow=el("div","row");myRow.style.justifyContent="center";myRow.style.marginTop="1.2vh";
  var importBtn=makeBtn("📥 "+L("导入绘本","Import book"),"green small",function(){
   startMyImport(function(){showScreen("credits",buildCredits);});});
