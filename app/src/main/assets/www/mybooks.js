@@ -48,7 +48,9 @@ function cleanMyTitle(name){
  return s;
 }
 function myDisplayTitle(title,max){
- var s=String(title||"");
+ /* v4.1: clean at display time too, so books imported before the
+    v3.8 title cleanup no longer show their hash suffix. */
+ var s=cleanMyTitle(title)||String(title||"");
  max=max||34;
  return s.length>max?s.slice(0,max-1)+"…":s;
 }
@@ -745,10 +747,9 @@ function buildMyReader(scr,bookId,page){
  topBar(scr,"📖 "+myDisplayTitle(book.title,34));
  var p=book.pages[page];
  var hasText=!!(p.textEn||p.textZh);
- var wrap=el("div","row grow");
- wrap.style.alignItems="center";wrap.style.justifyContent="center";
- wrap.style.gap="2vw";
- var left=el("div","center");
+ var wrap=el("div","reader-wrap"+(p.img?"":" no-media")+
+  (hasText?"":" no-text"));
+ var left=el("div","reader-media");
  /* v3.8: page image fills the reader (trimmed at import); tap/OK
     toggles zoom, arrows/drag pan while zoomed. */
  var zoomWrap=el("button","focusable my-zoom-wrap");
@@ -800,7 +801,8 @@ function buildMyReader(scr,bookId,page){
  left.appendChild(zoomWrap);
  if(!p.img)left.appendChild(el("div","page-emoji","📕"));
  wrap.appendChild(left);
- var right=el("div","");right.style.maxWidth=hasText?"38vw":"24vw";
+ var right=el("div",readerTextPanelClass(
+  (p.textEn||"")+" "+(p.textZh||""),!!p.img));
  var mode=langMode();
  if(mode!=="zh"&&p.textEn){
   var enLine=el("div","");enLine.id="reader-text";
@@ -838,7 +840,7 @@ function buildMyReader(scr,bookId,page){
   if(finished)return;finished=true;
   stopMyBookAudio();
   recordBookRead();celebrate(2,"","book-my");
-  showModal("📖 "+L("读完啦！","The End!")+"\n《"+book.title+"》",[
+  showModal("📖 "+L("读完啦！","The End!")+"\n《"+myDisplayTitle(book.title,40)+"》",[
    {label:L("再读一次","Read again"),cls:"green",fn:function(){
      showScreen("reader-my",function(s){buildMyReader(s,bookId,0);});}},
    {label:L("选别的书","Choose another"),cls:"blue",fn:function(){goBack();}}]);

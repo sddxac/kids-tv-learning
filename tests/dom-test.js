@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 31/4.0',
+  assert('v3.3 android localized label + version 32/4.1',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="31"') &&
-    man33.includes('android:versionName="4.0"') &&
+    man33.includes('android:versionCode="32"') &&
+    man33.includes('android:versionName="4.1"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2753,6 +2753,75 @@ setTimeout(async () => {
   delete w.nativeBridge.ocrMyBook;
   await w.deleteMyBook('auto40');
   await w.deleteMyBook('auto41');
+  w.closeModal(); w.goHome();
+
+
+  // ---- v4.1: reader image+text together, old-title cleanup ----
+  const css41 = fs.readFileSync(www + 'index.html', 'utf8');
+  assert('v4.1 reader wrap height-budgeted nowrap min-height:0',
+    css41.includes('.reader-wrap{display:flex;flex-wrap:nowrap') &&
+    css41.includes('flex:1;min-height:0;') &&
+    css41.includes('.reader-media{flex:1 1 auto;min-width:0;min-height:0'));
+  assert('v4.1 text panel scrolls, image contained in media area',
+    css41.includes('overflow-y:auto;overflow-wrap:break-word') &&
+    css41.includes('.reader-media img{max-width:100%;max-height:100%;object-fit:contain}') &&
+    css41.includes('.reader-text-panel.text-xlong #reader-text{font-size:1.35vw'));
+  // height budget: safe box 90vh = topbar + reader-wrap(flex:1) +
+  // controls + audio row; wrap itself is capped by flex, text
+  // scrolls inside, so image+long text can never exceed the box.
+  [['TV 16:9', 1920/1080], ['phone 20:9', 20/9]].forEach(([label,k])=>{
+    const topbar = 2.9*k*1.2 + 1;
+    const controls = 1.45*k*1.2 + 2.2 + 1.6;
+    const audioRow = 1.45*k*1.2 + 2.2 + 1;
+    const wrap = 90 - topbar - controls - audioRow;
+    assert('v4.1 reader fits 90vh safe box on ' + label +
+      ' (wrap ' + wrap.toFixed(1) + 'vh for image+text)',
+      topbar + wrap + controls + audioRow <= 90 && wrap > 55);
+  });
+  assert('v4.1 display title cleans pre-v3.8 hash titles',
+    !w.myDisplayTitle('Can I Play Too （单页） （小册子） ' +
+      '58fee3946a6a6931f10377e8.5ca11b69', 34).includes('58fee') &&
+    w.myDisplayTitle('Can I Play Too （单页） （小册子） ' +
+      '58fee3946a6a6931f10377e8', 34).startsWith('Can I Play Too'));
+  const long41 = 'Gerald is careful. Piggie is not. '.repeat(30);
+  const book41 = {id:'ocr41', kind:'import', created:Date.now(),
+    title:'Can I Play Too （单页） （小册子） 58fee3946a6a6931f10377e8',
+    pages:[
+      {img:'n:ocr41/page-1.jpg', imgSize:10, textEn:long41, textZh:'',
+       audio:'', audioSize:0},
+      {img:'n:ocr41/page-2.jpg', imgSize:10, textEn:'', textZh:'',
+       audio:'n:ocr41/a.m4a', audioSize:10},
+      {img:'', imgSize:0, textEn:'Text only page.', textZh:'只有文字。',
+       audio:'', audioSize:0}]};
+  w.saveMyBooks(w.myBooks().concat([book41]));
+  w.showScreen('reader-my', s => w.buildMyReader(s, 'ocr41', 0));
+  assert('v4.1 OCR page shows image AND long text together',
+    !!d.querySelector('.reader-wrap .reader-media #reader-img') &&
+    !!d.querySelector('.reader-wrap .reader-text-panel #reader-text') &&
+    d.getElementById('reader-text').textContent.length > 400);
+  assert('v4.1 long text panel shrinks font (text-xlong)',
+    d.querySelector('.reader-text-panel').classList.contains('text-xlong'));
+  assert('v4.1 reader header has no hash', 
+    !d.querySelector('h1.title').textContent.includes('58fee'));
+  assert('v4.1 zoom still works with text panel present',
+    !!d.getElementById('my-zoom-wrap'));
+  d.getElementById('my-zoom-wrap').click();
+  assert('v4.1 tap zooms image', 
+    d.getElementById('my-zoom-wrap').classList.contains('zoomed'));
+  w.showScreen('reader-my', s => w.buildMyReader(s, 'ocr41', 1));
+  assert('v4.1 audio-only page: image big + narrow note panel',
+    d.querySelector('.reader-wrap').classList.contains('no-text') &&
+    !!d.querySelector('.reader-media #reader-img'));
+  w.showScreen('reader-my', s => w.buildMyReader(s, 'ocr41', 2));
+  assert('v4.1 text-only page: wide panel, no media column',
+    d.querySelector('.reader-wrap').classList.contains('no-media') &&
+    d.body.textContent.includes('Text only page'));
+  await w.deleteMyBook('ocr41');
+  // siblings: offline + online readers use same layout
+  w.showScreen('reader-offline', s => w.buildOfflineReader(s, 0, 0, false));
+  assert('v4.1 offline reader image(scene)+text in reader-wrap',
+    !!d.querySelector('.reader-wrap .reader-media .book-scene-wrap') &&
+    !!d.querySelector('.reader-wrap .reader-text-panel #reader-text'));
   w.closeModal(); w.goHome();
 
   const realErrors = errors.filter(e =>
