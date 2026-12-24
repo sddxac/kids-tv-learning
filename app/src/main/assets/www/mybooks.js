@@ -585,7 +585,9 @@ function startMyImportPick(after){
 
 /* ---- recorded-voice playback ---- */
 var myAudioEl=null,myAudioResolve=null;
+var myNarrationGen=0; /* v4.4: segment chain dies on exit/page turn */
 function stopMyAudio(){
+ myNarrationGen++;
  if(myAudioEl){try{myAudioEl.pause();}catch(e){}myAudioEl=null;}
  if(myAudioResolve){var r=myAudioResolve;myAudioResolve=null;r(false);}
 }
@@ -634,9 +636,12 @@ function myPageNarration(page,book,pageIdx,advanceFn){
   var segs=page.ocrSegments.filter(function(x){
    return mode==="both"||x.lang===mode;});
   if(segs.length){
+   var gen=++myNarrationGen;
    var chain=Promise.resolve(true);
    segs.forEach(function(x){
-    chain=chain.then(function(){return speak(x.text,x.lang);});
+    chain=chain.then(function(){
+     if(gen!==myNarrationGen)return false; /* left reader/page */
+     return speak(x.text,x.lang);});
    });
    return chain;
   }
@@ -959,7 +964,7 @@ function myCleanOcrLine(line){
  var t=String(line||"")
   .replace(/[‘’`´]/g,"'").replace(/[“”]/g,'"')
   .replace(/ﬁ/g,"fi").replace(/ﬂ/g,"fl").replace(/ﬀ/g,"ff")
-  .replace(/[#°~^_=+<>\\|@*$%&§©®™•·▪◦†‡]/g," ")
+  .replace(/[#°~^_\\|@*§©®™•·▪◦†‡]/g," ")
   .replace(/\s+/g," ").trim();
  t=t.replace(/[A-Za-z]+/g,function(w){
   var fix=MY_OCR_FIXES[w.toLowerCase()];
@@ -969,8 +974,9 @@ function myCleanOcrLine(line){
    return fix[0].toUpperCase()+fix.slice(1);
   return fix;
  });
- t=t.replace(/(^|\s)[l1](?=\s)/g,"$1I")
-    .replace(/([A-Za-z])0([A-Za-z])/g,"$1o$2")
+ if(/[A-Za-z]/.test(t)&&!/\d/.test(t))
+  t=t.replace(/(^|\s)l(?=\s)/g,"$1I");
+ t=t.replace(/([A-Za-z])0([A-Za-z])/g,"$1o$2")
     .replace(/\s+([,.!?;:，。！？；：])/g,"$1")
     .replace(/!{2,}/g,"!").replace(/\?{2,}/g,"?")
     .replace(/\s+/g," ").trim();
@@ -984,7 +990,10 @@ function myCleanOcrText(raw){
  var lines=String(raw||"").split(/\r?\n/).map(myCleanOcrLine).filter(function(x){
   if(!x)return false;
   var letters=(x.match(/[A-Za-z\u4e00-\u9fff]/g)||[]).length;
-  return letters>=2||(letters>=1&&x.length<=3);
+  if(letters>=2||(letters>=1&&x.length<=3))return true;
+  /* v4.4: keep maths/numeric lines (2 + 3 = 5, 50%, 3.5);
+     a lone page number is still dropped. */
+  return /\d/.test(x)&&/[+\-=<>×÷%]/.test(x);
  });
  var segments=[];
  lines.forEach(function(line){
@@ -993,7 +1002,11 @@ function myCleanOcrText(raw){
    var t=run.trim();if(!t)return;
    var isZh=/[\u4e00-\u9fff]/.test(t);
    if(!isZh&&!/[A-Za-z]/.test(t)){
-    if(segments.length)segments[segments.length-1].text+=t;
+    if(/\d/.test(t)&&/[+\-=<>×÷%]/.test(t)){
+     var lastM=segments[segments.length-1];
+     if(lastM&&lastM.lang==="en")lastM.text+=" "+t;
+     else segments.push({lang:"en",text:t});
+    }else if(segments.length)segments[segments.length-1].text+=t;
     return;
    }
    var lang=isZh?"zh":"en";
@@ -1011,22 +1024,21 @@ function myCleanOcrText(raw){
   segments:segments.slice(0,40)};
 }
 var myOcrCancel=false;
-function myOcrProgressModal(total){
+var myOcrRunSeq=0; /* v4.4: obsolete progress/results suppressed */
+var myOcrCancelCurrent=null;
+function myOcrProgressModal(total,seq){
+ var cancel=function(){
+  if(myOcrCancelCurrent)myOcrCancelCurrent();
+ };
  showModal("🔍 "+L("正在识字…","Recognising text…")+"\n"+
   L("第 0 / "+total+" 页。识字在本机进行，图片不会上传。识别可能有错，之后可在家长区编辑里改。",
     "Page 0 of "+total+". OCR runs on this device; images are never uploaded. It can make mistakes — fix them later in the parent editor."),
-  [{label:L("取消","Cancel"),cls:"ghost",fn:function(){
-     myOcrCancel=true;
-     if(nativeBridge&&nativeBridge.cancelOcr)
-      try{nativeBridge.cancelOcr();}catch(e){}
-   }}],
-  {onDismiss:function(){
-     myOcrCancel=true;
-     if(nativeBridge&&nativeBridge.cancelOcr)
-      try{nativeBridge.cancelOcr();}catch(e){}
-   }});
+  [{label:L("取消","Cancel"),cls:"ghost",fn:cancel}],
+  {onDismiss:cancel});
 }
-window.__ocrProgress=function(done,total){
+window.__ocrProgress=function(done,total,seq){
+ if(typeof seq==="number"&&seq!==myOcrRunSeq)return; /* stale run */
+ if(myOcrCancel)return;
  var t=document.getElementById("modal-text");
  if(t)t.textContent="🔍 "+L("正在识字…","Recognising text…")+"\n"+
   L("第 "+done+" / "+total+" 页。识字在本机进行，图片不会上传。识别可能有错，之后可在家长区编辑里改。",
@@ -1072,7 +1084,7 @@ function myWebOcrPreprocess(url){
   img.src=url;
  });
 }
-function myWebOcrPages(book,indices){
+function myWebOcrPages(book,indices,seq){
  var loadScript=function(src){
   return new Promise(function(resolve,reject){
    var sc=document.createElement("script");sc.src=src;
@@ -1095,37 +1107,75 @@ function myWebOcrPages(book,indices){
     .catch(function(){}):Promise.resolve();
   return setP.then(function(){return worker;});
  }).then(function(worker){
-  var texts=[],chain=Promise.resolve();
+  var texts=[],failed=[],chain=Promise.resolve();
   indices.forEach(function(pi,order){
    chain=chain.then(function(){
-    if(myOcrCancel){texts.push("");return;}
+    if(myOcrCancel||seq!==myOcrRunSeq){texts.push("");return;}
     return myResolveRef(book.pages[pi].img).then(function(url){
-     if(!url){texts.push("");return;}
+     if(!url){texts.push("");failed.push(order);return;}
      return myWebOcrPreprocess(url).then(function(src){
      return worker.recognize(src).then(function(r){
       texts.push((r&&r.data&&r.data.text)||"");
-      window.__ocrProgress(order+1,indices.length);
+      window.__ocrProgress(order+1,indices.length,seq);
+     },function(){texts.push("");failed.push(order);});
      });
-     });
-    });
+    },function(){texts.push("");failed.push(order);});
    });
   });
   return chain.then(function(){
-   return worker.terminate().then(function(){return texts;});
+   return worker.terminate().then(function(){
+    return {texts:texts,failed:failed};});
   },function(err){
    return worker.terminate().then(function(){throw err;});
   });
  });
 }
-function runMyOcr(book,after){
+/* v4.4: result distinguishes blank pages (recognised, no words)
+   from failed pages (engine/file error). Failures keep successful
+   pages and offer retry of just the failed pages; cancel ends the
+   user-facing operation at once, late native progress/results are
+   ignored by sequence, and an immediate retry supersedes the old
+   native run instead of reporting "already running". */
+function runMyOcr(book,after,onlyIndices){
  var indices=myOcrNeededPages(book);
+ if(onlyIndices&&onlyIndices.length)
+  indices=indices.filter(function(pi){
+   return onlyIndices.indexOf(pi)>=0;});
  if(!indices.length){
   showToast(L("这本每页都有文字啦，不用识字。",
               "Every page already has text — no OCR needed."),5000);
   return;
  }
+ var seq=++myOcrRunSeq;
  myOcrCancel=false;
- myOcrProgressModal(indices.length);
+ var settled=false;
+ function laterBtn(){
+  return {label:L("以后再说","Later"),cls:"ghost",fn:function(){
+   if(after)after();}};
+ }
+ function readBtn(cls){
+  return {label:L("现在就读","Read now"),cls:cls,fn:function(){
+   go("reader-my",function(s){buildMyReader(s,book.id,0);});}};
+ }
+ function retryBtn(failedPages){
+  return {label:"🔍 "+L("重试识字","Retry OCR"),cls:"green",
+   fn:function(){runMyOcr(book,after,failedPages);}};
+ }
+ function finishCancelled(){
+  if(settled)return;settled=true;
+  showModal("🔍 "+L("识字已取消","OCR cancelled")+"\n"+
+   L("可以马上重试，或录音/补文字也可以。",
+     "You can retry right away, or record narration / type text instead."),
+   [retryBtn(indices),readBtn("blue"),laterBtn()]);
+ }
+ myOcrCancelCurrent=function(){
+  if(settled||seq!==myOcrRunSeq)return;
+  myOcrCancel=true;myOcrRunSeq++; /* obsolete native callbacks */
+  if(nativeBridge&&nativeBridge.cancelOcr)
+   try{nativeBridge.cancelOcr();}catch(e){}
+  finishCancelled();
+ };
+ myOcrProgressModal(indices.length,seq);
  var promise;
  if(nativeBridge&&nativeBridge.ocrMyBook){
   var refs=indices.map(function(pi){
@@ -1133,17 +1183,23 @@ function runMyOcr(book,after){
    return ref.indexOf("n:")===0?ref.slice(2).split("/").slice(1).join("/"):ref;
   });
   promise=myNativeCall("ocrMyBook",
-   [book.id,JSON.stringify(refs)],900000)
-   .then(function(j){return j.texts||[];});
+   [book.id,JSON.stringify(refs),seq],900000);
  }else{
-  promise=myWebOcrPages(book,indices);
+  promise=myWebOcrPages(book,indices,seq);
  }
- promise.then(function(texts){
+ promise.then(function(res){
+  if(settled||seq!==myOcrRunSeq)return; /* cancelled/superseded */
+  settled=true;myOcrCancelCurrent=null;
+  var texts=(res&&res.texts)||[];
+  var failedOrders=(res&&res.failed)||[];
+  var failedPages=failedOrders.map(function(o){return indices[o];})
+   .filter(function(x){return typeof x==="number";});
   var filled=0;
   var all=myBooks();
   all.forEach(function(b){
    if(b.id!==book.id)return;
    indices.forEach(function(pi,order){
+    if(failedOrders.indexOf(order)>=0)return;
     var cleaned=myCleanOcrText(texts[order]||"");
     if(cleaned.textEn||cleaned.textZh){
      if(!(b.pages[pi].textEn||b.pages[pi].textZh)){
@@ -1157,23 +1213,39 @@ function runMyOcr(book,after){
   });
   saveMyBooks(all);
   book=myBookById(book.id)||book;
-  showModal("🔍 "+(myOcrCancel?
-    L("识字已取消","OCR cancelled"):
-    L("识字完成！","OCR done!"))+"\n"+
+  if(res&&res.cancelled){settled=false;finishCancelled();return;}
+  if(failedPages.length&&!filled){
+   showModal("🔍 "+L("识字失败了。","OCR failed.")+"\n"+
+    L("这 "+failedPages.length+" 页没认出来（不是空白页）。再试一次，或录音/补文字也可以。",
+      failedPages.length+" page(s) could not be recognised (not blank pages). Try again, or record narration / type text instead."),
+    [retryBtn(failedPages),readBtn("blue"),laterBtn()]);
+   return;
+  }
+  if(failedPages.length){
+   showModal("🔍 "+L("识字完成了一部分","OCR partly done")+"\n"+
+    L("认出了 "+filled+" 页文字，另有 "+failedPages.length+" 页失败（已保留认出的）。识别可能有错，请家长先在「编辑」里检查修改。",
+      "Recognised "+filled+" page(s); "+failedPages.length+" page(s) failed (successes kept). OCR can make mistakes — please review/fix in Edit first."),
+    [retryBtn(failedPages),readBtn("blue"),laterBtn()]);
+   return;
+  }
+  if(!filled){
+   showModal("🔍 "+L("这些页没认出文字","No text found on these pages")+"\n"+
+    L("可能本来就是图画页。也可以录音或在家长区编辑里补文字。",
+      "They may be picture-only pages. You can record narration or type text in the parent editor."),
+    [readBtn("green"),laterBtn()]);
+   return;
+  }
+  showModal("🔍 "+L("识字完成！","OCR done!")+"\n"+
    L("认出了 "+filled+" 页文字，阅读时应用会朗读。识别可能有错，请家长先在「编辑」里检查修改，再给孩子听。",
      "Recognised text on "+filled+" page(s); the app will read it aloud. OCR can make mistakes — please review/fix in Edit (parent area) before your child listens."),
    (myOcrNeededPages(book).length?
-    [{label:"🔍 "+L("OCR 识字朗读","OCR read-aloud"),cls:"green",
-      fn:function(){runMyOcr(book,after);}},
-     {label:L("现在就读","Read now"),cls:"blue",fn:function(){
-       go("reader-my",function(s){buildMyReader(s,book.id,0);});}},
-     {label:L("以后再说","Later"),cls:"ghost",fn:function(){
-       if(after)after();}}]
-    :[{label:L("现在就读","Read now"),cls:"green",fn:function(){
-       go("reader-my",function(s){buildMyReader(s,book.id,0);});}},
+    [retryBtn(null),readBtn("blue"),laterBtn()]
+    :[readBtn("green"),
       {label:L("好的","OK"),cls:"blue",fn:function(){
         if(after)after();}}]));
  }).catch(function(err){
+  if(settled||seq!==myOcrRunSeq)return;
+  settled=true;myOcrCancelCurrent=null;
   var m=String(err&&err.message||err||"");
   showModal(L("识字失败了。","OCR failed.")+"\n"+
    (nativeBridge?L("再试一次，或录音/补文字也可以。",
@@ -1181,8 +1253,7 @@ function runMyOcr(book,after){
     :L("网页版识字第一次需要联网下载识字工具，请检查网络再试；图片不会上传。",
        "Web OCR needs internet once to download the OCR tool. Check the connection and retry; images are never uploaded."))+
    (m?"\n("+m+")":""),
-   [{label:L("好的","OK"),cls:"green",fn:function(){
-      if(after)after();}}]);
+   [retryBtn(indices),laterBtn()]);
  });
 }
 

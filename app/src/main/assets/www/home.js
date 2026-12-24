@@ -2,7 +2,7 @@
 /* Home screen, stickers, credits (parent gate). */
 function buildHome(scr){
  if(pendingUpdate&&!isWeb())scr.appendChild(updateBannerBtn()); /* v2.8 */
- var head=el("div","row");head.style.alignItems="center";head.style.gap="2vw";
+ var head=el("div","row home-head");head.style.alignItems="center";
  var mascot=el("div","");mascot.id="mascot";mascot.innerHTML=mascotSvg(mascotMood);
  head.appendChild(mascot);
  var titleWrap=el("div","grow");
@@ -14,13 +14,13 @@ function buildHome(scr){
  ].map(function(g){return L(g[0],g[1]);});
  titleWrap.appendChild(el("div","speech",pick(greetings)));
  head.appendChild(titleWrap);
- var headRight=el("div","row");headRight.style.alignItems="center";headRight.style.flexWrap="nowrap";
+ var headRight=el("div","row home-head-right");headRight.style.alignItems="center";
  headRight.appendChild(langSelector());
  headRight.appendChild(el("div","badge star-count","⭐ "+progress.stars));
  head.appendChild(headRight);
  scr.appendChild(head);
 
- var advRow=el("div","row");advRow.style.justifyContent="center";
+ var advRow=el("div","row home-adv");advRow.style.justifyContent="center";
  advRow.style.marginBottom=".6vh";
  var pp=planProgress();
  var planBtn=makeBtn("📋 "+L("今日计划","Today's Plan")+" "+
@@ -69,7 +69,7 @@ function buildHome(scr){
  scr.appendChild(grid);
 
  /* Next-sticker progress bar (v1.8), updated live by updateStarBadges. */
- var stickerRow=el("div","");
+ var stickerRow=el("div","home-sticker");
  stickerRow.style.cssText="width:62vw;margin:0 auto .8vh;text-align:center";
  var stickerTxt=el("div","");stickerTxt.id="next-sticker-text";
  stickerTxt.style.cssText="font-size:1.4vw;font-weight:bold;margin-bottom:.5vh";
@@ -87,9 +87,8 @@ function buildHome(scr){
 
  /* Speech-rate selector on HOME too (v1.7: parent area was too hard to
     find); synced with the parent-area one via ktv-rate. */
- var rateRow=el("div","row");
+ var rateRow=el("div","row home-rate");
  rateRow.style.justifyContent="center";rateRow.style.alignItems="center";
- rateRow.style.gap="1.5vw";rateRow.style.marginBottom=".8vh";
  rateRow.appendChild(el("div","",LB("朗读语速","Speech rate")));
  rateRow.appendChild(rateSelector());
  var musicBtn=makeBtn((musicOn?"🎵 ":"🔇 ")+
@@ -100,7 +99,7 @@ function buildHome(scr){
  musicBtn.setAttribute("aria-pressed",musicOn?"true":"false");
  rateRow.appendChild(musicBtn);
  scr.appendChild(rateRow);
- var foot=el("div","row");foot.style.justifyContent="center";
+ var foot=el("div","row home-foot");foot.style.justifyContent="center";
  foot.appendChild(makeBtn("🏆 "+L("我的贴纸","My Stickers"),"purple small",function(){go("stickers",buildStickers);}));
  var listenBtn=makeBtn("🎧 "+L("熏听","Listening"),"blue small",
   function(){go("listening",buildListening);});
@@ -159,10 +158,10 @@ function buildCredits(scr){
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
   isWeb()
-   ? ["<b>Kids Learning Park 儿童学习乐园 v4.3（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
-      "<b>Kids Learning Park 儿童学习乐园 v4.3 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
-   : ["<b>Kids Learning Park 儿童学习乐园 v4.3</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-      "<b>Kids Learning Park 儿童学习乐园 v4.3</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+   ? ["<b>Kids Learning Park 儿童学习乐园 v4.4（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
+      "<b>Kids Learning Park 儿童学习乐园 v4.4 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
+   : ["<b>Kids Learning Park 儿童学习乐园 v4.4</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+      "<b>Kids Learning Park 儿童学习乐园 v4.4</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],

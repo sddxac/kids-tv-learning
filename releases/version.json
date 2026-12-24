@@ -1,9 +1,9 @@
 {
-  "versionCode": 34,
-  "versionName": "4.3",
+  "versionCode": 35,
+  "versionName": "4.4",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.3/kids-tv-learning.apk",
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.4/kids-tv-learning.apk",
   "apkSize": 42041816,
-  "notesZh": "识字引擎换成 Google ML Kit（离线打包模型，中英一起认，彩色绘本大字更准；不用谷歌服务、不用联网，国内也能用）；修复导入绘本后离线小绘本被切掉、遥控器下键滚不到的问题（整页可滚动）。",
-  "notesEn": "OCR engine switched to Google ML Kit (bundled on-device Chinese+Latin model, better on colourful picture-book text; no Play services or network needed); fixed offline mini-books being cut off and unreachable by D-pad after importing a book (whole shelf now scrolls)."
+  "notesZh": "修复首页中英对照下板块文字被裁、语言按钮重叠；OCR 失败页不再误报成功（保留认出的页、可重试失败页），取消识字立即结束且可马上重试；离开阅读页后朗读不再继续下一段；识字保留数学算式和数字。",
+  "notesEn": "Fixed home tiles cropping Chinese labels and language toggle overlap in bilingual mode; OCR failures no longer report success (successes kept, failed pages retryable), cancelling OCR ends at once and retry works immediately; narration stops when leaving the reader; OCR keeps maths and numbers."
 }

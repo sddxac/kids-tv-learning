@@ -232,6 +232,49 @@ textarea.my-input{resize:vertical}
 .spin{display:inline-block;animation:spin 1.4s linear infinite;font-size:3.4vw}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+
+/* v4.4 home height budget (bilingual worst case, TV 16:9 + phone
+   20:9): every row compact + nowrap where wrapping used to steal
+   tile height and crop tile Chinese labels; language switch can
+   never overlap the title (title wraps shrink + ellipsis). */
+#screen-home .home-head{gap:1.4vw;flex-wrap:nowrap;min-width:0}
+#screen-home .home-head .grow{min-width:0}
+#screen-home #mascot{width:4.6vw;height:4.6vw}
+#screen-home h1.title{font-size:2.25vw;margin:0 0 .5vh;overflow:hidden;text-overflow:ellipsis}
+#screen-home .speech{font-size:1.18vw;padding:.6vh 1.1vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#screen-home .home-head-right{flex:none;flex-wrap:nowrap;gap:1vw}
+#screen-home .lang-switch{flex-wrap:nowrap}
+#screen-home .lang-btn{font-size:1.18vw;padding:.55vh .9vw;white-space:nowrap}
+#screen-home .badge{font-size:1.3vw;padding:.45vh 1.1vw;white-space:nowrap}
+#screen-home .home-adv{flex-wrap:nowrap;margin-bottom:.4vh}
+#screen-home .home-adv .btn{font-size:1.5vw!important;padding:.8vh 1.7vw!important;white-space:nowrap}
+#screen-home #home-grid{padding:.4vh 0 .7vh;gap:1.2vw}
+#screen-home .home-tile{gap:.35vh;padding:.7vh .6vw}
+#screen-home .tile-icon{width:3.5vw;height:3.5vw}
+#screen-home .home-tile .name{font-size:1.65vw;line-height:1.18}
+#screen-home .home-tile .desc{font-size:.98vw;line-height:1.28}
+#screen-home .home-sticker{margin-bottom:.4vh!important}
+#screen-home .home-sticker #next-sticker-text{font-size:1.15vw!important;margin-bottom:.3vh!important}
+#screen-home .home-rate{flex-wrap:nowrap;margin-bottom:.5vh!important;gap:1.1vw!important;font-size:1.15vw}
+#screen-home .home-rate .lang-btn{font-size:1.12vw;padding:.5vh .85vw}
+#screen-home .home-foot{gap:.9vw}
+#screen-home .btn.small{font-size:1.22vw;padding:.75vh 1.25vw;white-space:nowrap}
+@media (min-aspect-ratio:2/1) and (orientation:landscape){
+ #screen-home #mascot{width:3.7vw;height:3.7vw}
+ #screen-home h1.title{font-size:1.95vw}
+ #screen-home .speech{font-size:1.02vw}
+ #screen-home .home-adv .btn{font-size:1.32vw!important;padding:.65vh 1.4vw!important}
+ #screen-home .tile-icon{width:2.9vw;height:2.9vw}
+ #screen-home .home-tile .name{font-size:1.42vw}
+ #screen-home .home-tile .desc{font-size:.86vw}
+ #screen-home .btn.small{font-size:1.08vw;padding:.6vh 1.05vw}
+ #screen-home .lang-btn{font-size:1.02vw}
+}
+/* v4.4 sibling audit: menu tiles bilingual name+desc fit 21vh */
+.menu-tile{gap:.5vh;padding:1vh .8vw}
+.menu-tile .icon{font-size:3.1vw;line-height:1.1}
+.menu-tile .name{font-size:1.65vw;line-height:1.2}
+.menu-tile .desc{font-size:1vw;line-height:1.3}
 /* v3.4: short landscape (phone 20:9 etc.) — vw fonts inflate vertically */
 @media (min-aspect-ratio:2/1) and (orientation:landscape){
  .question{font-size:2.4vw;margin:.6vh 0 1.2vh}

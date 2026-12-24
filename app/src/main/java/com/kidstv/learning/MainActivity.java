@@ -120,6 +120,11 @@ public class MainActivity extends Activity {
     // being recognised finishes, then the loop stops).
     private final AtomicInteger ocrGen = new AtomicInteger(0);
     private final AtomicBoolean ocrInFlight = new AtomicBoolean(false);
+    // v4.4: active generation + worker, so cancel can interrupt the
+    // page wait and an immediate retry supersedes a cancelled run
+    // instead of failing with "already running" for up to 120s.
+    private final AtomicInteger ocrActiveGen = new AtomicInteger(-1);
+    private volatile Thread ocrThread = null;
     private final Object onlineLock = new Object();
     private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
     private static final String TTS_UA =
@@ -1415,39 +1420,57 @@ public class MainActivity extends Activity {
         // the same order. Fully offline (ML Kit bundled Chinese+Latin model).
         @JavascriptInterface
         public void ocrMyBook(final String bookId, final String refsJson,
+                              final int jsSeq,
                               final String callbackId) {
             if (bookId == null
                     || !bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
                 sendCallback(callbackId, "{\"error\":\"bad book\"}");
                 return;
             }
-            if (!ocrInFlight.compareAndSet(false, true)) {
+            // A still-running, non-cancelled run blocks overlap; a
+            // cancelled run (gen moved on) is superseded at once.
+            if (ocrInFlight.get()
+                    && ocrActiveGen.get() == ocrGen.get()) {
                 sendCallback(callbackId,
                         "{\"error\":\"ocr already running\"}");
                 return;
             }
             final int gen = ocrGen.incrementAndGet();
-            new Thread(new Runnable() {
+            ocrActiveGen.set(gen);
+            ocrInFlight.set(true);
+            Thread t = new Thread(new Runnable() {
                 @Override public void run() {
                     try {
-                        String json = runOcr(bookId, refsJson, gen);
-                        sendCallback(callbackId, json);
+                        String json = runOcr(bookId, refsJson, gen, jsSeq);
+                        // Suppress obsolete results after cancel.
+                        if (gen == ocrGen.get())
+                            sendCallback(callbackId, json);
                     } catch (Exception e) {
-                        sendCallback(callbackId, "{\"error\":"
-                                + JSONObject.quote(String.valueOf(
-                                        e.getMessage())) + "}");
+                        if (gen == ocrGen.get())
+                            sendCallback(callbackId, "{\"error\":"
+                                    + JSONObject.quote(String.valueOf(
+                                            e.getMessage())) + "}");
                     } finally {
-                        ocrInFlight.set(false);
+                        if (ocrActiveGen.get() == gen) {
+                            ocrInFlight.set(false);
+                            ocrThread = null;
+                        }
                     }
                 }
-            }).start();
+            });
+            ocrThread = t;
+            t.start();
         }
 
         @JavascriptInterface
         public void cancelOcr() {
-            // ML Kit has no per-call stop; the generation token makes
-            // the page loop stop after the current page.
+            // v4.4: bump generation (suppress progress/results, allow
+            // immediate retry) and interrupt the worker so the
+            // Tasks.await page wait ends promptly instead of
+            // lingering up to the 120s timeout.
             ocrGen.incrementAndGet();
+            Thread t = ocrThread;
+            if (t != null) t.interrupt();
         }
 
         @JavascriptInterface
@@ -2037,9 +2060,11 @@ public class MainActivity extends Activity {
     // Chinese recogniser also reads Latin script, so one bundled
     // model covers English + Chinese picture books. Runs fully
     // on-device: no Play services, no network, works anywhere.
-    private void ocrProgress(int done, int total) {
+    private void ocrProgress(int done, int total, int gen, int jsSeq) {
+        if (gen != ocrGen.get()) return; /* stale/cancelled run */
         final String js = "window.__ocrProgress && "
-                + "window.__ocrProgress(" + done + "," + total + ")";
+                + "window.__ocrProgress(" + done + "," + total + ","
+                + jsSeq + ")";
         runOnUiThread(new Runnable() {
             @Override public void run() {
                 if (webView != null) webView.evaluateJavascript(js, null);
@@ -2047,31 +2072,38 @@ public class MainActivity extends Activity {
         });
     }
 
-    private String runOcr(String bookId, String refsJson, int gen)
-            throws Exception {
+    private String runOcr(String bookId, String refsJson, int gen,
+                          int jsSeq) throws Exception {
         JSONArray refs = new JSONArray(refsJson == null ? "[]" : refsJson);
         File dir = new File(new File(getFilesDir(), "mybooks"), bookId);
         JSONArray texts = new JSONArray();
+        JSONArray failed = new JSONArray(); // v4.4: order indices
         boolean cancelled = false;
         TextRecognizer recognizer = null;
         try {
             recognizer = TextRecognition.getClient(
                     new ChineseTextRecognizerOptions.Builder().build());
             for (int i = 0; i < refs.length(); i++) {
-                if (gen != ocrGen.get()) { cancelled = true; break; }
+                if (gen != ocrGen.get()
+                        || Thread.currentThread().isInterrupted()) {
+                    cancelled = true; break;
+                }
                 String name = refs.optString(i, "");
                 String text = "";
-                if (name.matches("[A-Za-z0-9][A-Za-z0-9._-]*")
-                        && !name.contains("..")) {
+                boolean pageFailed = false;
+                if (!name.matches("[A-Za-z0-9][A-Za-z0-9._-]*")
+                        || name.contains("..")) {
+                    pageFailed = true;
+                } else {
                     File img = new File(dir, name);
                     Bitmap bmp = img.isFile()
                             ? BitmapFactory.decodeFile(img.getAbsolutePath())
                             : null;
-                    if (bmp != null) {
+                    if (bmp == null) {
+                        pageFailed = true; // missing/corrupt, not blank
+                    } else {
                         Bitmap scaled = null;
                         try {
-                            // ML Kit prefers the original colour page;
-                            // only upscale very small pages.
                             Bitmap use = bmp;
                             if (bmp.getWidth() < 1000) {
                                 float sc = Math.min(2f,
@@ -2088,10 +2120,14 @@ public class MainActivity extends Activity {
                                     120, java.util.concurrent.TimeUnit.SECONDS);
                             text = result == null || result.getText() == null
                                     ? "" : result.getText().trim();
+                        } catch (InterruptedException e) {
+                            cancelled = true;
                         } catch (Exception e) {
-                            // One bad page must not kill the book; an
-                            // engine-wide failure surfaces as all-empty
-                            // and the JS layer shows its friendly error.
+                            // v4.4: timeout/engine error is a FAILED
+                            // page, distinct from a blank page; JS
+                            // keeps successes and offers retry.
+                            if (gen != ocrGen.get()) cancelled = true;
+                            else pageFailed = true;
                             text = "";
                         } finally {
                             if (scaled != null) scaled.recycle();
@@ -2099,9 +2135,11 @@ public class MainActivity extends Activity {
                         }
                     }
                 }
+                if (cancelled) break;
                 if (text.length() > 2000) text = text.substring(0, 2000);
                 texts.put(text);
-                ocrProgress(i + 1, refs.length());
+                if (pageFailed) failed.put(i);
+                ocrProgress(i + 1, refs.length(), gen, jsSeq);
             }
         } catch (Exception e) {
             throw new IOException("ocr engine failed");
@@ -2112,6 +2150,7 @@ public class MainActivity extends Activity {
         }
         JSONObject o = new JSONObject();
         o.put("texts", texts);
+        o.put("failed", failed);
         o.put("cancelled", cancelled);
         return o.toString();
     }

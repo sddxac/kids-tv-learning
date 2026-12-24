@@ -718,7 +718,7 @@ function buildOfflineReader(scr,bookIdx,page,zhOn){
   return playClipSeq(names,function(){
    if(mode==="zh")return speakRaw(p[2],"zh");
    if(mode==="en")return speakRaw(p[1],"en");
-   return speakRaw(p[1],"en").then(function(){return speakRaw(p[2],"zh",speechToken);});
+   return speakMode(p[2],p[1]); /* v4.4 token-guarded */
   });
  }
  var autoToken=++readerAutoToken;

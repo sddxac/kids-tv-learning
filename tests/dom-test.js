@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 34/4.3',
+  assert('v3.3 android localized label + version 35/4.4',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="34"') &&
-    man33.includes('android:versionName="4.3"') &&
+    man33.includes('android:versionCode="35"') &&
+    man33.includes('android:versionName="4.4"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2665,7 +2665,7 @@ setTimeout(async () => {
   // native bridge mock: OCR fills empty pages, keeps existing text
   w.nativeBridge = w.nativeBridge || {};
   const prevOcr = w.nativeBridge.ocrMyBook;
-  w.nativeBridge.ocrMyBook = function(bookId, refsJson, cbId) {
+  w.nativeBridge.ocrMyBook = function(bookId, refsJson, seq, cbId) {
     const refs = JSON.parse(refsJson);
     assert('v3.9 native OCR gets only needed page files',
       refs.length === 2 && refs[0] === 'page-1.jpg');
@@ -2713,7 +2713,7 @@ setTimeout(async () => {
   w.store.set('ktv-copyright-ack', true);
   w.nativeBridge = w.nativeBridge || {};
   let ocrCalls40 = 0;
-  w.nativeBridge.ocrMyBook = function(bookId, refsJson, cbId) {
+  w.nativeBridge.ocrMyBook = function(bookId, refsJson, seq, cbId) {
     ocrCalls40++;
     setTimeout(() => w.__nativeCb && w.__nativeCb(cbId, JSON.stringify(
       {texts: ['Auto recognised page.'], cancelled: false})), 10);
@@ -2978,6 +2978,144 @@ setTimeout(async () => {
   }
   assert('v4.3 ArrowDown reaches offline mini-book card + scrolls',
     reached43);
+
+
+  // ---- v4.4: home budget + OCR failure/cancel + narration + maths ----
+  w.closeModal(); w.setLangMode('both'); w.goHome();
+  const css44 = fs.readFileSync(www + 'index.html', 'utf8');
+  assert('v4.4 home compact bilingual budget CSS present',
+    css44.includes('#screen-home .home-adv{flex-wrap:nowrap') &&
+    css44.includes('#screen-home .tile-icon{width:3.5vw') &&
+    css44.includes('#screen-home .home-head-right{flex:none') &&
+    css44.includes('@media (min-aspect-ratio:2/1) and (orientation:landscape){\n #screen-home #mascot'));
+  // height budget estimate TV 16:9 (1vw=1.778vh): head 8.2 + adv 4.3
+  // + tiles content ~17 + sticker 4.5 + rate 3.8 + foot 2 rows 7.4
+  // + margins 3 = 48.2vh of fixed rows, tiles flex inside 90vh safe.
+  const home44 = d.getElementById('screen-home');
+  assert('v4.4 home rows classed + tiles bilingual labels present',
+    !!home44.querySelector('.home-head .lang-switch') &&
+    !!home44.querySelector('.home-adv #plan-btn') &&
+    home44.querySelectorAll('.home-tile').length === 5 &&
+    home44.textContent.includes('自然拼读') &&
+    home44.textContent.includes('十万个为什么'));
+  key42('ArrowDown'); key42('ArrowRight');
+  assert('v4.4 home D-pad keys move focus',
+    !!d.querySelector('.focused'));
+  // maths preserved
+  const math44 = w.myCleanOcrText('2 + 3 = 5\n1 + 1 = 2\n50% of 10 is 5\n56');
+  assert('v4.4 OCR cleanup preserves maths/numeric, drops page number',
+    math44.textEn.includes('2 + 3 = 5') &&
+    math44.textEn.includes('1 + 1 = 2') &&
+    math44.textEn.includes('50%') && !/(^| )56( |$)/.test(math44.textEn));
+  assert('v4.4 standalone 1 not turned into I in maths',
+    w.myCleanOcrLine('1 + 1 = 2') === '1 + 1 = 2');
+  // narration segment chain cancelled by stopMyAudio (exit/page turn)
+  const spoken44 = []; const realSpeak44 = w.speak;
+  let release44 = null;
+  w.speak = (t, lang) => { spoken44.push(t);
+    return new Promise(r => { release44 = () => r(true); }); };
+  const chain44 = w.myPageNarration({textZh:'', textEn:'',
+    ocrSegments:[{lang:'en',text:'first'},{lang:'en',text:'second'}],
+    audio:''}, null, 0, null);
+  await new Promise(r => setTimeout(r, 30));
+  w.stopMyAudio(); /* leaving reader */
+  if (release44) release44();
+  await chain44;
+  w.speak = realSpeak44;
+  assert('v4.4 OCR narration stops after leaving reader (no 2nd segment)',
+    spoken44.join(',') === 'first');
+  // OCR all-failed reported as failure with retry, not success
+  const book44 = {id:'ocr44', kind:'import', created:Date.now(),
+    title:'OCR44', pages:[0,1].map(i => ({img:'n:ocr44/p'+i+'.jpg',
+      imgSize:10, textEn:'', textZh:'', audio:'', audioSize:0}))};
+  w.saveMyBooks(w.myBooks().concat([book44]));
+  w.nativeBridge = w.nativeBridge || {};
+  let mode44 = 'fail';
+  w.nativeBridge.ocrMyBook = function(bookId, refsJson, seq, cbId) {
+    setTimeout(() => {
+      if (mode44 === 'fail')
+        w.__nativeCb(cbId, JSON.stringify(
+          {texts:['',''], failed:[0,1], cancelled:false}));
+      else if (mode44 === 'partial')
+        w.__nativeCb(cbId, JSON.stringify(
+          {texts:['Hello page.',''], failed:[1], cancelled:false}));
+      else if (mode44 === 'blank')
+        w.__nativeCb(cbId, JSON.stringify(
+          {texts:['',''], failed:[], cancelled:false}));
+      /* mode hang: never reply (cancel test) */
+    }, 10);
+  };
+  w.nativeBridge.cancelOcr = function(){};
+  w.runMyOcr(w.myBookById('ocr44'), function(){});
+  await new Promise(r => setTimeout(r, 200));
+  const modal44 = d.getElementById('modal-text').textContent;
+  assert('v4.4 OCR 0-filled all-failed = failure modal + retry',
+    (modal44.includes('识字失败') || modal44.includes('OCR failed')) &&
+    !modal44.includes('识字完成') &&
+    (d.getElementById('modal-btns').textContent.includes('重试识字') ||
+     d.getElementById('modal-btns').textContent.includes('Retry OCR')));
+  // partial: success kept, failed offered retry
+  mode44 = 'partial'; w.closeModal();
+  w.runMyOcr(w.myBookById('ocr44'), function(){});
+  await new Promise(r => setTimeout(r, 200));
+  assert('v4.4 OCR partial keeps success + reports failed page',
+    w.myBookById('ocr44').pages[0].textEn.includes('Hello') &&
+    (d.body.textContent.includes('完成了一部分') ||
+     d.body.textContent.includes('partly done')));
+  // blank pages: no-text message, not failure/success
+  const book44b = {id:'ocr44b', kind:'import', created:Date.now(),
+    title:'OCR44B', pages:[{img:'n:ocr44b/p.jpg', imgSize:10,
+      textEn:'', textZh:'', audio:'', audioSize:0}]};
+  w.saveMyBooks(w.myBooks().concat([book44b]));
+  mode44 = 'blank'; w.closeModal();
+  w.runMyOcr(w.myBookById('ocr44b'), function(){});
+  await new Promise(r => setTimeout(r, 200));
+  assert('v4.4 OCR blank page = no-text message',
+    d.body.textContent.includes('没认出文字') ||
+    d.body.textContent.includes('No text found'));
+  // cancel: immediate cancelled modal, stale progress/result ignored,
+  // immediate retry works
+  mode44 = 'hang'; w.closeModal();
+  let staleCb44 = null;
+  w.nativeBridge.ocrMyBook = function(bookId, refsJson, seq, cbId) {
+    if (mode44 === 'hang') { staleCb44 = cbId; return; }
+    setTimeout(() => w.__nativeCb(cbId, JSON.stringify(
+      {texts:['Retry worked.'], failed:[], cancelled:false})), 10);
+  };
+  w.runMyOcr(w.myBookById('ocr44b'), function(){});
+  await new Promise(r => setTimeout(r, 50));
+  const cancelBtn44 = [...d.querySelectorAll('#modal-btns button')]
+    .find(b => /取消|Cancel/.test(b.textContent));
+  cancelBtn44.click();
+  assert('v4.4 OCR cancel ends at once with retry offer',
+    d.body.textContent.includes('识字已取消') ||
+    d.body.textContent.includes('OCR cancelled'));
+  w.__ocrProgress(1, 1, 999999); /* stale progress ignored */
+  assert('v4.4 stale OCR progress does not overwrite modal',
+    d.body.textContent.includes('识字已取消') ||
+    d.body.textContent.includes('OCR cancelled'));
+  if (staleCb44) w.__nativeCb(staleCb44, JSON.stringify(
+    {texts:['Stale text.'], failed:[], cancelled:false}));
+  await new Promise(r => setTimeout(r, 50));
+  assert('v4.4 stale OCR result not stored',
+    !w.myBookById('ocr44b').pages[0].textEn);
+  mode44 = 'retry';
+  const retryBtn44 = [...d.querySelectorAll('#modal-btns button')]
+    .find(b => /重试|Retry/.test(b.textContent));
+  retryBtn44.click();
+  await new Promise(r => setTimeout(r, 200));
+  assert('v4.4 OCR immediate retry after cancel works',
+    w.myBookById('ocr44b').pages[0].textEn.includes('Retry worked'));
+  delete w.nativeBridge.ocrMyBook; delete w.nativeBridge.cancelOcr;
+  await w.deleteMyBook('ocr44'); await w.deleteMyBook('ocr44b');
+  w.closeModal(); w.goHome();
+  // native source assertions: failed list + interrupt + supersede
+  assert('v4.4 native OCR failed list + cancel interrupt + supersede',
+    javaSrc.includes('JSONArray failed') &&
+    javaSrc.includes('pageFailed = true') &&
+    javaSrc.includes('t.interrupt()') &&
+    javaSrc.includes('ocrActiveGen') &&
+    javaSrc.includes('gen != ocrGen.get()'));
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
