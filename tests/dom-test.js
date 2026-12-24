@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 26/3.5',
+  assert('v3.3 android localized label + version 27/3.6',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="26"') &&
-    man33.includes('android:versionName="3.5"') &&
+    man33.includes('android:versionCode="27"') &&
+    man33.includes('android:versionName="3.6"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2364,6 +2364,48 @@ setTimeout(async () => {
     mySrc.includes('window.open(url') &&
     !mySrc.includes('fetch(item.url') &&
     javaSrc.includes('ACTION_VIEW'));
+
+  // ---- v3.6: copyright / responsibility notices ----
+  const homeSrc36 = fs.readFileSync(www + 'home.js', 'utf8');
+  w.store.set('ktv-copyright-ack', null);
+  let ackNext = 0;
+  w.myCopyrightConfirm(() => { ackNext++; });
+  assert('v3.6 first import/make shows bilingual copyright confirm',
+    ackNext === 0 &&
+    d.getElementById('modal').classList.contains('show') &&
+    d.getElementById('modal-text').textContent.includes('版权提示') &&
+    d.getElementById('modal-text').textContent.includes('Copyright notice') &&
+    d.getElementById('modal-text').textContent.includes('personal family use'));
+  const confirmBtn36 = [...d.querySelectorAll('#modal-btns button')]
+    .find(b => b.textContent.includes('I confirm'));
+  confirmBtn36.click();
+  assert('v3.6 confirm remembered, next runs immediately',
+    ackNext === 1 && w.myCopyrightAcked() === true);
+  w.myCopyrightConfirm(() => { ackNext++; });
+  assert('v3.6 remembered ack skips dialog', ackNext === 2);
+  w.store.set('ktv-copyright-ack', null);
+  let cancelNext = 0;
+  w.myCopyrightConfirm(() => { cancelNext++; });
+  [...d.querySelectorAll('#modal-btns button')]
+    .find(b => b.textContent.includes('Cancel')).click();
+  assert('v3.6 cancel blocks import/make, ack not stored',
+    cancelNext === 0 && !w.myCopyrightAcked());
+  w.store.set('ktv-copyright-ack', true);
+  w.closeModal();
+  assert('v3.6 import/maker/backup gated + reminder line in import dialog',
+    mySrc.includes('myCopyrightConfirm(function(){startMyImportDialog') &&
+    mySrc.includes('startMyMaker(null)') &&
+    mySrc.includes('myCopyrightConfirm(function(){startMyBackupImportPick') &&
+    mySrc.includes('Only import content you created or have the right to use'));
+  w.showScreen('credits', w.buildCredits);
+  assert('v3.6 parent About full copyright notice + v3.6 label',
+    d.body.textContent.includes('版权与责任') &&
+    d.body.textContent.includes('Copyright & responsibility') &&
+    d.body.textContent.includes('does not store, access, distribute') &&
+    d.body.textContent.includes('CREDITS.md') &&
+    d.body.textContent.includes('v3.6') &&
+    homeSrc36.includes('Global Digital Library'));
+  w.closeModal();
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

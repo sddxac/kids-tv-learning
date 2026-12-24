@@ -30,6 +30,21 @@ function myLinks(){
  return Array.isArray(v)?v:[];
 }
 function saveMyLinks(v){store.set("ktv-mylinks",v);}
+/* v3.6 copyright/responsibility notice. Shown before the first
+   import / book-making / backup restore; the parent's confirmation
+   is remembered (ktv-copyright-ack) and a short reminder stays in
+   the import dialog. User content is the user's responsibility:
+   stored only on this device, never uploaded or distributed. */
+function myCopyrightAcked(){return !!store.get("ktv-copyright-ack",false);}
+function myCopyrightConfirm(next){
+ if(myCopyrightAcked()){next();return;}
+ showModal("⚖️ "+L("版权提示","Copyright notice")+"\n"+
+  L("请只导入或制作你自己创作、或你有权使用的内容（例如自己做的绘本、自己录的声音），仅供家庭个人使用，不要导入盗版书籍、音频或图片。\n你添加的内容由你负责，只存在这台设备上，开发者不会保存、查看或传播它。",
+    "Please only import or make content you created yourself or have the right to use (for example your own books and recordings), for personal family use only. Do not import pirated books, audio or images.\nContent you add is your responsibility and stays only on this device — the developer does not store, access or distribute it."),
+  [{label:L("我确认，继续","I confirm, continue"),cls:"green",fn:function(){
+     store.set("ktv-copyright-ack",true);next();}},
+   {label:L("取消","Cancel"),cls:"ghost",fn:function(){}}]);
+}
 /* Bookmarks: https only, no credentials in URL, real hostname. */
 function validBookmarkUrl(u){
  u=String(u||"").trim();
@@ -368,10 +383,15 @@ function myImportErrorText(err){
           "Import failed — the file may be damaged or password-protected.");
 }
 function startMyImport(after){
+ myCopyrightConfirm(function(){startMyImportDialog(after);});
+}
+function startMyImportDialog(after){
  showModal("📥 "+L("导入绘本","Import a book")+"\n"+
   L("请选择你自己做的 PDF 或图片绘本。","Choose your own PDF or picture-book images.")+"\n"+
   L("🎵 音频怎么选：逐页音频最准；整本音频边听边点「标记」同步；不加音频，有文字时应用会朗读。内容只存在本机，更新不丢，家长区可备份。",
-    "🎵 Audio: per-page syncs best; whole-book audio syncs by tapping Mark while listening; no audio is fine, the app reads text aloud. Stored on this device only, survives updates, backup in parent area."),
+    "🎵 Audio: per-page syncs best; whole-book audio syncs by tapping Mark while listening; no audio is fine, the app reads text aloud. Stored on this device only, survives updates, backup in parent area.")+"\n"+
+  L("⚖️ 请只导入自己创作或有权使用的内容，仅供家庭个人使用。",
+    "⚖️ Only import content you created or have the right to use, for personal family use."),
   [{label:L("选择文件","Choose files"),cls:"green",fn:function(){
      startMyImportPick(after);}},
    {label:L("取消","Cancel"),cls:"ghost",fn:function(){}}]);
@@ -680,7 +700,7 @@ function myShelfSection(scr){
    showScreen("books",buildBooksMenu);});});}));
  head.appendChild(makeBtn("✏️ "+L("做绘本","Make a book"),"pink small",
   function(){parentGateCheck(function(){
-   go("my-maker",function(s){buildMyMaker(s,null,0);});});}));
+   startMyMaker(null);});}));
  head.appendChild(makeBtn("🔗 "+L("我的链接","My Links"),"blue small",
   function(){parentGateCheck(function(){
    go("my-manage",buildMyManage);});}));
@@ -829,6 +849,11 @@ function myAudioGuideHtml(){
 var myDraft=null;
 function myBlankPage(){
  return {img:"",imgSize:0,textZh:"",textEn:"",audio:"",audioSize:0};
+}
+function startMyMaker(bookId){
+ var open=function(){myDraft=null;
+  go("my-maker",function(s){buildMyMaker(s,bookId||null,0);});};
+ if(bookId)open();else myCopyrightConfirm(open);
 }
 function buildMyMaker(scr,bookId,pageIdx){
  var existing=bookId?myBookById(bookId):null;
@@ -1273,6 +1298,9 @@ function startMyBackupExport(){
  });
 }
 function startMyBackupImport(after){
+ myCopyrightConfirm(function(){startMyBackupImportPick(after);});
+}
+function startMyBackupImportPick(after){
  var promise;
  if(nativeBridge&&nativeBridge.importMyBackup){
   promise=myNativeCall("importMyBackup",[],300000).then(function(j){
@@ -1338,8 +1366,7 @@ function buildMyManage(scr){
   }));
  actionRow.appendChild(makeBtn("✏️ "+L("做绘本","Make a book"),
   "pink small",function(){
-   myDraft=null;
-   go("my-maker",function(s){buildMyMaker(s,null,0);});
+   startMyMaker(null);
   }));
  body.appendChild(actionRow);
  var backupRow=el("div","row");backupRow.style.justifyContent="center";
@@ -1376,8 +1403,7 @@ function buildMyManage(scr){
    }));
   row.appendChild(makeBtn("✏️ "+L("编辑","Edit"),"blue small",
    function(){
-    myDraft=null;
-    go("my-maker",function(s){buildMyMaker(s,book.id,0);});
+    startMyMaker(book.id);
    }));
   row.appendChild(makeBtn("🎧 "+(book.audio?
    L("换整本音频","Replace audio"):L("加整本音频","Add audio")),

@@ -1,9 +1,9 @@
 {
-  "versionCode": 26,
-  "versionName": "3.5",
+  "versionCode": 27,
+  "versionName": "3.6",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.5/kids-tv-learning.apk",
-  "apkSize": 28756307,
-  "notesZh": "我的绘本：导入自己做的PDF/图片绘本、应用内做绘本（选图+打字+录音）、上传逐页/整本音频并可标记同步、链接书签、备份导出/导入。内容只存本机，更新不丢。",
-  "notesEn": "My Books: import your own PDF/image books, make books in-app (image + text + voice recording), attach per-page or whole-book audio with tap-to-mark sync, link bookmarks, backup export/import. Stored on-device only, survives updates."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v3.6/kids-tv-learning.apk",
+  "apkSize": 28760403,
+  "notesZh": "新增版权提示：首次导入/做绘本前确认只使用自己创作或有权使用的内容；家长区与README加版权与责任说明。用户内容只存本机，开发者不保存不传播。",
+  "notesEn": "Copyright notices: confirm you created or have the right to use imported/made content before first use; copyright & responsibility section in parent About and README. User content stays on-device only."
 }

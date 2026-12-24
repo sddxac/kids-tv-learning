@@ -140,10 +140,10 @@ function buildCredits(scr){
  if(langMode()==="both")card.style.fontSize="1.02vw";
  var lines=[
   isWeb()
-   ? ["<b>Kids Learning Park 儿童学习乐园 v3.5（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
-      "<b>Kids Learning Park 儿童学习乐园 v3.5 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
-   : ["<b>Kids Learning Park 儿童学习乐园 v3.5</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
-      "<b>Kids Learning Park 儿童学习乐园 v3.5</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
+   ? ["<b>Kids Learning Park 儿童学习乐园 v3.6（网页版）</b> · 为 5 岁孩子设计的双语学习应用：无广告、无登录、无数据收集，进度只存在这个浏览器里。语言可在右上角切换：中文 / English / 中英对照。电视上请用安卓 APK 版（遥控器体验更好）。",
+      "<b>Kids Learning Park 儿童学习乐园 v3.6 (web)</b> · Bilingual learning for a 5-year-old: no ads, no login, no data collection, progress stays in this browser. Switch language at the top right. On a TV, use the Android APK for the remote-control experience."]
+   : ["<b>Kids Learning Park 儿童学习乐园 v3.6</b> · 为 5 岁孩子设计的电视学习应用：无广告、无登录、无数据收集，进度只存在本机。语言可在右上角切换：中文 / English / 中英对照。",
+      "<b>Kids Learning Park 儿童学习乐园 v3.6</b> · A TV learning app for a 5-year-old: no ads, no login, no data collection, progress stays on this device. Switch language at the top right: 中文 / English / 中英对照."],
   ["<b>内容来源与许可</b>","<b>Sources & licences</b>"],
   ["· 在线绘本：Global Digital Library，许多绘本来自 StoryWeaver（Pratham Books）。只展示 CC BY 许可的书，每本标注书名、出版方与许可。",
    "· Online books: Global Digital Library, many from StoryWeaver (Pratham Books). CC BY books only, each credited with title, publisher and licence."],
@@ -155,6 +155,11 @@ function buildCredits(scr){
    "· Offline books and Why? Q&A (Chinese + English): original to this app, facts checked. Icons and offline-book illustrations are original hand-drawn-style SVG; effects and background music are original WebAudio."],
   ["· <b>内置朗读</b>：Phonics 发音、离线绘本、十万个为什么问答均为预生成音频（中英双语），离线可用，不依赖设备语音包。在线绘本与探索世界用在线朗读（需联网，失败自动改用设备语音）；数学/思维讲解为内置音频。",
    "· <b>Bundled narration</b>: Phonics, offline books and Why? cards use pre-generated audio (Chinese + English), offline, no voice pack needed. Online books and Explore use online narration (needs internet, falls back to device voice); maths/thinking prompts are bundled audio."],
+  ["<b>版权与责任</b>","<b>Copyright & responsibility</b>"],
+  ["· 内置内容为本应用原创，或来自开放授权来源并已署名（详见仓库 CREDITS.md）；在线绘本来自 Global Digital Library，按每本书标注的许可使用。应用不会抓取网站内容，也不会绕过付费或登录保护；「我的链接」只是打开原网站。",
+   "· Built-in content is original to this app or from open-licensed sources with attribution (see CREDITS.md in the repository); online books come from the Global Digital Library under each book's stated licence. The app does not scrape websites or bypass paywalls or logins; My Links simply opens the original site."],
+  ["· 家长导入/制作的绘本、图片和音频由家长负责确保有权使用，仅供家庭个人使用；这些内容只存在这台设备上，开发者不会保存、查看、传播或出售它。请不要导入盗版书籍、音频或图片。",
+   "· Books, images and audio that parents import or make are the parents' responsibility to have the right to use, for personal family use only. They stay only on this device — the developer does not store, access, distribute or sell them. Please do not import pirated books, audio or images."],
   ["<b>使用提示</b>","<b>Tips</b>"],
   isWeb()
    ? ["· 操作：点按/触摸，或键盘方向键移动、回车选择、Esc 返回。手机竖屏也能玩，横屏更大。添加到主屏幕可像应用一样打开。",
@@ -218,7 +223,7 @@ function buildCredits(scr){
   startMyImport(function(){showScreen("credits",buildCredits);});});
  importBtn.id="my-import-btn-parent";myRow.appendChild(importBtn);
  var makeBtn2=makeBtn("✏️ "+L("做绘本","Make a book"),"pink small",function(){
-  myDraft=null;go("my-maker",function(s){buildMyMaker(s,null,0);});});
+  startMyMaker(null);});
  makeBtn2.id="my-make-btn-parent";myRow.appendChild(makeBtn2);
  var manageBtn=makeBtn("🗂️ "+L("我的绘本与链接","My Books & Links"),"blue small",function(){
   go("my-manage",buildMyManage);});

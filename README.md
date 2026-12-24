@@ -76,3 +76,27 @@ See CREDITS.md. Word lists: Dyslexia Steps (CC BY 4.0), Dolch (public
 domain). Online books: Global Digital Library, filtered to CC BY titles,
 per-book attribution shown in app. Exploration: Wikipedia (CC BY-SA).
 Bundled narration was generated for this project.
+
+## Copyright & responsibility / 版权与责任
+
+Built-in content is original to this app or from open-licensed sources
+with attribution (see CREDITS.md); online books come from the Global
+Digital Library under each book's stated licence. The app does not
+scrape websites or bypass paywalls or logins; link bookmarks simply
+open the original site.
+
+Books, images and audio that parents import or make in the app are
+the parents' responsibility to have the right to use, for personal
+family use only. They are stored only on the user's own device — the
+developer does not store, access, distribute or sell user content.
+Please do not import pirated books, audio or images. The app shows a
+copyright confirmation before the first import/book-making.
+
+内置内容为本应用原创，或来自开放授权来源并已署名（见 CREDITS.md）；
+在线绘本来自 Global Digital Library，按每本书标注的许可使用。应用
+不会抓取网站内容，也不会绕过付费或登录保护；链接书签只是打开原网站。
+
+家长导入/制作的绘本、图片和音频由家长负责确保有权使用，仅供家庭
+个人使用；这些内容只存在用户自己的设备上，开发者不会保存、查看、
+传播或出售用户内容。请不要导入盗版书籍、音频或图片。应用在首次
+导入/做绘本前会显示版权确认提示。
