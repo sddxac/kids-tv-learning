@@ -146,8 +146,18 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.2vh 0 .8vh;text-shadow:0 .3v
 .book-quiz-option{min-height:11vh;padding:1vh 1.6vw}
 .book-quiz-option .opt-emoji{font-size:3vw;line-height:1.1}
 .quiz-question{margin:.6vh 0 1.2vh}
-#offline-book-grid{overflow-y:auto;flex:1;padding-bottom:1vh;scrollbar-width:none}
-#offline-book-grid::-webkit-scrollbar{display:none}
+/* v4.3 shelf scroll: the whole Picture Books content (continue,
+   filters, My Books, offline mini-books) lives in ONE scroll
+   container under the fixed top bar. Before, each grid scrolled
+   separately inside a fixed-height flex column, so after importing
+   a book the offline row was squeezed/cut off and D-pad Down could
+   not reach it. Focus movement scrolls the container via
+   setFocus -> scrollIntoView. */
+.shelf-scroll{flex:1;min-height:0;overflow-y:auto;scrollbar-width:none;
+ padding:.6vh .4vw 2vh}
+.shelf-scroll::-webkit-scrollbar{display:none}
+.shelf-scroll .grid{flex:none;overflow:visible}
+#offline-book-grid{padding-bottom:1vh}
 .scene-float{animation:scene-float 2.8s ease-in-out infinite;transform-box:fill-box;transform-origin:center}
 @keyframes scene-float{0%,100%{transform:translateY(0) rotate(-1deg)}50%{transform:translateY(-9px) rotate(1.5deg)}}
 .chest-art{width:24vw;max-width:70vw;height:auto}

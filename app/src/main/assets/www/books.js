@@ -464,6 +464,9 @@ function buildBookQuiz(scr,bookIdx,quizIdx){
 var booksShelfFilter="all"; /* all | fav */
 function buildBooksMenu(scr){
  topBar(scr,"📚 "+L("绘本阅读","Picture Books"));
+ /* v4.3: one scroll container for the whole shelf (see CSS). */
+ var shelf=el("div","shelf-scroll");shelf.id="books-shelf-scroll";
+ scr.appendChild(shelf);scr=shelf;
  var cont=continueReadingEntry();
  if(cont){
   var contRow=el("div","row");contRow.style.justifyContent="center";

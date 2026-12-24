@@ -15,7 +15,12 @@ import android.graphics.pdf.PdfRenderer;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.text.PDFTextStripper;
-import com.googlecode.tesseract.android.TessBaseAPI;
+import com.google.android.gms.tasks.Tasks;
+import com.google.mlkit.vision.common.InputImage;
+import com.google.mlkit.vision.text.Text;
+import com.google.mlkit.vision.text.TextRecognition;
+import com.google.mlkit.vision.text.TextRecognizer;
+import com.google.mlkit.vision.text.chinese.ChineseTextRecognizerOptions;
 import android.media.ExifInterface;
 import android.media.MediaRecorder;
 import android.os.ParcelFileDescriptor;
@@ -109,11 +114,12 @@ public class MainActivity extends Activity {
     private volatile HttpURLConnection updateConn = null;
     private volatile int updateConnGen = -1;
     private volatile MediaPlayer onlinePlayer = null;
-    // v3.9 OCR (Tesseract, offline): generation token + in-flight flag,
-    // cancel stops between pages and via TessBaseAPI.stop().
+    // v4.3 OCR (ML Kit bundled Chinese+Latin model, fully on-device,
+    // no Google Play services / network needed): generation token +
+    // in-flight flag; cancel stops between pages (a page already
+    // being recognised finishes, then the loop stops).
     private final AtomicInteger ocrGen = new AtomicInteger(0);
     private final AtomicBoolean ocrInFlight = new AtomicBoolean(false);
-    private volatile TessBaseAPI ocrApi = null;
     private final Object onlineLock = new Object();
     private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
     private static final String TTS_UA =
@@ -1406,7 +1412,7 @@ public class MainActivity extends Activity {
         // with no text layer). refsJson: JSON array of page image
         // file names inside mybooks/<bookId>/. Progress via
         // window.__ocrProgress(done,total); result {texts:[...]} in
-        // the same order. Fully offline (bundled eng+chi_sim models).
+        // the same order. Fully offline (ML Kit bundled Chinese+Latin model).
         @JavascriptInterface
         public void ocrMyBook(final String bookId, final String refsJson,
                               final String callbackId) {
@@ -1439,11 +1445,9 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void cancelOcr() {
+            // ML Kit has no per-call stop; the generation token makes
+            // the page loop stop after the current page.
             ocrGen.incrementAndGet();
-            TessBaseAPI api = ocrApi;
-            if (api != null) {
-                try { api.stop(); } catch (Exception ignored) {}
-            }
         }
 
         @JavascriptInterface
@@ -2029,31 +2033,10 @@ public class MainActivity extends Activity {
     }
 
 
-    // ---- v3.9 OCR (Tesseract4Android, Apache-2.0, offline) ----
-    private File ensureTessdata() throws Exception {
-        File base = new File(getFilesDir(), "tesseract");
-        File tessdata = new File(base, "tessdata");
-        tessdata.mkdirs();
-        String[] langs = {"eng", "chi_sim"};
-        for (String lang : langs) {
-            File out = new File(tessdata, lang + ".traineddata");
-            if (out.isFile() && out.length() > 100000) continue;
-            InputStream in = getAssets().open(
-                    "tessdata/" + lang + ".traineddata");
-            File tmp = new File(tessdata, lang + ".tmp");
-            FileOutputStream fos = new FileOutputStream(tmp);
-            byte[] buf = new byte[65536];
-            int n;
-            while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
-            fos.close(); in.close();
-            if (!tmp.renameTo(out)) {
-                tmp.delete();
-                throw new IOException("ocr model copy failed");
-            }
-        }
-        return base;
-    }
-
+    // ---- v4.3 OCR (ML Kit Text Recognition, bundled model) ----
+    // Chinese recogniser also reads Latin script, so one bundled
+    // model covers English + Chinese picture books. Runs fully
+    // on-device: no Play services, no network, works anywhere.
     private void ocrProgress(int done, int total) {
         final String js = "window.__ocrProgress && "
                 + "window.__ocrProgress(" + done + "," + total + ")";
@@ -2064,69 +2047,16 @@ public class MainActivity extends Activity {
         });
     }
 
-
-    /* v4.2 OCR preprocessing: picture-book pages are often small,
-       coloured and low-contrast. Upscale, grayscale, percentile
-       contrast stretch, invert when the page is mostly dark (white
-       text). No hard binarisation: it destroys coloured/outline
-       display fonts common in picture books. */
-    private Bitmap preprocessForOcr(Bitmap src) {
-        int w = src.getWidth(), h = src.getHeight();
-        float scale = 1f;
-        if (w < 2200) scale = Math.min(2.5f, 2200f / w);
-        if (h * scale > 3200) scale = 3200f / h;
-        int nw = Math.max(1, Math.round(w * scale));
-        int nh = Math.max(1, Math.round(h * scale));
-        Bitmap scaled = (nw == w && nh == h) ? src
-                : Bitmap.createScaledBitmap(src, nw, nh, true);
-        int[] px = new int[nw * nh];
-        scaled.getPixels(px, 0, nw, 0, 0, nw, nh);
-        int[] hist = new int[256];
-        long sum = 0;
-        for (int i = 0; i < px.length; i++) {
-            int c = px[i];
-            int g = (int) (0.299f * ((c >> 16) & 0xff)
-                    + 0.587f * ((c >> 8) & 0xff)
-                    + 0.114f * (c & 0xff));
-            px[i] = g; hist[g]++; sum += g;
-        }
-        boolean invert = px.length > 0 && (sum / px.length) < 110;
-        int lo = 0, hi = 255, acc = 0;
-        int cut = Math.max(1, px.length / 50); // 2% each tail
-        while (lo < 255 && acc + hist[lo] < cut) { acc += hist[lo]; lo++; }
-        acc = 0;
-        while (hi > lo && acc + hist[hi] < cut) { acc += hist[hi]; hi--; }
-        int range = Math.max(1, hi - lo);
-        for (int i = 0; i < px.length; i++) {
-            int g = (px[i] - lo) * 255 / range;
-            if (g < 0) g = 0; if (g > 255) g = 255;
-            if (invert) g = 255 - g;
-            px[i] = 0xff000000 | (g << 16) | (g << 8) | g;
-        }
-        Bitmap out = Bitmap.createBitmap(nw, nh, Bitmap.Config.ARGB_8888);
-        out.setPixels(px, 0, nw, 0, 0, nw, nh);
-        if (scaled != src) scaled.recycle();
-        return out;
-    }
-
     private String runOcr(String bookId, String refsJson, int gen)
             throws Exception {
         JSONArray refs = new JSONArray(refsJson == null ? "[]" : refsJson);
         File dir = new File(new File(getFilesDir(), "mybooks"), bookId);
-        File base = ensureTessdata();
-        TessBaseAPI api = new TessBaseAPI();
-        ocrApi = api;
         JSONArray texts = new JSONArray();
         boolean cancelled = false;
+        TextRecognizer recognizer = null;
         try {
-            if (!api.init(base.getAbsolutePath(), "eng+chi_sim")) {
-                throw new IOException("ocr init failed");
-            }
-            // v4.2: PSM 11 (sparse text) suits picture books: a few
-            // lines anywhere on the page, not a uniform text block.
-            api.setPageSegMode(11);
-            try { api.setVariable("preserve_interword_spaces", "1"); }
-            catch (Exception ignored) {}
+            recognizer = TextRecognition.getClient(
+                    new ChineseTextRecognizerOptions.Builder().build());
             for (int i = 0; i < refs.length(); i++) {
                 if (gen != ocrGen.get()) { cancelled = true; break; }
                 String name = refs.optString(i, "");
@@ -2138,42 +2068,33 @@ public class MainActivity extends Activity {
                             ? BitmapFactory.decodeFile(img.getAbsolutePath())
                             : null;
                     if (bmp != null) {
-                        Bitmap pre = null;
+                        Bitmap scaled = null;
                         try {
-                            pre = preprocessForOcr(bmp);
-                            api.setImage(pre);
-                            String raw = api.getUTF8Text();
-                            text = raw == null ? "" : raw.trim();
-                            int conf = 0;
-                            try { conf = api.meanConfidence(); }
-                            catch (Exception ignored) {}
-                            // Low confidence: retry as uniform block
-                            // (PSM 6, e.g. back-cover blurb) and keep
-                            // the better-scoring result.
-                            if (conf < 60 && gen == ocrGen.get()) {
-                                api.clear();
-                                api.setPageSegMode(6);
-                                api.setImage(pre);
-                                String raw2 = api.getUTF8Text();
-                                String text2 = raw2 == null ? ""
-                                        : raw2.trim();
-                                int conf2 = 0;
-                                try { conf2 = api.meanConfidence(); }
-                                catch (Exception ignored) {}
-                                if (text2.length() > 0
-                                        && conf2 + Math.min(20,
-                                            text2.length() / 20)
-                                           > conf + Math.min(20,
-                                            text.length() / 20)) {
-                                    text = text2;
-                                }
-                                api.setPageSegMode(11);
+                            // ML Kit prefers the original colour page;
+                            // only upscale very small pages.
+                            Bitmap use = bmp;
+                            if (bmp.getWidth() < 1000) {
+                                float sc = Math.min(2f,
+                                        1600f / bmp.getWidth());
+                                scaled = Bitmap.createScaledBitmap(bmp,
+                                        Math.round(bmp.getWidth() * sc),
+                                        Math.round(bmp.getHeight() * sc),
+                                        true);
+                                use = scaled;
                             }
-                        } catch (Exception ignored) {
+                            Text result = Tasks.await(
+                                    recognizer.process(
+                                            InputImage.fromBitmap(use, 0)),
+                                    120, java.util.concurrent.TimeUnit.SECONDS);
+                            text = result == null || result.getText() == null
+                                    ? "" : result.getText().trim();
+                        } catch (Exception e) {
+                            // One bad page must not kill the book; an
+                            // engine-wide failure surfaces as all-empty
+                            // and the JS layer shows its friendly error.
                             text = "";
                         } finally {
-                            try { api.clear(); } catch (Exception ignored) {}
-                            if (pre != null && pre != bmp) pre.recycle();
+                            if (scaled != null) scaled.recycle();
                             bmp.recycle();
                         }
                     }
@@ -2182,9 +2103,12 @@ public class MainActivity extends Activity {
                 texts.put(text);
                 ocrProgress(i + 1, refs.length());
             }
+        } catch (Exception e) {
+            throw new IOException("ocr engine failed");
         } finally {
-            try { api.recycle(); } catch (Exception ignored) {}
-            if (ocrApi == api) ocrApi = null;
+            if (recognizer != null) {
+                try { recognizer.close(); } catch (Exception ignored) {}
+            }
         }
         JSONObject o = new JSONObject();
         o.put("texts", texts);

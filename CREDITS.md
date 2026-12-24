@@ -128,12 +128,15 @@
   apksigner), hand-rolled `build.sh`. Signing keystore: `kids-tv.keystore`
   in project root — keep it; updates must use the same key.
 
-- OCR (v3.9): Tesseract4Android 4.9.0 (cz.adaptech.tesseract4android,
-  Apache-2.0) bundling Tesseract 5.5.1 + Leptonica; language models
-  eng + chi_sim from tesseract-ocr/tessdata_fast (Apache-2.0), stored
-  in libs/tessdata/. OCR runs fully offline on-device. Web version
-  loads Tesseract.js (Apache-2.0) from CDN on demand; page images
-  are never uploaded.
+- OCR (v4.3): Google ML Kit Text Recognition, bundled Chinese+Latin
+  model (com.google.mlkit:text-recognition-chinese 16.0.1 +
+  text-recognition-bundled-common 17.0.0 and dependencies, AARs in
+  libs/mlkit/ from Google Maven). ML Kit is provided by Google under
+  the ML Kit Terms of Service (free to use; not open source). The
+  model ships inside the APK and OCR runs fully on-device — no
+  Google Play services and no network needed, page images are never
+  uploaded. Web version still loads Tesseract.js (Apache-2.0) from
+  CDN on demand; page images are never uploaded.
 
 - Auto-OCR (v4.0): imported pages with no text are OCR-recognised
   automatically on import (progress + cancel, parent toggle

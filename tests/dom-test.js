@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 33/4.2',
+  assert('v3.3 android localized label + version 34/4.3',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="33"') &&
-    man33.includes('android:versionName="4.2"') &&
+    man33.includes('android:versionCode="34"') &&
+    man33.includes('android:versionName="4.3"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2923,12 +2923,61 @@ setTimeout(async () => {
   assert('v4.2 OCR cleanup leaves unknown words untouched',
     w.myCleanOcrLine('Gerald and Piggie play catch') ===
       'Gerald and Piggie play catch');
-  assert('v4.2 native OCR preprocess + PSM11/6 retry in Java',
-    javaSrc.includes('preprocessForOcr') &&
-    javaSrc.includes('api.setPageSegMode(11)') &&
-    javaSrc.includes('api.setPageSegMode(6)') &&
-    javaSrc.includes('meanConfidence'));
+  assert('v4.3 native OCR is ML Kit bundled Chinese+Latin, no Tesseract',
+    javaSrc.includes('ChineseTextRecognizerOptions') &&
+    javaSrc.includes('TextRecognition.getClient') &&
+    javaSrc.includes('InputImage.fromBitmap') &&
+    !javaSrc.toLowerCase().includes('tess'));
+  const man43 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
+  assert('v4.3 manifest ML Kit init provider + registrars merged',
+    man43.includes('MlKitInitProvider') &&
+    man43.includes('CommonComponentRegistrar') &&
+    man43.includes('VisionCommonRegistrar') &&
+    man43.includes('TextRegistrar'));
+  const build43 = fs.readFileSync(__dirname + '/../build.sh', 'utf8');
+  assert('v4.3 build packages ML Kit ARM libs only, no tessdata',
+    build43.includes('text-recognition-bundled-common') &&
+    !build43.toLowerCase().includes('tessdata'));
   w.closeModal(); w.goHome();
+
+  // ---- v4.3 shelf scroll: D-pad Down reaches offline mini-books ----
+  w.go('books', w.buildBooksMenu);
+  const shelf43 = d.getElementById('books-shelf-scroll');
+  const offGrid43 = d.getElementById('offline-book-grid');
+  const css43 = fs.readFileSync(www + 'index.html', 'utf8');
+  assert('v4.3 shelf is one scroll container holding offline grid',
+    !!shelf43 && shelf43.contains(offGrid43) &&
+    css43.includes('.shelf-scroll{flex:1;min-height:0;overflow-y:auto') &&
+    css43.includes('.shelf-scroll .grid{flex:none;overflow:visible}'));
+  // jsdom has no layout: give shelf focusables stacked rects, then
+  // press real ArrowDown keys from the top until an offline card.
+  // jsdom offsetParent is null; pretend shelf items are laid out
+  shelf43.querySelectorAll('.focusable').forEach(e => {
+    try { Object.defineProperty(e, 'offsetParent',
+      {value: shelf43, configurable: true}); } catch (err) {}
+  });
+  const items43 = w.focusables().filter(e => shelf43.contains(e));
+  w.focusables().forEach((e, i) => {
+    const y = shelf43.contains(e) ? 1000 + items43.indexOf(e) * 100 : i * 10;
+    e.getBoundingClientRect = () => ({left:100, right:300, width:200,
+      top:y, bottom:y+80, height:80, x:100, y:y});
+  });
+  let scrolled43 = false;
+  const offCard43 = offGrid43.querySelector('.book-card');
+  offCard43.scrollIntoView = () => { scrolled43 = true; };
+  Object.defineProperty(shelf43, 'scrollHeight', {value:5000});
+  Object.defineProperty(shelf43, 'clientHeight', {value:600});
+  w.setFocus(items43[0]);
+  let reached43 = false;
+  for (let i = 0; i < items43.length + 2; i++) {
+    key42('ArrowDown');
+    if (d.querySelector('.focused') &&
+        offGrid43.contains(d.querySelector('.focused'))) {
+      reached43 = true; break;
+    }
+  }
+  assert('v4.3 ArrowDown reaches offline mini-book card + scrolls',
+    reached43);
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

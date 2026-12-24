@@ -1210,7 +1210,7 @@ function myShelfSection(scr){
   return;
  }
  var grid=el("div","grid");grid.id="my-book-grid";
- grid.style.flex="none";grid.style.maxHeight="38vh";
+ grid.style.flex="none";grid.style.overflow="visible";
  books.forEach(function(book){
   var wrapCard=el("div","");wrapCard.style.position="relative";
   var btn=el("button","book-card focusable my-book-card");
