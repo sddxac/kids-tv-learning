@@ -2064,6 +2064,51 @@ public class MainActivity extends Activity {
         });
     }
 
+
+    /* v4.2 OCR preprocessing: picture-book pages are often small,
+       coloured and low-contrast. Upscale, grayscale, percentile
+       contrast stretch, invert when the page is mostly dark (white
+       text). No hard binarisation: it destroys coloured/outline
+       display fonts common in picture books. */
+    private Bitmap preprocessForOcr(Bitmap src) {
+        int w = src.getWidth(), h = src.getHeight();
+        float scale = 1f;
+        if (w < 2200) scale = Math.min(2.5f, 2200f / w);
+        if (h * scale > 3200) scale = 3200f / h;
+        int nw = Math.max(1, Math.round(w * scale));
+        int nh = Math.max(1, Math.round(h * scale));
+        Bitmap scaled = (nw == w && nh == h) ? src
+                : Bitmap.createScaledBitmap(src, nw, nh, true);
+        int[] px = new int[nw * nh];
+        scaled.getPixels(px, 0, nw, 0, 0, nw, nh);
+        int[] hist = new int[256];
+        long sum = 0;
+        for (int i = 0; i < px.length; i++) {
+            int c = px[i];
+            int g = (int) (0.299f * ((c >> 16) & 0xff)
+                    + 0.587f * ((c >> 8) & 0xff)
+                    + 0.114f * (c & 0xff));
+            px[i] = g; hist[g]++; sum += g;
+        }
+        boolean invert = px.length > 0 && (sum / px.length) < 110;
+        int lo = 0, hi = 255, acc = 0;
+        int cut = Math.max(1, px.length / 50); // 2% each tail
+        while (lo < 255 && acc + hist[lo] < cut) { acc += hist[lo]; lo++; }
+        acc = 0;
+        while (hi > lo && acc + hist[hi] < cut) { acc += hist[hi]; hi--; }
+        int range = Math.max(1, hi - lo);
+        for (int i = 0; i < px.length; i++) {
+            int g = (px[i] - lo) * 255 / range;
+            if (g < 0) g = 0; if (g > 255) g = 255;
+            if (invert) g = 255 - g;
+            px[i] = 0xff000000 | (g << 16) | (g << 8) | g;
+        }
+        Bitmap out = Bitmap.createBitmap(nw, nh, Bitmap.Config.ARGB_8888);
+        out.setPixels(px, 0, nw, 0, 0, nw, nh);
+        if (scaled != src) scaled.recycle();
+        return out;
+    }
+
     private String runOcr(String bookId, String refsJson, int gen)
             throws Exception {
         JSONArray refs = new JSONArray(refsJson == null ? "[]" : refsJson);
@@ -2077,7 +2122,11 @@ public class MainActivity extends Activity {
             if (!api.init(base.getAbsolutePath(), "eng+chi_sim")) {
                 throw new IOException("ocr init failed");
             }
-            api.setPageSegMode(3); // fully automatic page segmentation
+            // v4.2: PSM 11 (sparse text) suits picture books: a few
+            // lines anywhere on the page, not a uniform text block.
+            api.setPageSegMode(11);
+            try { api.setVariable("preserve_interword_spaces", "1"); }
+            catch (Exception ignored) {}
             for (int i = 0; i < refs.length(); i++) {
                 if (gen != ocrGen.get()) { cancelled = true; break; }
                 String name = refs.optString(i, "");
@@ -2089,14 +2138,42 @@ public class MainActivity extends Activity {
                             ? BitmapFactory.decodeFile(img.getAbsolutePath())
                             : null;
                     if (bmp != null) {
+                        Bitmap pre = null;
                         try {
-                            api.setImage(bmp);
+                            pre = preprocessForOcr(bmp);
+                            api.setImage(pre);
                             String raw = api.getUTF8Text();
                             text = raw == null ? "" : raw.trim();
+                            int conf = 0;
+                            try { conf = api.meanConfidence(); }
+                            catch (Exception ignored) {}
+                            // Low confidence: retry as uniform block
+                            // (PSM 6, e.g. back-cover blurb) and keep
+                            // the better-scoring result.
+                            if (conf < 60 && gen == ocrGen.get()) {
+                                api.clear();
+                                api.setPageSegMode(6);
+                                api.setImage(pre);
+                                String raw2 = api.getUTF8Text();
+                                String text2 = raw2 == null ? ""
+                                        : raw2.trim();
+                                int conf2 = 0;
+                                try { conf2 = api.meanConfidence(); }
+                                catch (Exception ignored) {}
+                                if (text2.length() > 0
+                                        && conf2 + Math.min(20,
+                                            text2.length() / 20)
+                                           > conf + Math.min(20,
+                                            text.length() / 20)) {
+                                    text = text2;
+                                }
+                                api.setPageSegMode(11);
+                            }
                         } catch (Exception ignored) {
                             text = "";
                         } finally {
                             try { api.clear(); } catch (Exception ignored) {}
+                            if (pre != null && pre != bmp) pre.recycle();
                             bmp.recycle();
                         }
                     }

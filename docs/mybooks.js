@@ -619,11 +619,28 @@ function myPageNarration(page,book,pageIdx,advanceFn){
  if(book&&book.audio&&book.audio.ref){
   /* whole-book audio: keep it playing across pages; page advance is
      driven by its timer, so resolve false to not arm the TTS timer */
+  if(myBookAudio&&myBookAudio.bookId===book.id&&advanceFn){
+   /* v4.2: refresh advance callback to current reader screen */
+   myBookAudio.advanceFn=advanceFn;myBookAudio.pageIdx=pageIdx;
+  }
   if(!myBookAudioPlaying(book.id))
    toggleMyBookAudio(book,pageIdx,advanceFn);
   return Promise.resolve(false);
  }
  var mode=langMode();
+ /* v4.2: OCR segments narrated in order, each in its own language
+    (filtered by language mode like other text). */
+ if(page.ocrSegments&&page.ocrSegments.length){
+  var segs=page.ocrSegments.filter(function(x){
+   return mode==="both"||x.lang===mode;});
+  if(segs.length){
+   var chain=Promise.resolve(true);
+   segs.forEach(function(x){
+    chain=chain.then(function(){return speak(x.text,x.lang);});
+   });
+   return chain;
+  }
+ }
  if(mode==="zh")
   return page.textZh?speak(page.textZh,"zh"):Promise.resolve(false);
  if(mode==="en")
@@ -676,6 +693,8 @@ function myAudioTimestamps(book){
 }
 function toggleMyBookAudio(book,page,advanceFn){
  if(myBookAudio&&myBookAudio.bookId===book.id){
+  if(advanceFn)myBookAudio.advanceFn=advanceFn;
+  if(typeof page==="number")myBookAudio.pageIdx=page;
   if(myBookAudio.el.paused){
    myBookAudio.el.play();
    myBookAudio.nextAt=Date.now()+myBookAudio.intervalMs;
@@ -687,7 +706,7 @@ function toggleMyBookAudio(book,page,advanceFn){
   if(!url)return false;
   var a=new Audio();
   a.src=url;
-  var state={bookId:book.id,el:a,timer:null,pageIdx:page||0,
+  var state={bookId:book.id,el:a,timer:null,pageIdx:page||0,advanceFn:advanceFn,
    intervalMs:8000,nextAt:Date.now()+8000};
   var startTs=myAudioTimestamps(book)[page||0];
   if(typeof startTs==="number"&&startTs>0){
@@ -716,14 +735,14 @@ function toggleMyBookAudio(book,page,advanceFn){
     if(a.currentTime>=nextTs){
      state.pageIdx++;
      state.nextAt=Date.now()+state.intervalMs;
-     if(advanceFn)advanceFn();
+     if(state.advanceFn)state.advanceFn();
     }
     return;
    }
    if(Date.now()>=state.nextAt){
     state.nextAt=Date.now()+state.intervalMs;
     state.pageIdx++;
-    if(advanceFn)advanceFn();
+    if(state.advanceFn)state.advanceFn();
    }
   },1000);
   var pr=a.play();
@@ -801,8 +820,8 @@ function buildMyReader(scr,bookId,page){
  left.appendChild(zoomWrap);
  if(!p.img)left.appendChild(el("div","page-emoji","📕"));
  wrap.appendChild(left);
- var right=el("div",readerTextPanelClass(
-  (p.textEn||"")+" "+(p.textZh||""),!!p.img));
+ var right=readerTextPanel(
+  (p.textEn||"")+" "+(p.textZh||""),!!p.img);
  var mode=langMode();
  if(mode!=="zh"&&p.textEn){
   var enLine=el("div","");enLine.id="reader-text";
@@ -847,6 +866,11 @@ function buildMyReader(scr,bookId,page){
  }
  function advance(){
   if(page<book.pages.length-1)goPage(page+1);else finishBook();
+ }
+ /* v4.2: whole-book timer must advance from THIS screen/page,
+    not the stale closure from the first reader build. */
+ if(myBookAudio&&myBookAudio.bookId===bookId){
+  myBookAudio.advanceFn=advance;myBookAudio.pageIdx=page;
  }
  scr.appendChild(readerControls(scr,{
   favKey:myBookKey(bookId),
@@ -916,21 +940,75 @@ function myOcrNeededPages(book){
  });
  return out;
 }
+/* v4.2 OCR cleanup: strip stray symbols (#, degree signs, bars),
+   normalise quotes/ligatures, fix only safe well-known confusions
+   (whole-word dictionary, case preserved). Anything unsure is left
+   for the parent editor — never guess a child's reading text. */
+var MY_OCR_FIXES={teh:"the",adn:"and",wiht:"with",taht:"that",
+ freind:"friend",freinds:"friends",becasue:"because",becuase:"because",
+ thier:"their",recieve:"receive",seperate:"separate",occured:"occurred",
+ untill:"until",wich:"which",whith:"with",togehter:"together",
+ togther:"together",litte:"little",litle:"little",smal:"small",
+ happpy:"happy",playying:"playing",classies:"classics",
+ storie:"story",storeis:"stories",pictur:"picture",animlas:"animals",
+ elephent:"elephant",girafe:"giraffe",monky:"monkey",rabitt:"rabbit",
+ turtel:"turtle",buterfly:"butterfly",rainbo:"rainbow",
+ mornig:"morning",nigth:"night",schol:"school",techer:"teacher",
+ familiy:"family",childern:"children",chidren:"children"};
+function myCleanOcrLine(line){
+ var t=String(line||"")
+  .replace(/[‘’`´]/g,"'").replace(/[“”]/g,'"')
+  .replace(/ﬁ/g,"fi").replace(/ﬂ/g,"fl").replace(/ﬀ/g,"ff")
+  .replace(/[#°~^_=+<>\\|@*$%&§©®™•·▪◦†‡]/g," ")
+  .replace(/\s+/g," ").trim();
+ t=t.replace(/[A-Za-z]+/g,function(w){
+  var fix=MY_OCR_FIXES[w.toLowerCase()];
+  if(!fix)return w;
+  if(w===w.toUpperCase()&&w.length>1)return fix.toUpperCase();
+  if(w[0]===w[0].toUpperCase())
+   return fix[0].toUpperCase()+fix.slice(1);
+  return fix;
+ });
+ t=t.replace(/(^|\s)[l1](?=\s)/g,"$1I")
+    .replace(/([A-Za-z])0([A-Za-z])/g,"$1o$2")
+    .replace(/\s+([,.!?;:，。！？；：])/g,"$1")
+    .replace(/!{2,}/g,"!").replace(/\?{2,}/g,"?")
+    .replace(/\s+/g," ").trim();
+ return t;
+}
 function myCleanOcrText(raw){
- var lines=String(raw||"").split(/\r?\n/).map(function(x){
-  return x.replace(/\s+/g," ").trim();
- }).filter(function(x){
+ /* v4.2: split bilingual OCR into language segments (per line, and
+    per script run inside a mixed line) so Chinese is never read by
+    the English voice or vice versa. Segments keep original order;
+    textZh/textEn hold each language for display/editing. */
+ var lines=String(raw||"").split(/\r?\n/).map(myCleanOcrLine).filter(function(x){
   if(!x)return false;
   var letters=(x.match(/[A-Za-z\u4e00-\u9fff]/g)||[]).length;
   return letters>=2||(letters>=1&&x.length<=3);
  });
- var text=lines.join(" ").replace(/\s+/g," ").trim().slice(0,2000);
- if(!text)return {textZh:"",textEn:""};
- var cjk=(text.match(/[\u4e00-\u9fff]/g)||[]).length;
- var letters=(text.match(/[A-Za-z\u4e00-\u9fff]/g)||[]).length;
- if(letters&&cjk*2>letters)
-  return {textZh:text.replace(/ /g,""),textEn:""};
- return {textZh:"",textEn:text};
+ var segments=[];
+ lines.forEach(function(line){
+  var runs=line.match(/[\u4e00-\u9fff]+|[^\u4e00-\u9fff]+/g)||[];
+  runs.forEach(function(run){
+   var t=run.trim();if(!t)return;
+   var isZh=/[\u4e00-\u9fff]/.test(t);
+   if(!isZh&&!/[A-Za-z]/.test(t)){
+    if(segments.length)segments[segments.length-1].text+=t;
+    return;
+   }
+   var lang=isZh?"zh":"en";
+   var last=segments[segments.length-1];
+   if(last&&last.lang===lang)
+    last.text+=(lang==="en"?" ":"")+t;
+   else segments.push({lang:lang,text:t});
+  });
+ });
+ var zh=segments.filter(function(x){return x.lang==="zh";})
+  .map(function(x){return x.text;}).join("");
+ var en=segments.filter(function(x){return x.lang==="en";})
+  .map(function(x){return x.text;}).join(" ");
+ return {textZh:zh.slice(0,2000),textEn:en.slice(0,2000),
+  segments:segments.slice(0,40)};
 }
 var myOcrCancel=false;
 function myOcrProgressModal(total){
@@ -954,6 +1032,46 @@ window.__ocrProgress=function(done,total){
   L("第 "+done+" / "+total+" 页。识字在本机进行，图片不会上传。识别可能有错，之后可在家长区编辑里改。",
     "Page "+done+" of "+total+". OCR runs on this device; images are never uploaded. It can make mistakes — fix them later in the parent editor.");
 };
+/* v4.2 web OCR preprocessing (mirrors native): upscale, grayscale,
+   contrast stretch, invert dark pages. Falls back to original URL
+   on any canvas failure. */
+function myWebOcrPreprocess(url){
+ return new Promise(function(resolve){
+  var img=new Image();
+  img.onload=function(){
+   try{
+    var scale=img.naturalWidth<2200?
+     Math.min(2.5,2200/img.naturalWidth):1;
+    if(img.naturalHeight*scale>3200)scale=3200/img.naturalHeight;
+    var cv=document.createElement("canvas");
+    cv.width=Math.max(1,Math.round(img.naturalWidth*scale));
+    cv.height=Math.max(1,Math.round(img.naturalHeight*scale));
+    var cx=cv.getContext("2d");
+    cx.drawImage(img,0,0,cv.width,cv.height);
+    var data=cx.getImageData(0,0,cv.width,cv.height);
+    var px=data.data,hist=new Array(256).fill(0),sum=0,n=px.length/4;
+    for(var i=0;i<px.length;i+=4){
+     var g=Math.round(0.299*px[i]+0.587*px[i+1]+0.114*px[i+2]);
+     px[i]=g;hist[g]++;sum+=g;
+    }
+    var invert=n>0&&(sum/n)<110,lo=0,hi=255,acc=0,cut=Math.max(1,n/50);
+    while(lo<255&&acc+hist[lo]<cut){acc+=hist[lo];lo++;}
+    acc=0;
+    while(hi>lo&&acc+hist[hi]<cut){acc+=hist[hi];hi--;}
+    var range=Math.max(1,hi-lo);
+    for(var j=0;j<px.length;j+=4){
+     var v=Math.max(0,Math.min(255,(px[j]-lo)*255/range));
+     if(invert)v=255-v;
+     px[j]=px[j+1]=px[j+2]=v;px[j+3]=255;
+    }
+    cx.putImageData(data,0,0);
+    resolve(cv.toDataURL("image/png"));
+   }catch(e){resolve(url);}
+  };
+  img.onerror=function(){resolve(url);};
+  img.src=url;
+ });
+}
 function myWebOcrPages(book,indices){
  var loadScript=function(src){
   return new Promise(function(resolve,reject){
@@ -972,15 +1090,22 @@ function myWebOcrPages(book,indices){
    langPath:"https://tessdata.projectnaptha.com/4.0.0"
   });
  }).then(function(worker){
+  var setP=worker.setParameters?
+   worker.setParameters({tessedit_pageseg_mode:"11"})
+    .catch(function(){}):Promise.resolve();
+  return setP.then(function(){return worker;});
+ }).then(function(worker){
   var texts=[],chain=Promise.resolve();
   indices.forEach(function(pi,order){
    chain=chain.then(function(){
     if(myOcrCancel){texts.push("");return;}
     return myResolveRef(book.pages[pi].img).then(function(url){
      if(!url){texts.push("");return;}
-     return worker.recognize(url).then(function(r){
+     return myWebOcrPreprocess(url).then(function(src){
+     return worker.recognize(src).then(function(r){
       texts.push((r&&r.data&&r.data.text)||"");
       window.__ocrProgress(order+1,indices.length);
+     });
      });
     });
    });
@@ -1024,6 +1149,7 @@ function runMyOcr(book,after){
      if(!(b.pages[pi].textEn||b.pages[pi].textZh)){
       b.pages[pi].textEn=cleaned.textEn;
       b.pages[pi].textZh=cleaned.textZh;
+      b.pages[pi].ocrSegments=cleaned.segments||[];
       filled++;
      }
     }
@@ -1034,8 +1160,8 @@ function runMyOcr(book,after){
   showModal("🔍 "+(myOcrCancel?
     L("识字已取消","OCR cancelled"):
     L("识字完成！","OCR done!"))+"\n"+
-   L("认出了 "+filled+" 页文字，阅读时应用会朗读。识别可能有错，家长区「编辑」里可以改。",
-     "Recognised text on "+filled+" page(s); the app will read it aloud. OCR can make mistakes — fix them in Edit (parent area)."),
+   L("认出了 "+filled+" 页文字，阅读时应用会朗读。识别可能有错，请家长先在「编辑」里检查修改，再给孩子听。",
+     "Recognised text on "+filled+" page(s); the app will read it aloud. OCR can make mistakes — please review/fix in Edit (parent area) before your child listens."),
    (myOcrNeededPages(book).length?
     [{label:"🔍 "+L("OCR 识字朗读","OCR read-aloud"),cls:"green",
       fn:function(){runMyOcr(book,after);}},
@@ -1356,8 +1482,10 @@ function buildMyMaker(scr,bookId,pageIdx){
  enInput.id="my-text-en";
  function collect(){
   draft.title=titleInput.value.trim().slice(0,80);
-  page.textZh=zhInput.value.trim().slice(0,2000);
-  page.textEn=enInput.value.trim().slice(0,2000);
+  var nz=zhInput.value.trim().slice(0,2000);
+  var ne=enInput.value.trim().slice(0,2000);
+  if(nz!==page.textZh||ne!==page.textEn)page.ocrSegments=[];
+  page.textZh=nz;page.textEn=ne;
  }
  var recRow=el("div","row");recRow.style.alignItems="center";
  var recStatus=el("div","badge",page.audio?

@@ -137,6 +137,7 @@ h1.title{font-size:2.9vw;white-space:nowrap;margin:.2vh 0 .8vh;text-shadow:0 .3v
 .reader-text-panel.text-long #reader-text{font-size:1.65vw;line-height:1.5}
 .reader-text-panel.text-xlong #reader-text{font-size:1.35vw;line-height:1.5}
 .reader-text-panel .subtitle{margin-bottom:.8vh}
+.reader-text-panel.focused{outline:.35vw solid #ffd166;outline-offset:-.35vw}
 .page-emoji{font-size:11vw;line-height:1.2;animation:bob 3.4s ease-in-out infinite}
 .book-scene{width:min(42vw,58vh);max-width:88vw;height:auto;border:.45vw solid #fff3d6;border-radius:2vw .9vw 2.1vw 1vw/1vw 2.1vw .9vw 2vw;box-shadow:0 1.4vh 3.4vh rgba(0,0,0,.42);background:#fff8e1}
 .book-cover-art .book-scene{width:100%;border-width:.28vw;box-shadow:none}
@@ -1136,6 +1137,10 @@ var screenSeq=0;
    sticker voice is not cut off by the next question loading. */
 function overlayRoot(){
  if($("#modal").classList.contains("show"))return $("#modal");
+ /* v4.2: listening dim screen is an overlay too — otherwise its
+    Wake button is excluded from focusables() and OK cannot wake. */
+ var dim=document.getElementById("listen-dim");
+ if(dim)return dim;
  var reveal=document.getElementById("sticker-reveal");
  if(reveal)return reveal;
  var cap=document.getElementById("star-cap-note");
@@ -1313,6 +1318,11 @@ function showScreen(id,builder){
 function go(id,builder){navStack.push({id:id,builder:builder});showScreen(id,builder);}
 function goHome(){navStack=[];showScreen("home",buildHome);}
 function goBack(){
+ /* v4.2: Back wakes the dim listening screen, stays on screen. */
+ if(document.getElementById("listen-dim")&&
+    !$("#modal").classList.contains("show")){
+  if(typeof setListenDim==="function")setListenDim(false);
+  return true;}
  var capNote=document.getElementById("star-cap-note");
  if(capNote&&!$("#modal").classList.contains("show")){
   capNote.remove();var it0=focusables();if(it0.length)setFocus(it0[0]);return true;}

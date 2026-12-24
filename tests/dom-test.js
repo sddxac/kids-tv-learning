@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 32/4.1',
+  assert('v3.3 android localized label + version 33/4.2',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="32"') &&
-    man33.includes('android:versionName="4.1"') &&
+    man33.includes('android:versionCode="33"') &&
+    man33.includes('android:versionName="4.2"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2822,6 +2822,112 @@ setTimeout(async () => {
   assert('v4.1 offline reader image(scene)+text in reader-wrap',
     !!d.querySelector('.reader-wrap .reader-media .book-scene-wrap') &&
     !!d.querySelector('.reader-wrap .reader-text-panel #reader-text'));
+  w.closeModal(); w.goHome();
+
+
+  // ---- v4.2: external review fixes (real key events) ----
+  const key42 = k => d.dispatchEvent(new w.KeyboardEvent('keydown',
+    {key: k, bubbles: true}));
+  w.go('listening', w.buildListening);
+  w.setListenDim(true);
+  assert('v4.2 dim overlay is focus root with wake focused',
+    w.overlayRoot() === d.getElementById('listen-dim') &&
+    d.getElementById('listen-wake-btn').classList.contains('focused') &&
+    w.focusables().includes(d.getElementById('listen-wake-btn')));
+  key42('Enter');
+  assert('v4.2 OK key wakes dim screen', !d.getElementById('listen-dim'));
+  w.setListenDim(true);
+  key42('Escape');
+  assert('v4.2 Back wakes dim screen and stays on listening',
+    !d.getElementById('listen-dim') && w.currentScreen === 'listening');
+  // empty plan never locks
+  const cfg42 = w.planConfig();
+  Object.keys(cfg42.steps).forEach(k => cfg42.steps[k] = false);
+  cfg42.lock = true; w.savePlanConfig(cfg42);
+  assert('v4.2 empty plan complete + no lock (0/0)',
+    w.planProgress().total === 0 && w.planProgress().complete === true &&
+    w.planLocked() === false);
+  w.store.set('ktv-plan-config', null);
+  // whole-book audio: multiple advances + manual turn
+  const book42 = {id:'wb42', kind:'import', created:Date.now(),
+    title:'WB', audio:{ref:'n:wb42/book.mp3', name:'book.mp3',
+      timestamps:[]},
+    pages:[0,1,2,3].map(i => ({img:'n:wb42/p'+i+'.jpg', imgSize:10,
+      textEn:'Page text '+(i+1), textZh:'', audio:'', audioSize:0}))};
+  w.saveMyBooks(w.myBooks().concat([book42]));
+  w.showScreen('reader-my', s => w.buildMyReader(s, 'wb42', 0));
+  w.myBookAudio = {bookId:'wb42', el:{paused:false, pause(){}},
+    timer:null, pageIdx:0, intervalMs:1000, nextAt:0,
+    advanceFn: () => { throw new Error('stale'); }};
+  w.showScreen('reader-my', s => w.buildMyReader(s, 'wb42', 0));
+  w.myBookAudio.advanceFn();
+  const wbPage1 = w.myBookAudio.pageIdx;
+  w.myBookAudio.advanceFn();
+  const wbPage2 = w.myBookAudio.pageIdx;
+  // manual Next turn during playback, then timer advance again
+  const nextBtn42 = [...d.querySelectorAll('button')]
+    .find(b => /Next|下一页/.test(b.textContent));
+  nextBtn42.click();
+  const wbManual = w.myBookAudio.pageIdx;
+  assert('v4.2 whole-book advance 0->1->2, manual ->3 (no stuck p2)',
+    wbPage1 === 1 && wbPage2 === 2 && wbManual === 3 &&
+    d.body.textContent.includes('Page text 4'));
+  w.stopMyBookAudio();
+  // long Chinese text panel D-pad scroll
+  const zhBook42 = {id:'zh42', kind:'import', created:Date.now(),
+    title:'ZH', pages:[{img:'n:zh42/p.jpg', imgSize:10, textEn:'',
+      textZh:'小猫在椅子上睡觉。'.repeat(60), audio:'', audioSize:0}]};
+  w.saveMyBooks(w.myBooks().concat([zhBook42]));
+  w.setLangMode('zh');
+  w.showScreen('reader-my', s => w.buildMyReader(s, 'zh42', 0));
+  const panel42 = d.querySelector('.reader-text-panel');
+  Object.defineProperty(panel42, 'scrollHeight', {value: 989, configurable: true});
+  Object.defineProperty(panel42, 'clientHeight', {value: 484, configurable: true});
+  assert('v4.2 text panel focusable beside image',
+    panel42.classList.contains('focusable') &&
+    !!d.querySelector('.reader-media #reader-img'));
+  w.setFocus(panel42);
+  panel42.dispatchEvent(new w.KeyboardEvent('keydown',
+    {key:'ArrowDown', bubbles:true}));
+  assert('v4.2 ArrowDown scrolls long Chinese panel',
+    panel42.scrollTop > 0);
+  panel42.dispatchEvent(new w.KeyboardEvent('keydown',
+    {key:'ArrowUp', bubbles:true}));
+  assert('v4.2 ArrowUp scrolls panel back', panel42.scrollTop === 0);
+  w.setLangMode('both');
+  await w.deleteMyBook('wb42'); await w.deleteMyBook('zh42');
+  // bilingual OCR segments + per-language narration
+  const ocr42 = w.myCleanOcrText(
+    '小猫在椅子上。\nThe cat is on the chair.\n你好 hello world');
+  assert('v4.2 bilingual OCR split zh/en segments in order',
+    ocr42.segments.map(x => x.lang).join(',') === 'zh,en,zh,en' &&
+    ocr42.textZh.includes('小猫') && ocr42.textZh.includes('你好') &&
+    ocr42.textEn.includes('cat') && ocr42.textEn.includes('hello') &&
+    !/[\u4e00-\u9fff]/.test(ocr42.textEn));
+  const spoken42 = []; const realSpeak42 = w.speak;
+  w.speak = (t, lang) => { spoken42.push(lang + ':' + t);
+    return Promise.resolve(true); };
+  await w.myPageNarration({textZh: ocr42.textZh, textEn: ocr42.textEn,
+    ocrSegments: ocr42.segments, audio: ''}, null, 0, null);
+  w.speak = realSpeak42;
+  assert('v4.2 OCR narration per segment language',
+    spoken42.length === 4 && spoken42[0].startsWith('zh:') &&
+    spoken42[1].startsWith('en:') && spoken42[2].startsWith('zh:') &&
+    spoken42[3].startsWith('en:'));
+
+  const ocrClean42 = w.myCleanOcrText(
+    '#° Teh classies are freinds | ~\nl can play wiht you!!');
+  assert('v4.2 OCR cleanup strips symbols + safe dictionary fixes',
+    ocrClean42.textEn === 'The classics are friends I can play with you!' &&
+    !/[#°|~]/.test(ocrClean42.textEn));
+  assert('v4.2 OCR cleanup leaves unknown words untouched',
+    w.myCleanOcrLine('Gerald and Piggie play catch') ===
+      'Gerald and Piggie play catch');
+  assert('v4.2 native OCR preprocess + PSM11/6 retry in Java',
+    javaSrc.includes('preprocessForOcr') &&
+    javaSrc.includes('api.setPageSegMode(11)') &&
+    javaSrc.includes('api.setPageSegMode(6)') &&
+    javaSrc.includes('meanConfidence'));
   w.closeModal(); w.goHome();
 
   const realErrors = errors.filter(e =>

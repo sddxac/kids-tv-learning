@@ -45,8 +45,9 @@ function planEnabledSteps(){
 function planProgress(){
  var steps=planEnabledSteps(),d=planDay();
  var done=steps.filter(function(s){return d.done[s.id];}).length;
+ /* v4.2: empty plan (all steps off) is complete — never locks. */
  return {done:done,total:steps.length,
-  complete:steps.length>0&&done>=steps.length};
+  complete:done>=steps.length};
 }
 /* Gentle lock: only when parent turned it on, plan unfinished, and no
    parent override today. Plan/listening/weak/parent screens stay open. */

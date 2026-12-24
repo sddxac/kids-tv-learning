@@ -1,9 +1,9 @@
 {
-  "versionCode": 32,
-  "versionName": "4.1",
+  "versionCode": 33,
+  "versionName": "4.2",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.1/kids-tv-learning.apk",
-  "apkSize": 40901099,
-  "notesZh": "修复导入绘本 OCR 后只显示文字、图片不见的问题：阅读时图片和文字始终同屏，文字太长时在侧边面板里滚动，点图放大照常；以前导入的书标题里的哈希后缀也不再显示。",
-  "notesEn": "Fixes imported books showing only text after OCR with the page image gone: image and text now always share the reader screen, long text scrolls in its side panel, tap-to-zoom unchanged; hash suffixes in older imported titles no longer show."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.2/kids-tv-learning.apk",
+  "apkSize": 40905195,
+  "notesZh": "修复熏听息屏后遥控器点不亮、整本音频自动翻页卡在第2页、长中文文字遥控器滚不动、今日计划全关仍锁定；中英混合 OCR 分开朗读，识字质量提升（图片预处理+绘本模式+错字清理，仍可在家长区改）。",
+  "notesEn": "Fixes dim-screen wake by remote, whole-book audio stuck on page 2, long Chinese text not scrolling by remote, empty plan still locking; bilingual OCR narrated per language, better OCR quality (preprocessing, picture-book mode, cleanup; still editable in parent area)."
 }

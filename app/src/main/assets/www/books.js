@@ -622,6 +622,26 @@ function readerTextPanelClass(text,hasMedia){
  var len=String(text||"").length;
  return "reader-text-panel"+(len>420?" text-xlong":len>180?" text-long":"");
 }
+/* v4.2: text panel itself is D-pad focusable and Up/Down scrolls it
+   (long Chinese text has no tap-word buttons to move through).
+   At the scroll boundary the key falls through to focus movement. */
+function readerTextPanel(text,hasMedia){
+ var panel=el("div",readerTextPanelClass(text,hasMedia)+" focusable");
+ panel.tabIndex=0;
+ panel.setAttribute("aria-label",L("故事文字，上下键滚动","Story text, Up/Down to scroll"));
+ panel.addEventListener("keydown",function(ev){
+  if(ev.key!=="ArrowDown"&&ev.key!=="ArrowUp")return;
+  var max=panel.scrollHeight-panel.clientHeight;
+  if(max<=0)return;
+  var step=Math.max(60,panel.clientHeight*0.45);
+  var before=panel.scrollTop;
+  panel.scrollTop=Math.max(0,Math.min(max,
+   before+(ev.key==="ArrowDown"?step:-step)));
+  if(panel.scrollTop!==before){
+   ev.preventDefault();ev.stopPropagation();}
+ },true);
+ return panel;
+}
 function readerControls(scr,opts){
  var row=el("div","row");row.style.justifyContent="center";row.style.marginTop="1.6vh";
  row.appendChild(makeBtn("⬅ "+L("上一页","Previous"),"blue small",opts.prev));
@@ -657,7 +677,7 @@ function buildOfflineReader(scr,bookIdx,page,zhOn){
  var left=el("div","reader-media");
  var scene=el("div","book-scene-wrap");scene.innerHTML=bookScene(bookIdx,page);
  left.appendChild(scene);
- var right=el("div",readerTextPanelClass(p[1]+" "+p[2],true));
+ var right=readerTextPanel(p[1]+" "+p[2],true);
  var mode=langMode();
  if(mode!=="zh"){
   var enLine=el("div","");enLine.id="reader-text";
@@ -968,7 +988,7 @@ function buildOnlineReader(scr,book,page){
    var img=el("img","");img.id="reader-img";img.src=p.img;img.alt="";
    media.appendChild(img);wrap.appendChild(media);
   }
-  var right=el("div",readerTextPanelClass(p.text,!!p.img));
+  var right=readerTextPanel(p.text,!!p.img);
   var onLine=el("div","");onLine.id="reader-text";
   if(p.text&&p.text.split(/\s+/).length<=40)renderTapWords(onLine,p.text);
   else onLine.textContent=p.text||"";
