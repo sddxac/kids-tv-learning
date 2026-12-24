@@ -1,9 +1,9 @@
 {
-  "versionCode": 35,
-  "versionName": "4.4",
+  "versionCode": 36,
+  "versionName": "4.5",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.4/kids-tv-learning.apk",
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.5/kids-tv-learning.apk",
   "apkSize": 42041816,
-  "notesZh": "修复首页中英对照下板块文字被裁、语言按钮重叠；OCR 失败页不再误报成功（保留认出的页、可重试失败页），取消识字立即结束且可马上重试；离开阅读页后朗读不再继续下一段；识字保留数学算式和数字。",
-  "notesEn": "Fixed home tiles cropping Chinese labels and language toggle overlap in bilingual mode; OCR failures no longer report success (successes kept, failed pages retryable), cancelling OCR ends at once and retry works immediately; narration stops when leaving the reader; OCR keeps maths and numbers."
+  "notesZh": "首页板块图标和文字放大填满；中文模式也朗读数学算式（双语只读一次），页码不再朗读，全角数学符号可识别；识字取消后重试更安全（串行识别，图片用完才释放）。",
+  "notesEn": "Home tiles now fill with bigger icons and text; maths equations are read in Chinese mode too (once in bilingual), page numbers are skipped, full-width maths symbols are recognised; OCR cancel/retry is safer (serialised recognition, image freed only after use)."
 }

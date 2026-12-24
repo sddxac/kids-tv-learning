@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 35/4.4',
+  assert('v3.3 android localized label + version 36/4.5',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="35"') &&
-    man33.includes('android:versionName="4.4"') &&
+    man33.includes('android:versionCode="36"') &&
+    man33.includes('android:versionName="4.5"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2985,7 +2985,7 @@ setTimeout(async () => {
   const css44 = fs.readFileSync(www + 'index.html', 'utf8');
   assert('v4.4 home compact bilingual budget CSS present',
     css44.includes('#screen-home .home-adv{flex-wrap:nowrap') &&
-    css44.includes('#screen-home .tile-icon{width:3.5vw') &&
+    css44.includes('#screen-home .tile-icon{width:6.8vw') &&
     css44.includes('#screen-home .home-head-right{flex:none') &&
     css44.includes('@media (min-aspect-ratio:2/1) and (orientation:landscape){\n #screen-home #mascot'));
   // height budget estimate TV 16:9 (1vw=1.778vh): head 8.2 + adv 4.3
@@ -3110,12 +3110,68 @@ setTimeout(async () => {
   await w.deleteMyBook('ocr44'); await w.deleteMyBook('ocr44b');
   w.closeModal(); w.goHome();
   // native source assertions: failed list + interrupt + supersede
-  assert('v4.4 native OCR failed list + cancel interrupt + supersede',
+  assert('v4.4 native OCR failed list + supersede (v4.5 serialised)',
     javaSrc.includes('JSONArray failed') &&
     javaSrc.includes('pageFailed = true') &&
-    javaSrc.includes('t.interrupt()') &&
+    javaSrc.includes('synchronized (ocrLock)') &&
     javaSrc.includes('ocrActiveGen') &&
     javaSrc.includes('gen != ocrGen.get()'));
+
+
+  // ---- v4.5: home fill + neutral maths + page numbers + NFKC ----
+  assert('v4.5 home tiles big icon/title/desc space-evenly',
+    css44.includes('#screen-home .tile-icon{width:6.8vw;height:6.8vw}') &&
+    css44.includes('#screen-home .home-tile .name{font-size:2.15vw') &&
+    css44.includes('#screen-home .home-tile .desc{font-size:1.22vw') &&
+    css44.includes('justify-content:space-evenly') &&
+    css44.includes('#screen-home .tile-icon{width:5.2vw'));
+  // height budget bilingual TV: icon 6.8vw=12.1vh + name 2 lines
+  // 2.15vw*1.18*2=5.07vw=9.0vh + desc 2 lines 1.22*1.3*2=3.17vw
+  // =5.6vh + gaps/padding ~4.6vh = ~31.3vh tile content, inside
+  // flex tile (~38vh) within 90vh safe box. Phone 20:9: icon
+  // 5.2vw=11.6vh + name 8.7vh + desc 5.9vh + 4.6 = 30.8vh.
+  const mix45 = w.myCleanOcrText('小明有3个苹果\n3 + 2 = 5');
+  assert('v4.5 maths line is neutral segment, stored both fields',
+    mix45.segments.some(x => x.lang === 'neutral' &&
+      x.text.includes('3 + 2 = 5')) &&
+    mix45.textZh.includes('3 + 2 = 5') &&
+    mix45.textEn.includes('3 + 2 = 5'));
+  const pn45 = w.myCleanOcrText('Hello world\n- 12 -\n[13]\n(14)\n2 + 3 = 5');
+  assert('v4.5 page numbers - 12 -/[13]/(14) dropped, maths kept',
+    !pn45.textEn.includes('12') && !pn45.textEn.includes('13') &&
+    !pn45.textEn.includes('14') && pn45.textEn.includes('2 + 3 = 5'));
+  const fw45 = w.myCleanOcrText('３＋２＝５');
+  assert('v4.5 full-width maths NFKC-normalised and kept',
+    fw45.textEn.includes('3+2=5') &&
+    fw45.segments.some(x => x.lang === 'neutral'));
+  // narration: zh mode reads neutral maths in zh voice; both once
+  const spoken45 = []; const realSpeak45 = w.speak;
+  w.speak = (t, lang) => { spoken45.push(lang + ':' + t);
+    return Promise.resolve(true); };
+  w.setLangMode('zh');
+  await w.myPageNarration({textZh:'', textEn:'', audio:'',
+    ocrSegments:mix45.segments}, null, 0, null);
+  assert('v4.5 Chinese mode reads maths equation (zh voice)',
+    spoken45.some(x => x.startsWith('zh:') &&
+      x.includes('3 + 2 = 5')));
+  spoken45.length = 0; w.setLangMode('both');
+  await w.myPageNarration({textZh:'', textEn:'', audio:'',
+    ocrSegments:mix45.segments}, null, 0, null);
+  assert('v4.5 bilingual reads maths once',
+    spoken45.filter(x => x.includes('3 + 2 = 5')).length === 1);
+  // legacy stored en maths segment also read in zh mode
+  spoken45.length = 0; w.setLangMode('zh');
+  await w.myPageNarration({textZh:'', textEn:'', audio:'',
+    ocrSegments:[{lang:'en', text:'4 + 4 = 8'}]}, null, 0, null);
+  assert('v4.5 legacy en maths segment read in Chinese mode',
+    spoken45.join(',') === 'zh:4 + 4 = 8');
+  w.speak = realSpeak45; w.setLangMode('both'); w.goHome();
+  assert('v4.5 native OCR serialised, bitmap freed after task done',
+    javaSrc.includes('private final Object ocrLock') &&
+    javaSrc.includes('synchronized (ocrLock)') &&
+    javaSrc.includes('if (!task.isComplete())') &&
+    javaSrc.includes('Tasks.await(task);') &&
+    !javaSrc.includes('t.interrupt()'));
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

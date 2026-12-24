@@ -633,15 +633,20 @@ function myPageNarration(page,book,pageIdx,advanceFn){
  /* v4.2: OCR segments narrated in order, each in its own language
     (filtered by language mode like other text). */
  if(page.ocrSegments&&page.ocrSegments.length){
+  var isMathsSeg=function(x){
+   return x.lang==="neutral"||(!/[A-Za-z\u4e00-\u9fff]/.test(x.text)&&
+    /\d/.test(x.text)&&/[+\-=<>×÷%]/.test(x.text));};
   var segs=page.ocrSegments.filter(function(x){
-   return mode==="both"||x.lang===mode;});
+   /* v4.5: maths-only segments are language-neutral: read in
+      Chinese mode too, once in bilingual mode. */
+   return mode==="both"||x.lang===mode||isMathsSeg(x);});
   if(segs.length){
    var gen=++myNarrationGen;
    var chain=Promise.resolve(true);
    segs.forEach(function(x){
     chain=chain.then(function(){
      if(gen!==myNarrationGen)return false; /* left reader/page */
-     return speak(x.text,x.lang);});
+     return speak(x.text,isMathsSeg(x)?(mode==="zh"?"zh":"en"):x.lang);});
    });
    return chain;
   }
@@ -961,7 +966,10 @@ var MY_OCR_FIXES={teh:"the",adn:"and",wiht:"with",taht:"that",
  mornig:"morning",nigth:"night",schol:"school",techer:"teacher",
  familiy:"family",childern:"children",chidren:"children"};
 function myCleanOcrLine(line){
- var t=String(line||"")
+ /* v4.5: full-width chars (３＋２＝５) -> standard before cleanup */
+ var t=String(line||"");
+ if(t.normalize)t=t.normalize("NFKC");
+ t=t
   .replace(/[‘’`´]/g,"'").replace(/[“”]/g,'"')
   .replace(/ﬁ/g,"fi").replace(/ﬂ/g,"fl").replace(/ﬀ/g,"ff")
   .replace(/[#°~^_\\|@*§©®™•·▪◦†‡]/g," ")
@@ -989,6 +997,9 @@ function myCleanOcrText(raw){
     textZh/textEn hold each language for display/editing. */
  var lines=String(raw||"").split(/\r?\n/).map(myCleanOcrLine).filter(function(x){
   if(!x)return false;
+  /* v4.5: page numbers like - 12 - / [12] / (12) are not content */
+  if(/^[-–—]\s*\d{1,4}\s*[-–—]$/.test(x)||
+     /^[\(\[【{]\s*\d{1,4}\s*[\)\]】}]$/.test(x))return false;
   var letters=(x.match(/[A-Za-z\u4e00-\u9fff]/g)||[]).length;
   if(letters>=2||(letters>=1&&x.length<=3))return true;
   /* v4.4: keep maths/numeric lines (2 + 3 = 5, 50%, 3.5);
@@ -1003,9 +1014,10 @@ function myCleanOcrText(raw){
    var isZh=/[\u4e00-\u9fff]/.test(t);
    if(!isZh&&!/[A-Za-z]/.test(t)){
     if(/\d/.test(t)&&/[+\-=<>×÷%]/.test(t)){
+     /* v4.5: neutral, so Chinese mode reads the equation too */
      var lastM=segments[segments.length-1];
-     if(lastM&&lastM.lang==="en")lastM.text+=" "+t;
-     else segments.push({lang:"en",text:t});
+     if(lastM&&lastM.lang==="neutral")lastM.text+=" "+t;
+     else segments.push({lang:"neutral",text:t});
     }else if(segments.length)segments[segments.length-1].text+=t;
     return;
    }
@@ -1016,9 +1028,14 @@ function myCleanOcrText(raw){
    else segments.push({lang:lang,text:t});
   });
  });
- var zh=segments.filter(function(x){return x.lang==="zh";})
-  .map(function(x){return x.text;}).join("");
- var en=segments.filter(function(x){return x.lang==="en";})
+ /* neutral (maths) text stored in both fields so the page counts
+    as filled and shows in the editor either language; segment
+    narration reads it once in the current mode. */
+ var zh=segments.filter(function(x){
+   return x.lang==="zh"||x.lang==="neutral";})
+  .map(function(x){return x.text;}).join(" ");
+ var en=segments.filter(function(x){
+   return x.lang==="en"||x.lang==="neutral";})
   .map(function(x){return x.text;}).join(" ");
  return {textZh:zh.slice(0,2000),textEn:en.slice(0,2000),
   segments:segments.slice(0,40)};

@@ -125,6 +125,11 @@ public class MainActivity extends Activity {
     // instead of failing with "already running" for up to 120s.
     private final AtomicInteger ocrActiveGen = new AtomicInteger(-1);
     private volatile Thread ocrThread = null;
+    // v4.5: recognitions are serialised on this lock. A retry after
+    // cancel waits for the in-flight page to finish (bitmap/recogniser
+    // still in use) instead of running two ML Kit tasks at once on a
+    // low-memory TV box. The JS cancel itself stays immediate.
+    private final Object ocrLock = new Object();
     private final Object onlineLock = new Object();
     private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
     private static final String TTS_UA =
@@ -1441,7 +1446,10 @@ public class MainActivity extends Activity {
             Thread t = new Thread(new Runnable() {
                 @Override public void run() {
                     try {
-                        String json = runOcr(bookId, refsJson, gen, jsSeq);
+                        String json;
+                        synchronized (ocrLock) {
+                            json = runOcr(bookId, refsJson, gen, jsSeq);
+                        }
                         // Suppress obsolete results after cancel.
                         if (gen == ocrGen.get())
                             sendCallback(callbackId, json);
@@ -1464,13 +1472,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public void cancelOcr() {
-            // v4.4: bump generation (suppress progress/results, allow
-            // immediate retry) and interrupt the worker so the
-            // Tasks.await page wait ends promptly instead of
-            // lingering up to the 120s timeout.
+            // v4.5: bump generation only (suppress progress/results;
+            // JS ends the operation at once and may retry, which
+            // queues on ocrLock). Do NOT interrupt the worker:
+            // interrupting Tasks.await would let the finally block
+            // recycle the bitmap while ML Kit may still be reading
+            // it. The current page finishes, then the loop stops.
             ocrGen.incrementAndGet();
-            Thread t = ocrThread;
-            if (t != null) t.interrupt();
         }
 
         @JavascriptInterface
@@ -2114,12 +2122,28 @@ public class MainActivity extends Activity {
                                         true);
                                 use = scaled;
                             }
-                            Text result = Tasks.await(
+                            com.google.android.gms.tasks.Task<Text> task =
                                     recognizer.process(
-                                            InputImage.fromBitmap(use, 0)),
-                                    120, java.util.concurrent.TimeUnit.SECONDS);
-                            text = result == null || result.getText() == null
-                                    ? "" : result.getText().trim();
+                                            InputImage.fromBitmap(use, 0));
+                            try {
+                                Text result = Tasks.await(task, 120,
+                                        java.util.concurrent.TimeUnit.SECONDS);
+                                text = result == null
+                                        || result.getText() == null
+                                        ? "" : result.getText().trim();
+                            } catch (Exception awaitErr) {
+                                // v4.5: timeout/interrupt does not stop
+                                // ML Kit. Wait for the task itself to
+                                // finish before the finally block
+                                // recycles the bitmap or the recogniser
+                                // is closed / the lock released.
+                                Thread.interrupted(); /* clear flag */
+                                if (!task.isComplete()) {
+                                    try { Tasks.await(task); }
+                                    catch (Exception ignored) {}
+                                }
+                                throw awaitErr;
+                            }
                         } catch (InterruptedException e) {
                             cancelled = true;
                         } catch (Exception e) {
