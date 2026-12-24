@@ -127,3 +127,10 @@
 - Build: Temurin JDK 17 + Android SDK build-tools 34 (aapt2/d8/zipalign/
   apksigner), hand-rolled `build.sh`. Signing keystore: `kids-tv.keystore`
   in project root — keep it; updates must use the same key.
+
+- OCR (v3.9): Tesseract4Android 4.9.0 (cz.adaptech.tesseract4android,
+  Apache-2.0) bundling Tesseract 5.5.1 + Leptonica; language models
+  eng + chi_sim from tesseract-ocr/tessdata_fast (Apache-2.0), stored
+  in libs/tessdata/. OCR runs fully offline on-device. Web version
+  loads Tesseract.js (Apache-2.0) from CDN on demand; page images
+  are never uploaded.

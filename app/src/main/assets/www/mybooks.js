@@ -63,8 +63,8 @@ function myImportNote(book){
  if(myBookHasText(book))
   return L("已提取到文字，阅读时应用会朗读。",
            "Text extracted — the app will read it aloud.");
- return L("这本没有文字层（扫描版 PDF），应用读不了文字。可以录音、加整本音频，或在家长区编辑里补文字。",
-          "No text layer found (scanned PDF), so the app cannot read it aloud. Record narration, add book audio, or type text in the parent editor.");
+ return L("这本没有文字层（扫描版 PDF）。可以点「OCR 识字」让应用认出文字来朗读，或录音、加整本音频、在家长区编辑里补文字。",
+          "No text layer (scanned PDF). Tap OCR to recognise the words for read-aloud, or record narration, add book audio, or type text in the parent editor.");
 }
 function myNewId(){
  return "b"+Date.now().toString(36)+Math.floor(Math.random()*1e6).toString(36);
@@ -551,10 +551,17 @@ function startMyImportPick(after){
    myImportNote(book)+"\n"+
    L("在绘本页的「我的绘本」里就能读。家长区可以改书名、加文字、录音，或添加整本音频（mp3 等）。",
      "Find it under My Books. In the parent area you can rename it, add text, record narration, or attach a whole-book audio file (mp3 etc.)."),
-   [{label:L("现在就读","Read now"),cls:"green",fn:function(){
-      go("reader-my",function(s){buildMyReader(s,book.id,0);});}},
-    {label:L("好的","OK"),cls:"blue",fn:function(){
-      if(after)after();}}]);
+   (myOcrNeededPages(book).length?
+    [{label:"🔍 "+L("OCR 识字朗读","OCR read-aloud"),cls:"green",
+      fn:function(){runMyOcr(book,after);}},
+     {label:L("现在就读","Read now"),cls:"blue",fn:function(){
+       go("reader-my",function(s){buildMyReader(s,book.id,0);});}},
+     {label:L("以后再说","Later"),cls:"ghost",fn:function(){
+       if(after)after();}}]
+    :[{label:L("现在就读","Read now"),cls:"green",fn:function(){
+       go("reader-my",function(s){buildMyReader(s,book.id,0);});}},
+      {label:L("好的","OK"),cls:"blue",fn:function(){
+        if(after)after();}}]));
  }).catch(function(err){
   showModal(myImportErrorText(err),
    [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
@@ -878,6 +885,163 @@ function buildMyReader(scr,bookId,page){
   },500);
  });
  armAutoTurn(narration,advance);
+}
+
+
+/* ---- v3.9 OCR: scanned/image pages -> text for TTS ----
+   Native: bundled Tesseract (eng+chi_sim, fully offline).
+   Web: Tesseract.js loaded on demand from CDN (needs internet the
+   first time; page images never leave the device). OCR fills only
+   pages with no text; results are editable in the parent editor. */
+function myOcrNeededPages(book){
+ var out=[];
+ ((book&&book.pages)||[]).forEach(function(pg,i){
+  if(pg.img&&!(pg.textEn&&pg.textEn.trim())&&
+     !(pg.textZh&&pg.textZh.trim()))out.push(i);
+ });
+ return out;
+}
+function myCleanOcrText(raw){
+ var lines=String(raw||"").split(/\r?\n/).map(function(x){
+  return x.replace(/\s+/g," ").trim();
+ }).filter(function(x){
+  if(!x)return false;
+  var letters=(x.match(/[A-Za-z\u4e00-\u9fff]/g)||[]).length;
+  return letters>=2||(letters>=1&&x.length<=3);
+ });
+ var text=lines.join(" ").replace(/\s+/g," ").trim().slice(0,2000);
+ if(!text)return {textZh:"",textEn:""};
+ var cjk=(text.match(/[\u4e00-\u9fff]/g)||[]).length;
+ var letters=(text.match(/[A-Za-z\u4e00-\u9fff]/g)||[]).length;
+ if(letters&&cjk*2>letters)
+  return {textZh:text.replace(/ /g,""),textEn:""};
+ return {textZh:"",textEn:text};
+}
+var myOcrCancel=false;
+function myOcrProgressModal(total){
+ showModal("🔍 "+L("正在识字…","Recognising text…")+"\n"+
+  L("第 0 / "+total+" 页。识字在本机进行，图片不会上传。识别可能有错，之后可在家长区编辑里改。",
+    "Page 0 of "+total+". OCR runs on this device; images are never uploaded. It can make mistakes — fix them later in the parent editor."),
+  [{label:L("取消","Cancel"),cls:"ghost",fn:function(){
+     myOcrCancel=true;
+     if(nativeBridge&&nativeBridge.cancelOcr)
+      try{nativeBridge.cancelOcr();}catch(e){}
+   }}],
+  {onDismiss:function(){
+     myOcrCancel=true;
+     if(nativeBridge&&nativeBridge.cancelOcr)
+      try{nativeBridge.cancelOcr();}catch(e){}
+   }});
+}
+window.__ocrProgress=function(done,total){
+ var t=document.getElementById("modal-text");
+ if(t)t.textContent="🔍 "+L("正在识字…","Recognising text…")+"\n"+
+  L("第 "+done+" / "+total+" 页。识字在本机进行，图片不会上传。识别可能有错，之后可在家长区编辑里改。",
+    "Page "+done+" of "+total+". OCR runs on this device; images are never uploaded. It can make mistakes — fix them later in the parent editor.");
+};
+function myWebOcrPages(book,indices){
+ var loadScript=function(src){
+  return new Promise(function(resolve,reject){
+   var sc=document.createElement("script");sc.src=src;
+   sc.onload=resolve;sc.onerror=function(){
+    reject(new Error("ocr load failed"));};
+   document.head.appendChild(sc);
+  });
+ };
+ var ready=window.Tesseract?Promise.resolve():
+  loadScript("https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js");
+ return ready.then(function(){
+  return window.Tesseract.createWorker("eng+chi_sim",1,{
+   workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/worker.min.js",
+   corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@5",
+   langPath:"https://tessdata.projectnaptha.com/4.0.0"
+  });
+ }).then(function(worker){
+  var texts=[],chain=Promise.resolve();
+  indices.forEach(function(pi,order){
+   chain=chain.then(function(){
+    if(myOcrCancel){texts.push("");return;}
+    return myResolveRef(book.pages[pi].img).then(function(url){
+     if(!url){texts.push("");return;}
+     return worker.recognize(url).then(function(r){
+      texts.push((r&&r.data&&r.data.text)||"");
+      window.__ocrProgress(order+1,indices.length);
+     });
+    });
+   });
+  });
+  return chain.then(function(){
+   return worker.terminate().then(function(){return texts;});
+  },function(err){
+   return worker.terminate().then(function(){throw err;});
+  });
+ });
+}
+function runMyOcr(book,after){
+ var indices=myOcrNeededPages(book);
+ if(!indices.length){
+  showToast(L("这本每页都有文字啦，不用识字。",
+              "Every page already has text — no OCR needed."),5000);
+  return;
+ }
+ myOcrCancel=false;
+ myOcrProgressModal(indices.length);
+ var promise;
+ if(nativeBridge&&nativeBridge.ocrMyBook){
+  var refs=indices.map(function(pi){
+   var ref=book.pages[pi].img||"";
+   return ref.indexOf("n:")===0?ref.slice(2).split("/").slice(1).join("/"):ref;
+  });
+  promise=myNativeCall("ocrMyBook",
+   [book.id,JSON.stringify(refs)],900000)
+   .then(function(j){return j.texts||[];});
+ }else{
+  promise=myWebOcrPages(book,indices);
+ }
+ promise.then(function(texts){
+  var filled=0;
+  var all=myBooks();
+  all.forEach(function(b){
+   if(b.id!==book.id)return;
+   indices.forEach(function(pi,order){
+    var cleaned=myCleanOcrText(texts[order]||"");
+    if(cleaned.textEn||cleaned.textZh){
+     if(!(b.pages[pi].textEn||b.pages[pi].textZh)){
+      b.pages[pi].textEn=cleaned.textEn;
+      b.pages[pi].textZh=cleaned.textZh;
+      filled++;
+     }
+    }
+   });
+  });
+  saveMyBooks(all);
+  showModal("🔍 "+(myOcrCancel?
+    L("识字已取消","OCR cancelled"):
+    L("识字完成！","OCR done!"))+"\n"+
+   L("认出了 "+filled+" 页文字，阅读时应用会朗读。识别可能有错，家长区「编辑」里可以改。",
+     "Recognised text on "+filled+" page(s); the app will read it aloud. OCR can make mistakes — fix them in Edit (parent area)."),
+   (myOcrNeededPages(book).length?
+    [{label:"🔍 "+L("OCR 识字朗读","OCR read-aloud"),cls:"green",
+      fn:function(){runMyOcr(book,after);}},
+     {label:L("现在就读","Read now"),cls:"blue",fn:function(){
+       go("reader-my",function(s){buildMyReader(s,book.id,0);});}},
+     {label:L("以后再说","Later"),cls:"ghost",fn:function(){
+       if(after)after();}}]
+    :[{label:L("现在就读","Read now"),cls:"green",fn:function(){
+       go("reader-my",function(s){buildMyReader(s,book.id,0);});}},
+      {label:L("好的","OK"),cls:"blue",fn:function(){
+        if(after)after();}}]));
+ }).catch(function(err){
+  var m=String(err&&err.message||err||"");
+  showModal(L("识字失败了。","OCR failed.")+"\n"+
+   (nativeBridge?L("再试一次，或录音/补文字也可以。",
+                   "Try again, or record narration / type text instead.")
+    :L("网页版识字第一次需要联网下载识字工具，请检查网络再试；图片不会上传。",
+       "Web OCR needs internet once to download the OCR tool. Check the connection and retry; images are never uploaded."))+
+   (m?"\n("+m+")":""),
+   [{label:L("好的","OK"),cls:"green",fn:function(){
+      if(after)after();}}]);
+ });
 }
 
 /* ---- shelf sections (called from buildBooksMenu) ---- */
@@ -1652,6 +1816,14 @@ function buildMyManage(scr){
     }).catch(function(err){
      showToast(myImportErrorText(err),6000);});
    }));
+  var ocrBtn=makeBtn("🔍 "+L("OCR 识字","OCR"),"purple small",
+   function(){
+    runMyOcr(book,function(){
+     showScreen("my-manage",buildMyManage);});
+   });
+  ocrBtn.classList.add("my-manage-ocr");
+  ocrBtn.dataset.bookId=book.id;
+  row.appendChild(ocrBtn);
   var manageDel=makeBtn("🗑️ "+L("删除","Delete"),"pink small",
    function(){
     confirmDeleteMyBook(book,function(){

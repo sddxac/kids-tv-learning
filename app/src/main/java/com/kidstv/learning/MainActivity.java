@@ -15,6 +15,7 @@ import android.graphics.pdf.PdfRenderer;
 import com.tom_roush.pdfbox.android.PDFBoxResourceLoader;
 import com.tom_roush.pdfbox.pdmodel.PDDocument;
 import com.tom_roush.pdfbox.text.PDFTextStripper;
+import com.googlecode.tesseract.android.TessBaseAPI;
 import android.media.ExifInterface;
 import android.media.MediaRecorder;
 import android.os.ParcelFileDescriptor;
@@ -108,6 +109,11 @@ public class MainActivity extends Activity {
     private volatile HttpURLConnection updateConn = null;
     private volatile int updateConnGen = -1;
     private volatile MediaPlayer onlinePlayer = null;
+    // v3.9 OCR (Tesseract, offline): generation token + in-flight flag,
+    // cancel stops between pages and via TessBaseAPI.stop().
+    private final AtomicInteger ocrGen = new AtomicInteger(0);
+    private final AtomicBoolean ocrInFlight = new AtomicBoolean(false);
+    private volatile TessBaseAPI ocrApi = null;
     private final Object onlineLock = new Object();
     private static final long TTS_CACHE_CAP = 30L * 1024 * 1024;
     private static final String TTS_UA =
@@ -1395,6 +1401,51 @@ public class MainActivity extends Activity {
             });
         }
 
+
+        // v3.9: OCR pages of an imported book (scanned PDF / images
+        // with no text layer). refsJson: JSON array of page image
+        // file names inside mybooks/<bookId>/. Progress via
+        // window.__ocrProgress(done,total); result {texts:[...]} in
+        // the same order. Fully offline (bundled eng+chi_sim models).
+        @JavascriptInterface
+        public void ocrMyBook(final String bookId, final String refsJson,
+                              final String callbackId) {
+            if (bookId == null
+                    || !bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
+                sendCallback(callbackId, "{\"error\":\"bad book\"}");
+                return;
+            }
+            if (!ocrInFlight.compareAndSet(false, true)) {
+                sendCallback(callbackId,
+                        "{\"error\":\"ocr already running\"}");
+                return;
+            }
+            final int gen = ocrGen.incrementAndGet();
+            new Thread(new Runnable() {
+                @Override public void run() {
+                    try {
+                        String json = runOcr(bookId, refsJson, gen);
+                        sendCallback(callbackId, json);
+                    } catch (Exception e) {
+                        sendCallback(callbackId, "{\"error\":"
+                                + JSONObject.quote(String.valueOf(
+                                        e.getMessage())) + "}");
+                    } finally {
+                        ocrInFlight.set(false);
+                    }
+                }
+            }).start();
+        }
+
+        @JavascriptInterface
+        public void cancelOcr() {
+            ocrGen.incrementAndGet();
+            TessBaseAPI api = ocrApi;
+            if (api != null) {
+                try { api.stop(); } catch (Exception ignored) {}
+            }
+        }
+
         @JavascriptInterface
         public void exitApp() {
             runOnUiThread(new Runnable() {
@@ -1975,6 +2026,93 @@ public class MainActivity extends Activity {
             if (flat != bitmap) flat.recycle();
         }
         return out.length();
+    }
+
+
+    // ---- v3.9 OCR (Tesseract4Android, Apache-2.0, offline) ----
+    private File ensureTessdata() throws Exception {
+        File base = new File(getFilesDir(), "tesseract");
+        File tessdata = new File(base, "tessdata");
+        tessdata.mkdirs();
+        String[] langs = {"eng", "chi_sim"};
+        for (String lang : langs) {
+            File out = new File(tessdata, lang + ".traineddata");
+            if (out.isFile() && out.length() > 100000) continue;
+            InputStream in = getAssets().open(
+                    "tessdata/" + lang + ".traineddata");
+            File tmp = new File(tessdata, lang + ".tmp");
+            FileOutputStream fos = new FileOutputStream(tmp);
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+            fos.close(); in.close();
+            if (!tmp.renameTo(out)) {
+                tmp.delete();
+                throw new IOException("ocr model copy failed");
+            }
+        }
+        return base;
+    }
+
+    private void ocrProgress(int done, int total) {
+        final String js = "window.__ocrProgress && "
+                + "window.__ocrProgress(" + done + "," + total + ")";
+        runOnUiThread(new Runnable() {
+            @Override public void run() {
+                if (webView != null) webView.evaluateJavascript(js, null);
+            }
+        });
+    }
+
+    private String runOcr(String bookId, String refsJson, int gen)
+            throws Exception {
+        JSONArray refs = new JSONArray(refsJson == null ? "[]" : refsJson);
+        File dir = new File(new File(getFilesDir(), "mybooks"), bookId);
+        File base = ensureTessdata();
+        TessBaseAPI api = new TessBaseAPI();
+        ocrApi = api;
+        JSONArray texts = new JSONArray();
+        boolean cancelled = false;
+        try {
+            if (!api.init(base.getAbsolutePath(), "eng+chi_sim")) {
+                throw new IOException("ocr init failed");
+            }
+            api.setPageSegMode(3); // fully automatic page segmentation
+            for (int i = 0; i < refs.length(); i++) {
+                if (gen != ocrGen.get()) { cancelled = true; break; }
+                String name = refs.optString(i, "");
+                String text = "";
+                if (name.matches("[A-Za-z0-9][A-Za-z0-9._-]*")
+                        && !name.contains("..")) {
+                    File img = new File(dir, name);
+                    Bitmap bmp = img.isFile()
+                            ? BitmapFactory.decodeFile(img.getAbsolutePath())
+                            : null;
+                    if (bmp != null) {
+                        try {
+                            api.setImage(bmp);
+                            String raw = api.getUTF8Text();
+                            text = raw == null ? "" : raw.trim();
+                        } catch (Exception ignored) {
+                            text = "";
+                        } finally {
+                            try { api.clear(); } catch (Exception ignored) {}
+                            bmp.recycle();
+                        }
+                    }
+                }
+                if (text.length() > 2000) text = text.substring(0, 2000);
+                texts.put(text);
+                ocrProgress(i + 1, refs.length());
+            }
+        } finally {
+            try { api.recycle(); } catch (Exception ignored) {}
+            if (ocrApi == api) ocrApi = null;
+        }
+        JSONObject o = new JSONObject();
+        o.put("texts", texts);
+        o.put("cancelled", cancelled);
+        return o.toString();
     }
 
     private void deleteRecursive(File f) {

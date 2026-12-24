@@ -2134,10 +2134,10 @@ setTimeout(async () => {
   const man33 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
   const strEn = fs.readFileSync(__dirname + '/../app/src/main/res/values/strings.xml', 'utf8');
   const strZh = fs.readFileSync(__dirname + '/../app/src/main/res/values-zh/strings.xml', 'utf8');
-  assert('v3.3 android localized label + version 29/3.8',
+  assert('v3.3 android localized label + version 30/3.9',
     man33.includes('android:label="@string/app_name"') &&
-    man33.includes('android:versionCode="29"') &&
-    man33.includes('android:versionName="3.8"') &&
+    man33.includes('android:versionCode="30"') &&
+    man33.includes('android:versionName="3.9"') &&
     strEn.includes('>Kids Learning Park<') && strZh.includes('>儿童学习乐园<'));
 
 
@@ -2642,6 +2642,50 @@ setTimeout(async () => {
   confirmBtn.click();
   assert('v3.8 link deleted after confirm',
     !w.myLinks().some(x => x.title === 'Del Link'));
+  w.closeModal(); w.goHome();
+
+
+  // ---- v3.9: OCR for scanned books ----
+  assert('v3.9 cleanOcr english + junk lines dropped',
+    w.myCleanOcrText('I love playing\ncatch with my friends!\n| ~\n').textEn
+      .includes('I love playing catch'));
+  assert('v3.9 cleanOcr chinese routed to textZh',
+    w.myCleanOcrText('小 猫 在 椅 子 上').textZh === '小猫在椅子上');
+  const ocrBook = {id: 'ocr39', title: 'Scanned Book', kind: 'import',
+    created: Date.now(), pages: [
+      {img: 'n:ocr39/page-1.jpg', imgSize: 10, textEn: '', textZh: '', audio: '', audioSize: 0},
+      {img: 'n:ocr39/page-2.jpg', imgSize: 10, textEn: 'Already here.', textZh: '', audio: '', audioSize: 0},
+      {img: 'n:ocr39/page-3.jpg', imgSize: 10, textEn: '', textZh: '', audio: '', audioSize: 0}]};
+  assert('v3.9 needed pages = empty-text only',
+    JSON.stringify(w.myOcrNeededPages(ocrBook)) === '[0,2]');
+  w.saveMyBooks(w.myBooks().concat([ocrBook]));
+  w.go('my-manage', w.buildMyManage);
+  assert('v3.9 manage page has OCR button for existing book',
+    !!d.querySelector('.my-manage-ocr[data-book-id="ocr39"]'));
+  // native bridge mock: OCR fills empty pages, keeps existing text
+  w.nativeBridge = w.nativeBridge || {};
+  const prevOcr = w.nativeBridge.ocrMyBook;
+  w.nativeBridge.ocrMyBook = function(bookId, refsJson, cbId) {
+    const refs = JSON.parse(refsJson);
+    assert('v3.9 native OCR gets only needed page files',
+      refs.length === 2 && refs[0] === 'page-1.jpg');
+    setTimeout(() => w.__nativeCb && w.__nativeCb(cbId, JSON.stringify(
+      {texts: ['Can I play too?', 'Whee!'], cancelled: false})), 10);
+  };
+  // myNativeCall resolves via cbMap; expose through window eval hook
+  w.runMyOcr(w.myBookById('ocr39'), function(){});
+  await new Promise(r => setTimeout(r, 300));
+  const after39 = w.myBookById('ocr39');
+  assert('v3.9 OCR text stored for TTS, existing page untouched',
+    after39.pages[0].textEn.includes('Can I play') &&
+    after39.pages[1].textEn === 'Already here.' &&
+    after39.pages[2].textEn === 'Whee!');
+  assert('v3.9 import note mentions OCR',
+    w.myImportNote({pages: [{img: 'x', textEn: '', textZh: ''}]})
+      .includes('OCR'));
+  if (prevOcr) w.nativeBridge.ocrMyBook = prevOcr;
+  else delete w.nativeBridge.ocrMyBook;
+  await w.deleteMyBook('ocr39');
   w.closeModal(); w.goHome();
 
   const realErrors = errors.filter(e =>
