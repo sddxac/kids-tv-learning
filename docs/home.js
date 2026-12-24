@@ -51,14 +51,14 @@ function buildHome(scr){
  scr.appendChild(advRow);
  var grid=el("div","");grid.id="home-grid";
  var tiles=[
-  ["phonics","自然拼读","Phonics","听音 · 拼读游戏","Sounds · Blending games","linear-gradient(160deg,#ff9e57,#f45d22)",function(){go("phonics",buildPhonicsMenu);}],
-  ["maths","小学数学","Maths","数数 · 加减 · 钟表","Counting · Sums · Clock","linear-gradient(160deg,#4da3ff,#1f5fc0)",function(){go("maths",buildMathsMenu);}],
-  ["thinking","数学思维","Thinking","规律 · 记忆 · 迷宫","Patterns · Memory · Maze","linear-gradient(160deg,#a06cd5,#6538c9)",function(){go("thinking",buildThinkingMenu);}],
-  ["books","绘本阅读","Picture Books","在线新书 + 离线绘本","Online + offline books","linear-gradient(160deg,#3ecf7f,#1d8a4f)",function(){go("books",buildBooksMenu);}],
-  ["why","十万个为什么","Why?","问答 + 探索世界","Questions + Explore","linear-gradient(160deg,#f27bb5,#b93a7d)",function(){go("why",buildWhyMenu);}]
+  ["phonics","自然拼读","Phonics","听音 · 拼读游戏","Sounds · Blending games","linear-gradient(165deg,#ffc46b,#ff8c42 46%,#e64a19)",function(){go("phonics",buildPhonicsMenu);}],
+  ["maths","小学数学","Maths","数数 · 加减 · 钟表","Counting · Sums · Clock","linear-gradient(165deg,#7cc4ff,#3d8bfd 46%,#174a96)",function(){go("maths",buildMathsMenu);}],
+  ["thinking","数学思维","Thinking","规律 · 记忆 · 迷宫","Patterns · Memory · Maze","linear-gradient(165deg,#c39bff,#8b5cf6 46%,#4a2796)",function(){go("thinking",buildThinkingMenu);}],
+  ["books","绘本阅读","Picture Books","在线新书 + 离线绘本","Online + offline books","linear-gradient(165deg,#7fe8a8,#2fbf71 46%,#14663c)",function(){go("books",buildBooksMenu);}],
+  ["why","十万个为什么","Why?","问答 + 探索世界","Questions + Explore","linear-gradient(165deg,#ffb3d9,#ef5da8 46%,#8f2a5e)",function(){go("why",buildWhyMenu);}]
  ];
  tiles.forEach(function(t){
-  var b=el("button","home-tile focusable");
+  var b=el("button","home-tile focusable tile-"+t[0]);
   b.style.background=t[5];
   b.innerHTML='<div class="icon">'+tileIcon(t[0])+'</div><div class="name">'+LB(t[1],t[2])+'</div>'+
    '<div class="desc">'+LB(t[3],t[4])+"</div>";

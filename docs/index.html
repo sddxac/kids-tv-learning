@@ -289,6 +289,181 @@ textarea.my-input{resize:vertical}
  h1.title{font-size:2.4vw}
  .btn{padding:1.2vh 2vw;font-size:1.7vw}
 }
+
+/* ===== v4.7 visual upgrade (CSS/SVG only, no layout-size changes) =====
+   Island/park scene behind everything; per-section themes recolour
+   the sky/hills/pattern via body[data-theme] (set presentationally
+   in showScreen). All boxes keep their v4.6 sizes: height budgets,
+   5% TV safe margins and focus ring are unchanged. */
+body{--sky1:#1d4e9e;--sky2:#2f7fc4;--sky3:#7fc9bd;--hill-far:#3e8e5a;
+ --hill-mid:#2f7d4a;--hill-near:#256b3c;--path:#f2d492;--sun-o:1;--moon-o:0;
+ --star-o:.35}
+body[data-theme="phonics"]{--sky1:#5b2a86;--sky2:#b84a7d;--sky3:#f2995c;
+ --hill-far:#7a4a8e;--hill-mid:#63397a;--hill-near:#4c2a63;--path:#ffd9a0}
+body[data-theme="maths"]{--sky1:#16307a;--sky2:#1f5fc0;--sky3:#4cc9f0;
+ --hill-far:#1f6f8b;--hill-mid:#185a78;--hill-near:#124763;--path:#bfe9ff}
+body[data-theme="thinking"]{--sky1:#2b1a63;--sky2:#5b3bb8;--sky3:#9d6bff;
+ --hill-far:#4a3486;--hill-mid:#3b2970;--hill-near:#2c1f57;--path:#d9c8ff;
+ --star-o:.6}
+body[data-theme="books"]{--sky1:#0f4d4a;--sky2:#178a6c;--sky3:#8fd694;
+ --hill-far:#2e7d4f;--hill-mid:#22663f;--hill-near:#184f30;--path:#f2e3b3}
+body[data-theme="why"]{--sky1:#241243;--sky2:#6d2a7d;--sky3:#ef7ba8;
+ --hill-far:#4a2a63;--hill-mid:#3a2050;--hill-near:#2a173d;--path:#f7c8d8;
+ --sun-o:.18;--moon-o:1;--star-o:1}
+body[data-theme="adventure"]{--sky1:#0e5a6d;--sky2:#1b9aaa;--sky3:#ffd166;
+ --hill-far:#3e8e5a;--hill-mid:#2f7d4a;--hill-near:#256b3c;--path:#ffe3a3}
+#bg{background:linear-gradient(180deg,var(--sky1),var(--sky2) 55%,var(--sky3));
+ overflow:hidden;pointer-events:none}
+#bg::after{display:none}
+#bg .scene{position:absolute;inset:0;width:100%;height:100%}
+#bg .sky-a{stop-color:var(--sky1)}#bg .sky-b{stop-color:var(--sky2)}
+#bg .sky-c{stop-color:var(--sky3)}
+#bg .hill-far{fill:var(--hill-far)}#bg .hill-mid{fill:var(--hill-mid)}
+#bg .hill-near{fill:var(--hill-near)}#bg .scene-path{fill:var(--path)}
+#bg .hill-far,#bg .hill-mid,#bg .hill-near,#bg .scene-path,
+#bg .sky-a,#bg .sky-b,#bg .sky-c{transition:fill .6s ease,stop-color .6s ease}
+#bg .sun{opacity:var(--sun-o);transition:opacity .6s ease}
+#bg .moon{opacity:var(--moon-o);transition:opacity .6s ease}
+#bg .sun-rays{transform-box:fill-box;transform-origin:center;
+ animation:sun-spin 46s linear infinite}
+@keyframes sun-spin{to{transform:rotate(360deg)}}
+#bg .cloud{animation:cloud-drift 26s ease-in-out infinite alternate}
+#bg .cloud.c2{animation-duration:34s;animation-delay:-12s}
+#bg .cloud.c3{animation-duration:21s;animation-delay:-6s}
+@keyframes cloud-drift{from{transform:translateX(-46px)}to{transform:translateX(64px)}}
+#bg .bird{animation:bird-bob 3.4s ease-in-out infinite}
+#bg .bird.b2{animation-delay:-1.7s}
+@keyframes bird-bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+#bg .flower{animation:twinkle 3s ease-in-out infinite}
+/* themed pattern wash above the scene, below the app */
+#bg::before{content:"";position:absolute;inset:0;opacity:.16;
+ background-image:radial-gradient(rgba(255,255,255,.9) 1.6px,transparent 2.2px);
+ background-size:7.5vw 7.5vw}
+body[data-theme="phonics"] #bg::before{opacity:.13;
+ background-image:repeating-linear-gradient(45deg,rgba(255,255,255,.85) 0 3px,transparent 3px 34px)}
+body[data-theme="maths"] #bg::before{opacity:.15;
+ background-image:linear-gradient(rgba(255,255,255,.8) 2px,transparent 2px),
+  linear-gradient(90deg,rgba(255,255,255,.8) 2px,transparent 2px);
+ background-size:6vw 6vw}
+body[data-theme="thinking"] #bg::before{opacity:.2;
+ background-image:radial-gradient(rgba(255,255,255,.95) 2.4px,transparent 3.2px),
+  radial-gradient(rgba(255,209,102,.9) 1.8px,transparent 2.6px);
+ background-size:9vw 9vw,6vw 6vw;background-position:0 0,3vw 4vw}
+body[data-theme="books"] #bg::before{opacity:.14;
+ background-image:radial-gradient(ellipse 14px 7px at 50% 50%,rgba(255,255,255,.9) 55%,transparent 62%);
+ background-size:8vw 5.5vw}
+body[data-theme="why"] #bg::before{opacity:.22;
+ background-image:radial-gradient(rgba(255,233,168,1) 2px,transparent 2.8px),
+  radial-gradient(rgba(255,255,255,.9) 1.4px,transparent 2px);
+ background-size:8vw 8vw,5vw 5vw;background-position:0 0,2.5vw 3vw}
+.star-bg{opacity:var(--star-o);pointer-events:none;z-index:2;
+ text-shadow:0 0 1.2vw rgba(255,209,102,.9)}
+/* readable white text over the brighter sky */
+h1.title,.subtitle,.question,.feedback,.progress-dots,.footer-note{
+ text-shadow:0 .25vh 0 rgba(8,24,64,.45),0 .6vh 1.6vh rgba(8,24,64,.45)}
+.badge,.lang-switch{background:rgba(10,30,70,.38)}
+.star-count{background:linear-gradient(180deg,#ffe29a,#ffb703);color:#5b3a00;
+ border-color:rgba(255,255,255,.8);box-shadow:0 .5vh 0 rgba(146,90,0,.75),
+ inset 0 .3vh 0 rgba(255,255,255,.75)}
+/* dimensional tiles: gloss, pattern, deep edge, soft shadow */
+.home-tile,.menu-tile{position:relative;isolation:isolate;overflow:hidden;
+ border:.3vw solid rgba(255,255,255,.65);
+ box-shadow:0 1.1vh 0 rgba(10,24,54,.38),0 2.4vh 3.6vh rgba(8,24,64,.42),
+  inset 0 .55vh 0 rgba(255,255,255,.5),inset 0 -1.3vh 0 rgba(0,0,0,.22),
+  inset .45vw 0 0 rgba(255,255,255,.14)}
+.home-tile::before,.menu-tile::before{content:"";position:absolute;inset:0;
+ z-index:0;pointer-events:none;
+ background:linear-gradient(180deg,rgba(255,255,255,.42),rgba(255,255,255,0) 44%),
+  radial-gradient(rgba(255,255,255,.34) 2.2px,transparent 3px);
+ background-size:auto,3.4vw 3.4vw}
+.home-tile::after,.menu-tile::after{content:"";position:absolute;z-index:0;
+ right:-18%;bottom:-34%;width:72%;height:72%;border-radius:50%;
+ pointer-events:none;
+ background:radial-gradient(circle,rgba(255,255,255,.3),rgba(255,255,255,0) 68%)}
+.home-tile>*,.menu-tile>*{position:relative;z-index:1}
+.home-tile .name,.menu-tile .name{text-shadow:0 .3vh 0 rgba(0,0,0,.3)}
+.home-tile .desc,.menu-tile .desc{text-shadow:0 .2vh 0 rgba(0,0,0,.28)}
+.home-tile .icon,.menu-tile .icon{
+ background:radial-gradient(circle at 50% 44%,rgba(255,255,255,.5) 0 52%,
+  rgba(255,255,255,.16) 62%,rgba(255,255,255,0) 74%)}
+.tile-icon{filter:drop-shadow(0 .8vh 0 rgba(0,0,0,.28))
+ drop-shadow(0 1.4vh 1.6vh rgba(0,0,0,.3))}
+/* jelly buttons + cards */
+.btn{position:relative;background-image:linear-gradient(180deg,
+ rgba(255,255,255,.42),rgba(255,255,255,0) 46%,rgba(0,0,0,.14));
+ box-shadow:0 .7vh 0 rgba(0,0,0,.32),0 1.5vh 2.4vh rgba(8,24,64,.35),
+  inset 0 .4vh 0 rgba(255,255,255,.55),inset 0 -.55vh 0 rgba(0,0,0,.16);
+ text-shadow:0 .22vh 0 rgba(0,0,0,.25);
+ transition:transform .2s cubic-bezier(.34,1.9,.5,1),box-shadow .13s ease,
+  filter .13s ease}
+.btn.blue{box-shadow:0 .7vh 0 #174a96,0 1.5vh 2.4vh rgba(8,24,64,.35),
+ inset 0 .4vh 0 rgba(255,255,255,.55)}
+.btn.green{box-shadow:0 .7vh 0 #14663c,0 1.5vh 2.4vh rgba(8,24,64,.35),
+ inset 0 .4vh 0 rgba(255,255,255,.55)}
+.btn.pink{box-shadow:0 .7vh 0 #8f2a5e,0 1.5vh 2.4vh rgba(8,24,64,.35),
+ inset 0 .4vh 0 rgba(255,255,255,.55)}
+.btn.purple{box-shadow:0 .7vh 0 #4a2796,0 1.5vh 2.4vh rgba(8,24,64,.35),
+ inset 0 .4vh 0 rgba(255,255,255,.55)}
+.btn:active,.home-tile:active,.menu-tile:active,.option:active,
+.sound-card:active,.book-card:active,.why-card:active,.topic-chip:active{
+ transform:scale(1.04,.86)!important;filter:brightness(1.07)}
+.option,.sound-card,.book-card,.why-card{position:relative;
+ background-image:linear-gradient(180deg,#ffffff,#e9efff);
+ border:.28vw solid rgba(255,255,255,.9);
+ box-shadow:0 .9vh 0 rgba(10,24,54,.3),0 1.8vh 3vh rgba(8,24,64,.34),
+  inset 0 .45vh 0 rgba(255,255,255,.9),inset 0 -.8vh 0 rgba(90,120,200,.18)}
+.option.correct{background-image:linear-gradient(180deg,#d8ffe6,#8fe8b4)}
+.option.wrong{background-image:linear-gradient(180deg,#ffe3e3,#ffb3b3)}
+.card{background-image:linear-gradient(180deg,#ffffff,#eef3ff);
+ box-shadow:0 1.2vh 3vh rgba(8,24,64,.4),inset 0 .5vh 0 #fff}
+.topic-chip{background-image:linear-gradient(180deg,rgba(255,255,255,.34),
+ rgba(255,255,255,.06));box-shadow:0 .6vh 0 rgba(8,24,64,.35),
+ inset 0 .35vh 0 rgba(255,255,255,.5)}
+.mem-card{box-shadow:0 .9vh 0 rgba(10,24,54,.35),0 1.8vh 3vh rgba(8,24,64,.35),
+ inset 0 .5vh 0 rgba(255,255,255,.55)}
+/* focus ring: same obvious ring, brighter + gentle glow pulse */
+.focusable.focused{filter:brightness(1.07);
+ box-shadow:0 0 0 .45vw #ffd166,0 0 0 .75vw rgba(255,255,255,.95),
+  0 0 3.2vw rgba(255,209,102,.85),0 1.4vh 3.2vh rgba(8,24,64,.5)}
+/* page transition: springy rise + staggered children */
+.screen.active{animation:screen-in .4s cubic-bezier(.2,1.35,.4,1)}
+@keyframes screen-in{from{opacity:0;transform:translateY(2.6vh) scale(.975)}
+ to{opacity:1;transform:none}}
+.screen.active>*{animation:rise-in .46s cubic-bezier(.2,1.4,.4,1) both}
+.screen.active>*:nth-child(2){animation-delay:.05s}
+.screen.active>*:nth-child(3){animation-delay:.1s}
+.screen.active>*:nth-child(4){animation-delay:.15s}
+.screen.active>*:nth-child(n+5){animation-delay:.2s}
+@keyframes rise-in{from{opacity:0;transform:translateY(1.8vh)}
+ to{opacity:1;transform:none}}
+/* mascot + speech bubble */
+#mascot{filter:drop-shadow(0 .8vh 1vh rgba(8,24,64,.4))}
+.mascot-wave-slow{transform-box:fill-box;transform-origin:8% 92%;
+ animation:mascot-wave 1.15s ease-in-out infinite alternate}
+.speech{background-image:linear-gradient(180deg,#ffffff,#e8f4ff)}
+.speech::after{content:"";position:absolute;left:-.85vw;top:52%;
+ border:.55vw solid transparent;border-right-color:#f4faff;border-left:0;
+ transform:translateY(-50%)}
+/* sticker progress: glossy striped bar */
+#next-sticker-bar{background-image:repeating-linear-gradient(45deg,
+ rgba(255,255,255,.4) 0 1.1vw,rgba(255,255,255,0) 1.1vw 2.2vw),
+ linear-gradient(90deg,#ffd166,#ff8c42)!important;
+ box-shadow:inset 0 .35vh 0 rgba(255,255,255,.7)}
+/* modal / toast / confetti polish */
+#modal-box{background-image:linear-gradient(180deg,#ffffff,#eaf1ff);
+ border:.4vw solid #ffd166;animation:modal-pop .34s cubic-bezier(.2,1.6,.4,1)}
+@keyframes modal-pop{from{opacity:0;transform:scale(.86) translateY(2vh)}
+ to{opacity:1;transform:none}}
+#toast{border-radius:2vw;box-shadow:0 1.2vh 3vh rgba(0,0,0,.45),
+ inset 0 .4vh 0 rgba(255,255,255,.35)}
+.confetti{filter:drop-shadow(0 .35vh 0 rgba(8,24,64,.3))}
+.confetti.shape{box-shadow:inset 0 .3vh 0 rgba(255,255,255,.55)}
+.fly-star{font-size:3.6vw;filter:drop-shadow(0 0 1.4vw rgba(255,209,102,.95))
+ drop-shadow(0 .4vh 0 rgba(0,0,0,.3))}
+.reader-text-panel{box-shadow:0 1.4vh 3vh rgba(8,24,64,.4),
+ inset 0 .45vh 0 rgba(255,255,255,.28)}
+@media (orientation:portrait){.speech::after{display:none}}
+
 /* Web version: phone portrait must stay usable (APK is landscape TV).
    vw-based TV sizes collapse in portrait, so scale up + allow scroll. */
 @media (orientation:portrait){
@@ -346,8 +521,57 @@ textarea.my-input{resize:vertical}
 }
 </style>
 </head>
-<body>
-<div id="bg"></div>
+<body data-theme="park">
+<div id="bg" aria-hidden="true"><svg class="scene" viewBox="0 0 1600 900" preserveAspectRatio="xMidYMid slice">
+<defs><linearGradient id="skyGrad" x1="0" y1="0" x2="0" y2="1">
+<stop class="sky-a" offset="0"/><stop class="sky-b" offset=".55"/><stop class="sky-c" offset="1"/>
+</linearGradient>
+<radialGradient id="sunGrad"><stop offset="0" stop-color="#fff3b0"/><stop offset="1" stop-color="#ffb703"/></radialGradient></defs>
+<rect width="1600" height="900" fill="url(#skyGrad)"/>
+<g fill="none" stroke-width="17" opacity=".5">
+<path d="M-70 330 A300 300 0 0 1 530 330" stroke="#ef476f"/>
+<path d="M-45 330 A275 275 0 0 1 505 330" stroke="#ff9e57"/>
+<path d="M-20 330 A250 250 0 0 1 480 330" stroke="#ffd166"/>
+<path d="M5 330 A225 225 0 0 1 455 330" stroke="#57cc6a"/>
+<path d="M30 330 A200 200 0 0 1 430 330" stroke="#4cc9f0"/></g>
+<g class="sun"><g class="sun-rays" stroke="#ffd166" stroke-width="13" stroke-linecap="round" opacity=".85">
+<path d="M1395 18v-44M1395 262v44M1251 140h-44M1539 140h44M1293 38l-31-31M1497 242l31 31M1497 38l31-31M1293 242l-31 31"/></g>
+<circle cx="1395" cy="140" r="86" fill="url(#sunGrad)" stroke="#f59e0b" stroke-width="7"/>
+<circle cx="1366" cy="128" r="9" fill="#7c4a03"/><circle cx="1424" cy="128" r="9" fill="#7c4a03"/>
+<path d="M1364 162 Q1395 188 1426 162" fill="none" stroke="#7c4a03" stroke-width="8" stroke-linecap="round"/>
+<ellipse cx="1340" cy="156" rx="15" ry="9" fill="#ff9696" opacity=".8"/>
+<ellipse cx="1450" cy="156" rx="15" ry="9" fill="#ff9696" opacity=".8"/></g>
+<g class="moon"><circle cx="1395" cy="140" r="72" fill="#fff7d6"/>
+<circle cx="1362" cy="118" r="62" fill="#3a2050" opacity=".92"/>
+<circle cx="1428" cy="168" r="10" fill="#e8dcc0"/><circle cx="1448" cy="112" r="7" fill="#e8dcc0"/></g>
+<g class="cloud" fill="#ffffff" opacity=".88"><ellipse cx="300" cy="120" rx="105" ry="42"/><ellipse cx="368" cy="96" rx="74" ry="40"/><ellipse cx="232" cy="100" rx="62" ry="34"/></g>
+<g class="cloud c2" fill="#ffffff" opacity=".72"><ellipse cx="880" cy="82" rx="88" ry="34"/><ellipse cx="938" cy="62" rx="58" ry="30"/></g>
+<g class="cloud c3" fill="#ffffff" opacity=".6"><ellipse cx="1180" cy="252" rx="76" ry="28"/><ellipse cx="1232" cy="234" rx="50" ry="26"/></g>
+<g class="bird" fill="none" stroke="#173a6b" stroke-width="6" stroke-linecap="round" opacity=".65">
+<path d="M620 168 q16-16 32 0 q16-16 32 0"/></g>
+<g class="bird b2" fill="none" stroke="#173a6b" stroke-width="5" stroke-linecap="round" opacity=".55">
+<path d="M724 216 q13-13 26 0 q13-13 26 0"/></g>
+<path class="hill-far" d="M0 640 Q300 520 620 612 Q920 696 1180 596 Q1420 508 1600 590 L1600 900 L0 900Z"/>
+<path class="hill-mid" d="M0 742 Q260 636 560 716 Q820 786 1080 700 Q1360 612 1600 716 L1600 900 L0 900Z"/>
+<ellipse class="hill-mid" cx="800" cy="742" rx="430" ry="128"/>
+<path class="scene-path" opacity=".92" d="M742 900 Q770 812 742 764 Q716 720 770 692 Q806 674 800 640 L838 640 Q842 684 884 706 Q940 736 912 790 Q884 844 902 900Z"/>
+<path class="hill-near" d="M0 826 Q300 742 620 816 Q980 896 1260 810 Q1460 752 1600 812 L1600 900 L0 900Z"/>
+<g><rect x="150" y="676" width="17" height="66" rx="8" fill="#7a4a21"/>
+<circle cx="158" cy="636" r="56" fill="#2f9e5f"/><circle cx="116" cy="664" r="38" fill="#37b06a"/><circle cx="202" cy="664" r="38" fill="#27854e"/>
+<circle cx="138" cy="622" r="8" fill="#ef476f"/><circle cx="182" cy="648" r="8" fill="#ffd166"/><circle cx="158" cy="676" r="8" fill="#ff8c42"/></g>
+<g><rect x="1418" y="656" width="19" height="76" rx="9" fill="#7a4a21"/>
+<circle cx="1428" cy="610" r="64" fill="#2f9e5f"/><circle cx="1378" cy="642" r="42" fill="#37b06a"/><circle cx="1480" cy="642" r="42" fill="#27854e"/>
+<circle cx="1404" cy="596" r="9" fill="#ef476f"/><circle cx="1456" cy="626" r="9" fill="#ffd166"/></g>
+<g><rect x="448" y="724" width="13" height="48" rx="6" fill="#7a4a21"/>
+<circle cx="454" cy="694" r="42" fill="#37b06a"/><circle cx="422" cy="716" r="28" fill="#2f9e5f"/><circle cx="488" cy="716" r="28" fill="#27854e"/></g>
+<g><rect x="1136" y="718" width="13" height="48" rx="6" fill="#7a4a21"/>
+<circle cx="1142" cy="688" r="42" fill="#37b06a"/><circle cx="1110" cy="710" r="28" fill="#27854e"/><circle cx="1176" cy="710" r="28" fill="#2f9e5f"/></g>
+<g fill="#57cc6a"><ellipse cx="300" cy="806" rx="62" ry="30"/><ellipse cx="1280" cy="812" rx="70" ry="32"/><ellipse cx="620" cy="848" rx="56" ry="26"/><ellipse cx="1020" cy="852" rx="60" ry="27"/></g>
+<g><circle class="flower" cx="240" cy="842" r="9" fill="#ffd166"/><circle class="flower" cx="392" cy="866" r="8" fill="#ef7ba8"/>
+<circle class="flower" cx="560" cy="828" r="8" fill="#ffffff"/><circle class="flower" cx="1086" cy="834" r="9" fill="#ffd166"/>
+<circle class="flower" cx="1246" cy="862" r="8" fill="#ef7ba8"/><circle class="flower" cx="1408" cy="836" r="8" fill="#ffffff"/>
+<circle class="flower" cx="96" cy="872" r="8" fill="#ef7ba8"/><circle class="flower" cx="1516" cy="868" r="9" fill="#ffd166"/></g>
+</svg></div>
 <div id="app"></div>
 <div id="toast"></div>
 <div id="modal"><div id="modal-box">
@@ -1352,7 +1576,18 @@ function parentGateCheck(onOk){
    }};
   }));
 }
+/* v4.7 visual only: section theme recolours the park scene. */
+function screenTheme(id){
+ if(/^(phonics|sounds|blend|listen|sentences|tricky|weak)/.test(id))return "phonics";
+ if(/^maths/.test(id))return "maths";
+ if(/^(thinking|think)/.test(id))return "thinking";
+ if(/^(books|reader|my-|listening)/.test(id))return "books";
+ if(/^(why|explore)/.test(id))return "why";
+ if(/^(adventure|plan)/.test(id))return "adventure";
+ return "park";
+}
 function showScreen(id,builder){
+ document.body.setAttribute("data-theme",screenTheme(id));
  stopSpeak();
  /* Question audio typically starts ~450-500ms after a screen builds;
     hold option speech past that so it queues behind the question. */

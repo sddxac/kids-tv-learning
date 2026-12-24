@@ -3285,6 +3285,159 @@ setTimeout(async () => {
     javaSrc.includes('parseEpubPages') &&
     javaSrc.includes('__saveProgress'));
 
+
+  // ---- v4.7: visual upgrade only (scene/themes/tiles/jelly) ----
+  const css47 = fs.readFileSync(www + 'index.html', 'utf8');
+  w.goHome();
+  assert('v4.7 park scene svg (sky/sun/clouds/hills/path/trees)',
+    !!d.querySelector('#bg svg.scene') && !!d.querySelector('#bg .sun') &&
+    d.querySelectorAll('#bg .cloud').length >= 3 &&
+    !!d.querySelector('#bg .hill-far') && !!d.querySelector('#bg .hill-near') &&
+    !!d.querySelector('#bg .scene-path') &&
+    d.body.getAttribute('data-theme') === 'park');
+  assert('v4.7 home tiles themed classes + dimensional css',
+    ['phonics','maths','thinking','books','why'].every(k =>
+      !!d.querySelector('.home-tile.tile-' + k)) &&
+    css47.includes('.home-tile::before,.menu-tile::before') &&
+    css47.includes('inset 0 .55vh 0 rgba(255,255,255,.5)') &&
+    css47.includes('linear-gradient(165deg,#ffc46b,#ff8c42 46%,#e64a19)') === false &&
+    fs.readFileSync(www + 'home.js', 'utf8')
+      .includes('linear-gradient(165deg,#ffc46b,#ff8c42 46%,#e64a19)'));
+  assert('v4.7 jelly press squash + springy page transition',
+    css47.includes('transform:scale(1.04,.86)!important') &&
+    css47.includes('@keyframes screen-in') &&
+    css47.includes('.screen.active>*{animation:rise-in') &&
+    css47.includes('cubic-bezier(.34,1.9,.5,1)'));
+  assert('v4.7 mascot blink/bob/wave/jump all present',
+    w.mascotSvg('happy').includes('mascot-eyes') &&
+    w.mascotSvg('happy').includes('mascot-wave-slow') &&
+    w.mascotSvg('cheer').includes('mascot-wave') &&
+    css47.includes('@keyframes mascot-blink') &&
+    css47.includes('@keyframes mascot-bob') &&
+    css47.includes('@keyframes mascot-jump') &&
+    css47.includes('@keyframes mascot-wave'));
+  // per-section themes switch with navigation, home returns to park
+  const themeCases47 = [
+    ['phonics', w.buildPhonicsMenu, 'phonics'],
+    ['maths', w.buildMathsMenu, 'maths'],
+    ['thinking', w.buildThinkingMenu, 'thinking'],
+    ['books', w.buildBooksMenu, 'books'],
+    ['why', w.buildWhyMenu, 'why']];
+  let themesOk47 = true;
+  for (const [id, builder, theme] of themeCases47) {
+    w.go(id, builder);
+    if (d.body.getAttribute('data-theme') !== theme) themesOk47 = false;
+    if (!css47.includes('body[data-theme="' + theme + '"]')) themesOk47 = false;
+  }
+  w.goHome();
+  assert('v4.7 section themes phonics/maths/thinking/books/why + park home',
+    themesOk47 && d.body.getAttribute('data-theme') === 'park' &&
+    w.screenTheme('reader-online') === 'books' &&
+    w.screenTheme('think-maze') === 'thinking' &&
+    w.screenTheme('explore-topic') === 'why' &&
+    w.screenTheme('home') === 'park');
+  w.confetti(30);
+  assert('v4.7 confetti polish (shapes + drop-shadow css)',
+    d.querySelectorAll('.confetti.shape').length > 0 &&
+    css47.includes('.confetti{filter:drop-shadow'));
+  // height budgets + safe margins unchanged from v4.6 (visual only):
+  // TV 16:9 tile content icon 6.8vw=12.1vh + name 9.0vh + desc 5.6vh
+  // + gaps/padding 4.6vh = 31.3vh < ~38vh flex tile in 90vh safe box;
+  // phone 20:9: 11.6+8.7+5.9+4.6 = 30.8vh. No v4.7 rule resizes boxes.
+  const tvContent47 = 6.8 * 16 / 9 + 2.15 * 1.18 * 2 * 16 / 9 +
+    1.22 * 1.3 * 2 * 16 / 9 + 4.6;
+  const phoneContent47 = 5.2 * 20 / 9 + 1.85 * 1.18 * 2 * 20 / 9 +
+    1.02 * 1.3 * 2 * 20 / 9 + 4.6;
+  assert('v4.7 height budgets + 5% safe margins + focus ring preserved',
+    tvContent47 < 38 && phoneContent47 < 38 &&
+    css47.includes('.screen{position:absolute;left:4vw;right:4vw;top:5vh;bottom:5vh') &&
+    css47.includes('#app{position:fixed;left:0;top:0;width:100%;height:100%;padding:5vh 4vw}') &&
+    css47.includes('#screen-home .tile-icon{width:6.8vw;height:6.8vw}') &&
+    css47.includes('#screen-home .tile-icon{width:5.2vw;height:5.2vw}') &&
+    css47.includes('box-shadow:0 0 0 .45vw #ffd166,0 0 0 .75vw rgba(255,255,255,.95)'));
+  // version cross-check vs releases/version.json (never hard-coded):
+  // manifest code/name must match version.json when present (export/CI)
+  // and the build.sh output apk name must carry the manifest name.
+  const man47 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
+  const code47 = Number((man47.match(/android:versionCode="(\d+)"/) || [])[1]);
+  const name47 = (man47.match(/android:versionName="([\d.]+)"/) || [])[1];
+  const build47 = fs.readFileSync(__dirname + '/../build.sh', 'utf8');
+  let vjOk47 = true;
+  const vjPath47 = __dirname + '/../releases/version.json';
+  if (fs.existsSync(vjPath47)) {
+    const vj47 = JSON.parse(fs.readFileSync(vjPath47, 'utf8'));
+    vjOk47 = vj47.versionCode === code47 && vj47.versionName === name47 &&
+      vj47.apkUrl.endsWith('/v' + name47 + '/kids-tv-learning.apk');
+  }
+  assert('v4.7 manifest/build.sh/version.json versions in sync',
+    code47 > 0 && !!name47 && vjOk47 &&
+    build47.includes('kids-tv-learning-v' + name47 + '.apk'));
+
+  // ---- v4.7 real key navigation (D-pad handler + moveFocus) ----
+  // jsdom has no layout, so stub each focusable's rect on a grid;
+  // the real keydown handler/moveFocus then genuinely move focus.
+  w.goHome();
+  const key47 = k => d.dispatchEvent(
+    new w.KeyboardEvent('keydown', { key: k, bubbles: true }));
+  const stubRects47 = () => {
+    [...d.querySelectorAll('#app .focusable')].forEach((e, i) => {
+      const x = (i % 6) * 100, y = Math.floor(i / 6) * 100;
+      Object.defineProperty(e, 'offsetParent',
+        { get: () => d.body, configurable: true });
+      e.getBoundingClientRect = () => ({ left: x, top: y, right: x + 80,
+        bottom: y + 80, width: 80, height: 80, x, y });
+    });
+  };
+  stubRects47();
+  const tile47 = d.querySelector('.home-tile.tile-phonics');
+  w.setFocus(tile47);
+  key47('ArrowRight');
+  const right47 = d.querySelector('.focused');
+  assert('v4.7 D-pad ArrowRight moves focus to a neighbour',
+    !!right47 && right47 !== tile47);
+  key47('ArrowLeft');
+  assert('v4.7 D-pad ArrowLeft moves focus back',
+    d.querySelector('.focused') === tile47);
+  key47('ArrowDown');
+  const down47 = d.querySelector('.focused');
+  assert('v4.7 D-pad ArrowDown moves focus down a row',
+    !!down47 && down47 !== tile47 &&
+    down47.getBoundingClientRect().top > tile47.getBoundingClientRect().top);
+  key47('ArrowUp');
+  assert('v4.7 D-pad ArrowUp moves focus back up',
+    d.querySelector('.focused') === tile47);
+  // Enter activates the focused tile; Escape (Back) returns home
+  key47('Enter');
+  assert('v4.7 Enter opens focused section + theme follows',
+    !!d.querySelector('#screen-phonics') &&
+    d.body.getAttribute('data-theme') === 'phonics' &&
+    !!d.querySelector('.focused'));
+  key47('Escape');
+  assert('v4.7 Escape/Back returns home, park theme, focus set',
+    d.querySelectorAll('.home-tile').length === 5 &&
+    d.body.getAttribute('data-theme') === 'park' &&
+    !!d.querySelector('.focused'));
+  // modal traps D-pad focus; Escape dismisses it
+  stubRects47(); /* home rebuilt by Escape above: re-stub layout */
+  w.showModal('test', [{ label: 'A', cls: 'green', fn: function(){} },
+                      { label: 'B', cls: 'blue', fn: function(){} }]);
+  const modalBtns47 = [...d.querySelectorAll('#modal-btns .focusable')];
+  modalBtns47.forEach((e, i) => {
+    Object.defineProperty(e, 'offsetParent',
+      { get: () => d.body, configurable: true });
+    e.getBoundingClientRect = () => ({ left: i * 100, top: 0,
+      right: i * 100 + 80, bottom: 80, width: 80, height: 80, x: i * 100, y: 0 });
+  });
+  w.setFocus(modalBtns47[0]);
+  key47('ArrowRight');
+  assert('v4.7 modal D-pad focus stays inside modal',
+    d.querySelector('.focused') === modalBtns47[1]);
+  key47('Escape');
+  assert('v4.7 modal Escape dismisses, focus back in app',
+    !d.querySelector('#modal').classList.contains('show') &&
+    !!d.querySelector('#app .focused'));
+  w.goHome();
+
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
     !e.includes('Not implemented') && !e.includes('Could not load') &&

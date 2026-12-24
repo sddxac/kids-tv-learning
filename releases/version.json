@@ -1,9 +1,9 @@
 {
-  "versionCode": 37,
-  "versionName": "4.6",
+  "versionCode": 38,
+  "versionName": "4.7",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.6/kids-tv-learning.apk",
-  "apkSize": 42050008,
-  "notesZh": "在线绘本可保存到本地：阅读页点「保存到本地」，整本下载（图片+文字+CC BY 署名）存本机，书架「已保存」没网也能看、能朗读；重复保存自动识别，可删除释放空间，更新应用不会丢。网页版受跨域限制可能只能保存图片版。",
-  "notesEn": "Save online books to this device: tap Save in the reader to download the whole book (pictures, text and CC BY attribution) for offline reading with narration under Saved on the shelf. Duplicates are detected, deleting frees space, and app updates keep saved books. The web version may only save pictures due to CORS."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.7/kids-tv-learning.apk",
+  "apkSize": 42054104,
+  "notesZh": "画面大升级：首页变成小岛乐园（天空、太阳、云朵、山丘、小路），五个板块各有专属主题背景，按钮和卡片更立体、按下有果冻弹跳，吉祥物会挥手，翻页动画更活泼。玩法和内容不变，学习进度保留。",
+  "notesEn": "Visual upgrade: the home screen is now an island park (sky, sun, clouds, hills and a path), each section has its own themed background, buttons and cards are chunkier with a jelly press bounce, the mascot waves, and page transitions are livelier. Games, content and progress are unchanged."
 }

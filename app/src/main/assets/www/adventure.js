@@ -167,12 +167,17 @@ function mascotSvg(mood){
   eyes='<g class="mascot-eyes"><circle cx="68" cy="92" r="11" fill="#28303c"/><circle cx="132" cy="92" r="11" fill="#28303c"/>'
       +'<circle cx="72" cy="88" r="4" fill="#fff"/><circle cx="136" cy="88" r="4" fill="#fff"/></g>';
   mouth='<path d="M64 128 Q100 162 136 128" fill="none" stroke="#b45000" stroke-width="8" stroke-linecap="round"/>';
+  armR='<g class="mascot-wave-slow"><path d="M172 118 q30-14 36-44" stroke="#e68c00" stroke-width="15" fill="none" stroke-linecap="round"/>'
+      +'<circle cx="210" cy="68" r="13" fill="#ffd166" stroke="#e68c00" stroke-width="5"/></g>';
  }
  return '<svg class="mascot-art mascot-'+mood+'" viewBox="0 0 220 210" width="100%" height="100%">'
+  +'<ellipse cx="104" cy="198" rx="58" ry="9" fill="rgba(8,24,64,.28)"/>'
   +'<g class="mascot-body">'
   +'<path d="M30 122 q-24 10-28 34" stroke="#e68c00" stroke-width="15" fill="none" stroke-linecap="round"/>'
   +(armR||'<path d="M172 122 q24 10 28 34" stroke="#e68c00" stroke-width="15" fill="none" stroke-linecap="round"/>')
   +'<circle cx="100" cy="105" r="82" fill="#ffd166" stroke="#e68c00" stroke-width="7"/>'
+  +'<ellipse cx="100" cy="148" rx="42" ry="30" fill="#ffe9a8" opacity=".75"/>'
+  +'<ellipse cx="72" cy="56" rx="30" ry="17" fill="#ffffff" opacity=".38" transform="rotate(-24 72 56)"/>'
   +'<path d="M100 23 q6-20 26-22" fill="none" stroke="#2fbf71" stroke-width="8" stroke-linecap="round"/>'
   +'<ellipse cx="138" cy="14" rx="20" ry="11" fill="#2fbf71" transform="rotate(-24 138 14)"/>'
   +eyes+mouth
