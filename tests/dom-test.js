@@ -3438,6 +3438,138 @@ setTimeout(async () => {
     !!d.querySelector('#app .focused'));
   w.goHome();
 
+  // ---- v4.8: auto-read next book (countdown, cancel, toggle) ----
+  w.closeModal(); w.goHome(); w.cancelAutoTurn(); w.stopSpeak();
+  w.localStorage.removeItem('ktv-autonext');
+  assert('v4.8 auto-next default ON', w.autoNextBookOn() === true);
+  w.setBookListContext([]);
+  assert('v4.8 offline next is next on shelf',
+    w.nextBookEntry(w.bookEntryOffline(0)).title.includes('Ben the Little Seed'));
+  assert('v4.8 offline next wraps at end of shelf',
+    w.nextBookEntry(w.bookEntryOffline(w.OFFLINE_BOOKS.length - 1))
+      .title.includes('Little Red Kite'));
+  // online list context + wrap
+  const onA48 = {title: 'Online A', publisher: 'P', license: 'CC BY',
+    level: 'Level 1', thumb: '', epub: 'https://x/a.epub', h5p: []};
+  const onB48 = {title: 'Online B', publisher: 'P', license: 'CC BY',
+    level: 'Level 1', thumb: '', epub: 'https://x/b.epub', h5p: []};
+  w.setBookListContext([w.bookEntryOnline(onA48), w.bookEntryOnline(onB48)]);
+  assert('v4.8 online next + wrap in displayed list',
+    w.nextBookEntry(w.bookEntryOnline(onA48)).title === 'Online B' &&
+    w.nextBookEntry(w.bookEntryOnline(onB48)).title === 'Online A');
+  // my books vs saved shelves stay separate, wrap within each
+  const prevMy48 = w.myBooks();
+  const mk48 = (id, title, source) => ({id, title, source: source || '',
+    kind: source ? 'saved' : 'import', pages: [{img: '', textEn: 'Hi.',
+    textZh: '', audio: ''}], audio: null, size: 0, created: 1});
+  w.saveMyBooks([mk48('an-my1', 'My One'), mk48('an-my2', 'My Two'),
+    mk48('an-sv1', 'Saved One', 'online'),
+    mk48('an-sv2', 'Saved Two', 'online')]);
+  w.setBookListContext([]);
+  assert('v4.8 my-books next stays in my books + wraps',
+    w.nextBookEntry(w.bookEntryMy('an-my1')).title === 'My Two' &&
+    w.nextBookEntry(w.bookEntryMy('an-my2')).title === 'My One');
+  assert('v4.8 saved next stays in saved + wraps',
+    w.nextBookEntry(w.bookEntryMy('an-sv1')).title === 'Saved Two' &&
+    w.nextBookEntry(w.bookEntryMy('an-sv2')).title === 'Saved One');
+  w.saveMyBooks(prevMy48);
+  const finishBtns48 = idx => [
+    {label: 'Read again', cls: 'green', fn: () =>
+      w.showScreen('reader-offline', s => w.buildOfflineReader(s, idx, 0, false))},
+    {label: 'Choose another', cls: 'blue', fn: () => w.goBack()}];
+  const modalText48 = () => d.getElementById('modal-text').textContent;
+  const modalShown48 = () =>
+    d.getElementById('modal').classList.contains('show');
+  // end of a one-book list: no countdown, buttons still there
+  w.setBookListContext([w.bookEntryOffline(0)]);
+  assert('v4.8 one-book list has no next (stops gracefully)',
+    w.nextBookEntry(w.bookEntryOffline(0)) === null);
+  w.showBookFinishModal('The End!', finishBtns48(0), w.bookEntryOffline(0));
+  assert('v4.8 one-book finish: no countdown, both buttons kept',
+    modalShown48() && !modalText48().includes('⏭️') &&
+    d.querySelectorAll('#modal-btns .btn').length === 2);
+  w.goBack(); /* dismiss modal */
+  // countdown shows next title + seconds, then auto-opens next book
+  w.setBookListContext([]);
+  w.AUTO_NEXT_MS = 700;
+  w.showBookFinishModal('The End!', finishBtns48(0), w.bookEntryOffline(0));
+  assert('v4.8 countdown shows next title + seconds + both buttons',
+    modalText48().includes('Ben the Little Seed') &&
+    /starts in|秒后/.test(modalText48()) &&
+    d.querySelectorAll('#modal-btns .btn').length === 2);
+  await wait(1100);
+  assert('v4.8 countdown auto-reads next book from page 1',
+    !modalShown48() && w.currentScreen === 'reader-offline' &&
+    d.querySelector('#reader-text').textContent.includes('little seed'));
+  w.cancelAutoTurn(); w.stopSpeak();
+  // any key cancels: modal stays, no auto-open
+  w.showBookFinishModal('The End!', finishBtns48(1), w.bookEntryOffline(1));
+  d.dispatchEvent(new w.KeyboardEvent('keydown',
+    {key: 'ArrowRight', bubbles: true}));
+  assert('v4.8 any key cancels countdown (text says so)',
+    modalShown48() && /cancelled|已取消/.test(modalText48()));
+  await wait(1100);
+  assert('v4.8 key-cancelled countdown never opens next book',
+    modalShown48() &&
+    d.querySelector('#reader-text').textContent.includes('little seed'));
+  d.dispatchEvent(new w.KeyboardEvent('keydown',
+    {key: 'Escape', bubbles: true}));
+  assert('v4.8 Escape/Back dismisses finish dialog', !modalShown48());
+  // any tap cancels
+  w.showBookFinishModal('The End!', finishBtns48(1), w.bookEntryOffline(1));
+  d.getElementById('modal-text').dispatchEvent(
+    new w.Event('pointerdown', {bubbles: true}));
+  await wait(1100);
+  assert('v4.8 tap cancels countdown, modal stays for a choice',
+    modalShown48() && /cancelled|已取消/.test(modalText48()) &&
+    d.querySelector('#reader-text').textContent.includes('little seed'));
+  w.goBack();
+  // narration finishes first: countdown waits while protected audio plays
+  w.stopSpeak(); w.protectedAudioCount = 1;
+  w.showBookFinishModal('The End!', finishBtns48(1), w.bookEntryOffline(1));
+  await wait(1100);
+  assert('v4.8 countdown waits for narration to finish',
+    modalShown48() &&
+    d.querySelector('#reader-text').textContent.includes('little seed'));
+  w.protectedAudioCount = 0;
+  await wait(1100);
+  assert('v4.8 countdown runs after narration, opens next (Pip)',
+    !modalShown48() &&
+    d.querySelector('#reader-text').textContent.includes('penguin'));
+  w.cancelAutoTurn(); w.stopSpeak(); w.protectedAudioCount = 0;
+  // toggle off: no countdown at all, Read again still works
+  w.setAutoNextBook(false);
+  assert('v4.8 auto-next off persists',
+    w.autoNextBookOn() === false &&
+    w.store.get('ktv-autonext', null) === false);
+  w.showBookFinishModal('The End!', finishBtns48(2), w.bookEntryOffline(2));
+  assert('v4.8 toggle off: finish dialog has no countdown',
+    modalShown48() && !modalText48().includes('⏭️'));
+  [...d.querySelectorAll('#modal-btns .btn')]
+    .find(b => b.textContent.includes('Read again')).click();
+  assert('v4.8 toggle off: Read again still works',
+    !modalShown48() &&
+    d.querySelector('#reader-text').textContent.includes('penguin'));
+  w.cancelAutoTurn(); w.stopSpeak();
+  // parent toggle in credits (default ON label/pressed, flips both ways)
+  w.setAutoNextBook(true);
+  w.go('credits', w.buildCredits);
+  const nextTgl48 = d.getElementById('auto-next-toggle-btn');
+  assert('v4.8 parent auto-next toggle present + pressed (default ON)',
+    !!nextTgl48 && nextTgl48.getAttribute('aria-pressed') === 'true' &&
+    nextTgl48.classList.contains('focusable'));
+  nextTgl48.click();
+  assert('v4.8 parent toggle turns auto-next off in place',
+    w.autoNextBookOn() === false &&
+    nextTgl48.getAttribute('aria-pressed') === 'false');
+  nextTgl48.click();
+  assert('v4.8 parent toggle turns auto-next back on',
+    w.autoNextBookOn() === true &&
+    nextTgl48.getAttribute('aria-pressed') === 'true');
+  w.AUTO_NEXT_MS = 5000;
+  w.setBookListContext([]);
+  w.closeModal(); w.goHome();
+
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
     !e.includes('Not implemented') && !e.includes('Could not load') &&

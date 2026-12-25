@@ -1594,6 +1594,7 @@ function showScreen(id,builder){
  optionSpeechHoldUntil=Date.now()+850;
  cancelPendingOptionSpeech();
  if(typeof cancelAutoTurn==="function"){cancelAutoTurn();readerAdvanceFn=null;}
+ if(typeof cancelAutoNextBook==="function")cancelAutoNextBook(false);
  var app=$("#app");app.innerHTML="";
  var scr=el("div","screen active");scr.id="screen-"+id;
  app.appendChild(scr);

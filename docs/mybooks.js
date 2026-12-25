@@ -766,6 +766,7 @@ function toggleMyBookAudio(book,page,advanceFn){
 /* ---- reader ---- */
 function buildMyReader(scr,bookId,page){
  var book=myBookById(bookId);
+ noteCurrentBook(bookEntryMy(bookId));
  if(!book||!book.pages.length){
   topBar(scr,"📚 "+L("我的绘本","My Books"));
   scr.appendChild(el("div","center grow",
@@ -871,10 +872,11 @@ function buildMyReader(scr,bookId,page){
   if(finished)return;finished=true;
   stopMyBookAudio();
   recordBookRead();celebrate(2,"","book-my");
-  showModal("📖 "+L("读完啦！","The End!")+"\n《"+myDisplayTitle(book.title,40)+"》",[
+  showBookFinishModal("📖 "+L("读完啦！","The End!")+"\n《"+myDisplayTitle(book.title,40)+"》",[
    {label:L("再读一次","Read again"),cls:"green",fn:function(){
      showScreen("reader-my",function(s){buildMyReader(s,bookId,0);});}},
-   {label:L("选别的书","Choose another"),cls:"blue",fn:function(){goBack();}}]);
+   {label:L("选别的书","Choose another"),cls:"blue",fn:function(){goBack();}}],
+   bookEntryMy(bookId));
  }
  function advance(){
   if(page<book.pages.length-1)goPage(page+1);else finishBook();
@@ -1285,7 +1287,7 @@ function runMyOcr(book,after,onlyIndices){
 }
 
 /* ---- shelf sections (called from buildBooksMenu) ---- */
-function myBookCard(book){
+function myBookCard(book,listBooks){
   var wrapCard=el("div","");wrapCard.style.position="relative";
   var btn=el("button","book-card focusable my-book-card");
   btn.innerHTML='<div style="font-size:4.6vw;line-height:1.2">📕</div>'+
@@ -1326,6 +1328,8 @@ function myBookCard(book){
   btn.addEventListener("click",function(){
    if(longPressed){longPressed=false;return;}
    sndPop();
+   if(listBooks)setBookListContext(listBooks.map(function(b){
+    return bookEntryMy(b.id);}));
    var start=Math.min(rememberedPage(myBookKey(book.id)),
     book.pages.length-1);
    go("reader-my",function(s){buildMyReader(s,book.id,start);});
@@ -1380,13 +1384,13 @@ function myShelfSection(scr){
   var savedGrid=el("div","grid");savedGrid.id="saved-book-grid";
   savedGrid.style.flex="none";savedGrid.style.overflow="visible";
   savedBooks.forEach(function(book){
-   savedGrid.appendChild(myBookCard(book));
+   savedGrid.appendChild(myBookCard(book,savedBooks));
   });
   scr.appendChild(savedGrid);
  }
  var grid=el("div","grid");grid.id="my-book-grid";
  grid.style.flex="none";grid.style.overflow="visible";
- books.forEach(function(book){grid.appendChild(myBookCard(book));});
+ books.forEach(function(book){grid.appendChild(myBookCard(book,books));});
  links.forEach(function(item){
   var wrapCard=el("div","");wrapCard.style.position="relative";
   var btn=el("button","book-card focusable my-link-card");

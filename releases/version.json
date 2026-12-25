@@ -1,9 +1,9 @@
 {
-  "versionCode": 38,
-  "versionName": "4.7",
+  "versionCode": 39,
+  "versionName": "4.8",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.7/kids-tv-learning.apk",
-  "apkSize": 42054104,
-  "notesZh": "画面大升级：首页变成小岛乐园（天空、太阳、云朵、山丘、小路），五个板块各有专属主题背景，按钮和卡片更立体、按下有果冻弹跳，吉祥物会挥手，翻页动画更活泼。玩法和内容不变，学习进度保留。",
-  "notesEn": "Visual upgrade: the home screen is now an island park (sky, sun, clouds, hills and a path), each section has its own themed background, buttons and cards are chunkier with a jelly press bounce, the mascot waves, and page transitions are livelier. Games, content and progress are unchanged."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.8/kids-tv-learning.apk",
+  "apkSize": 42058200,
+  "notesZh": "绘本连读：读完一本绘本后，弹窗显示下一本的书名并倒计时 5 秒，没人操作就自动开始读下一本（同一书架的下一本，读到最后一本会回到第一本）。按任意键、点一下屏幕，或选「再读一次/选别的书」，都会取消倒计时。家长区可关闭「读完自动读下一本」（默认开）。学习进度保留。",
+  "notesEn": "Auto-read next book: after finishing a picture book, the dialog shows the next title and counts down 5 seconds, then starts the next book on the same shelf automatically (wrapping from the last back to the first). Pressing any key, tapping, or choosing Read again / Choose another cancels the countdown. Parents can turn 'Auto-read next book' off in the parent area (on by default). Progress is kept."
 }

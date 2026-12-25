@@ -442,10 +442,11 @@ function buildBookQuiz(scr,bookIdx,quizIdx){
               "Correct! "+quiz[2].filter(function(x){return x[3];})[0][2]);
     recordBookRead();celebrate(2,"","book-offline-"+bookIdx);
     advanceLater(function(){
-     showModal("📖 "+L("读完啦！你真棒！","The End! Well done!"),[
+     showBookFinishModal("📖 "+L("读完啦！你真棒！","The End! Well done!"),[
       {label:L("再读一次","Read again"),"cls":"green",fn:function(){
         showScreen("reader-offline",function(sc){buildOfflineReader(sc,bookIdx,0,false);});}},
-      {label:L("选别的书","Choose another"),"cls":"blue",fn:function(){goBack();}}]);
+      {label:L("选别的书","Choose another"),"cls":"blue",fn:function(){goBack();}}],
+      bookEntryOffline(bookIdx));
     },1600);
    }else{
     b.classList.add("wrong");sndWrong();mascotReact("think");
@@ -462,6 +463,19 @@ function buildBookQuiz(scr,bookIdx,quizIdx){
  },500);
 }
 var booksShelfFilter="all"; /* all | fav */
+/* v4.8: entries of the shelf as displayed (favourites grid order:
+   offline, then my, then online) for auto-next. */
+function booksShelfEntries(){
+ if(booksShelfFilter!=="fav")
+  return OFFLINE_BOOKS.map(function(b,i){return bookEntryOffline(i);});
+ var favs=favouriteBooks(),out=[];
+ OFFLINE_BOOKS.forEach(function(b,i){
+  if(favs.some(function(f){return f.key===offlineBookKey(i);}))
+   out.push(bookEntryOffline(i));});
+ favs.forEach(function(f){if(f.myBook)out.push(bookEntryMy(f.myBook.id));});
+ favs.forEach(function(f){if(f.online)out.push(bookEntryOnline(f.online));});
+ return out.filter(Boolean);
+}
 function buildBooksMenu(scr){
  topBar(scr,"📚 "+L("绘本阅读","Picture Books"));
  /* v4.3: one scroll container for the whole shelf (see CSS). */
@@ -519,7 +533,7 @@ function buildBooksMenu(scr){
    '<div class="bt">'+LB(esc(b.zhTitle),esc(b.title))+'</div><div class="bp">'+levelLine+b.pages.length+" "+L("页","pages")+"</div>"+
    (hint?'<div class="bp">'+esc(hint)+"</div>":"");
   btn.addEventListener("click",function(){
-   sndPop();
+   sndPop();setBookListContext(booksShelfEntries());
    var startPage=Math.min(rememberedPage(offlineBookKey(idx)),
     b.pages.length-1);
    go("reader-offline",function(s){
@@ -539,7 +553,8 @@ function buildBooksMenu(scr){
     '<div class="bt">'+esc(mb.title)+'</div>'+
     '<div class="bp">'+mb.pages.length+" "+L("页","pages")+"</div>";
    btn.addEventListener("click",function(){
-    sndPop();go("reader-my",function(s){buildMyReader(s,mb.id,0);});
+    sndPop();setBookListContext(booksShelfEntries());
+    go("reader-my",function(s){buildMyReader(s,mb.id,0);});
    });
    wrapCard.appendChild(btn);
    wrapCard.appendChild(favHeartBtn(f.key));
@@ -558,7 +573,7 @@ function buildBooksMenu(scr){
     '<div class="bt">'+esc(b.title)+'</div>'+
     '<div class="bp">'+esc(b.publisher||"")+"</div>";
    btn.addEventListener("click",function(){
-    sndPop();openOnlineBook(b);
+    sndPop();setBookListContext(booksShelfEntries());openOnlineBook(b);
    });
    wrapCard.appendChild(btn);
    wrapCard.appendChild(favHeartBtn(f.key,b));
@@ -618,6 +633,172 @@ function autoTurnLabel(){
  return autoTurnOn()?"🔁 "+L("自动翻页：开","Auto-turn: On")
                     :"⏸ "+L("自动翻页：关","Auto-turn: Off");
 }
+/* ---- v4.8 auto-read next book ----
+   After finishing a picture book the finish dialog counts down ~5s
+   and opens the next book in the same shelf/list (offline / online /
+   saved / my books / favourites, wrapping at the end; a one-book
+   list stops gracefully with no countdown). ANY key, tap or choice
+   cancels the countdown and leaves Read again / Choose another.
+   Parent toggle ktv-autonext, default ON. The countdown starts only
+   after narration (protected audio) finishes, pauses under sticker
+   / break overlays, and every tick is guarded by the screen
+   generation + its own token so a stale timer can never drag the
+   child into another book after Back / a choice / a screen change. */
+function autoNextBookOn(){return store.get("ktv-autonext",true)!==false;}
+function setAutoNextBook(on){
+ store.set("ktv-autonext",!!on);sndPop();
+ if(!on)cancelAutoNextBook(true);
+}
+var AUTO_NEXT_MS=5000;
+var bookListContext=null; /* entries of the shelf/list last opened from */
+var currentBookEntry=null;
+var autoNextSeq=0,autoNextTimer=null,autoNextState=null;
+function bookEntryOffline(idx){
+ var b=OFFLINE_BOOKS[idx];if(!b)return null;
+ return {kind:"offline",key:offlineBookKey(idx),
+  title:L(b.zhTitle,b.title),
+  open:function(){showScreen("reader-offline",function(s){
+   buildOfflineReader(s,idx,0,false);});}};
+}
+function bookEntryOnline(b){
+ if(!b)return null;
+ return {kind:"online",key:onlineBookKey(b),title:b.title,book:b,
+  open:function(){showScreen("reader-online",function(s){
+   buildOnlineReader(s,b,0);});}};
+}
+function bookEntryMy(id){
+ var b=(typeof myBookById==="function")?myBookById(id):null;
+ if(!b)return null;
+ return {kind:"my",key:myBookKey(id),
+  title:(typeof myDisplayTitle==="function")?
+   myDisplayTitle(b.title,40):b.title,
+  open:function(){showScreen("reader-my",function(s){
+   buildMyReader(s,id,0);});}};
+}
+function setBookListContext(entries){
+ bookListContext=(entries||[]).filter(Boolean);
+}
+function noteCurrentBook(entry){
+ currentBookEntry=entry;
+ if(bookListContext&&entry&&
+    !bookListContext.some(function(e){return e.key===entry.key;}))
+  bookListContext=null; /* opened elsewhere: use its own shelf */
+}
+/* Default shelf for a book opened without a list context (continue
+   reading, plan, read-now after saving, ...). */
+function defaultBookList(entry){
+ if(!entry)return [];
+ if(entry.kind==="offline")
+  return OFFLINE_BOOKS.map(function(b,i){return bookEntryOffline(i);});
+ if(entry.kind==="my"&&typeof myBooks==="function"){
+  var cur=myBookById(entry.key.slice(3));
+  var saved=!!(cur&&cur.source==="online");
+  return myBooks().filter(function(b){
+   return (b.source==="online")===saved&&b.pages&&b.pages.length;
+  }).map(function(b){return bookEntryMy(b.id);}).filter(Boolean);
+ }
+ if(entry.kind==="online"){
+  var cached=store.get("ktv-gdl-catalog-v2",null);
+  if(cached&&cached.length){
+   var seed=store.get("ktv-book-seed",0);
+   var list=seed?seededShuffle(cached,seed).slice(0,12):cached.slice(0,12);
+   if(list.some(function(b){return onlineBookKey(b)===entry.key;}))
+    return list.map(bookEntryOnline).filter(Boolean);
+  }
+ }
+ return [];
+}
+function nextBookEntry(entry){
+ entry=entry||currentBookEntry;
+ if(!entry)return null;
+ var list=(bookListContext&&
+   bookListContext.some(function(e){return e.key===entry.key;}))?
+  bookListContext:defaultBookList(entry);
+ /* Re-resolve my/online entries so a deleted book is skipped. */
+ list=list.filter(function(e){
+  if(e.kind==="my")return !!myBookById(e.key.slice(3));
+  return true;
+ });
+ if(list.length<=1)return null; /* end of a one-book list: stop */
+ var i=list.findIndex(function(e){return e.key===entry.key;});
+ if(i<0)return null;
+ var nxt=list[(i+1)%list.length]; /* wrap at the end */
+ if(!nxt||nxt.key===entry.key)return null;
+ /* Fresh title/open for my books (renames, deletions). */
+ if(nxt.kind==="my")return bookEntryMy(nxt.key.slice(3));
+ if(nxt.kind==="offline")return bookEntryOffline(+nxt.key.slice(4));
+ return nxt;
+}
+function autoNextBlocked(){
+ if(typeof protectedAudioCount==="number"&&protectedAudioCount>0)
+  return true; /* narration finishes first */
+ return !!(document.getElementById("sticker-reveal")||
+           document.getElementById("break-screen")||
+           document.getElementById("star-cap-note"));
+}
+function cancelAutoNextBook(updateText){
+ autoNextSeq++;
+ if(autoNextTimer){clearInterval(autoNextTimer);autoNextTimer=null;}
+ var st=autoNextState;autoNextState=null;
+ if(st){
+  document.removeEventListener("keydown",st.onKey,true);
+  document.removeEventListener("pointerdown",st.onTap,true);
+  document.removeEventListener("touchstart",st.onTap,true);
+  document.removeEventListener("click",st.onTap,true);
+  if(updateText&&st.baseText!=null){
+   var t=document.getElementById("modal-text");
+   var modal=document.getElementById("modal");
+   if(t&&modal&&modal.classList.contains("show"))
+    t.textContent=st.baseText+"\n⏸ "+
+     L("已取消自动读下一本，选一本吧","Auto next book cancelled — pick one!");
+  }
+ }
+}
+/* Finish dialog shared by offline (after quiz) / online / my books:
+   keeps the caller's Read again / Choose another buttons, adds the
+   countdown + next title when auto-next is on and a next exists. */
+function showBookFinishModal(baseText,buttons,entry){
+ var next=autoNextBookOn()?nextBookEntry(entry):null;
+ if(!next){showModal(baseText,buttons);return;}
+ cancelAutoNextBook(false);
+ var seq=++autoNextSeq,gen=screenSeq;
+ var st={baseText:baseText,next:next,remaining:AUTO_NEXT_MS,
+  lastTick:Date.now(),waited:0,shownSec:-1,
+  onKey:function(){cancelAutoNextBook(true);},
+  onTap:function(){cancelAutoNextBook(true);}};
+ autoNextState=st;
+ function render(){
+  var sec=Math.max(0,Math.ceil(st.remaining/1000));
+  if(sec===st.shownSec)return;st.shownSec=sec;
+  var t=document.getElementById("modal-text");
+  if(t)t.textContent=baseText+"\n⏭️ "+
+   L("下一本《"+next.title+"》，"+sec+" 秒后自动开始读（按任意键或点一下取消）",
+     "Next: “"+next.title+"” starts in "+sec+
+     "s (press any key or tap to cancel)");
+ }
+ showModal(baseText,buttons,{onDismiss:function(){
+  cancelAutoNextBook(false);}});
+ render();
+ document.addEventListener("keydown",st.onKey,true);
+ document.addEventListener("pointerdown",st.onTap,true);
+ document.addEventListener("touchstart",st.onTap,true);
+ document.addEventListener("click",st.onTap,true);
+ autoNextTimer=setInterval(function(){
+  if(seq!==autoNextSeq||gen!==screenSeq||autoNextState!==st){
+   cancelAutoNextBook(false);return;}
+  var modal=document.getElementById("modal");
+  if(!modal||!modal.classList.contains("show")||!autoNextBookOn()){
+   cancelAutoNextBook(false);return;}
+  var now=Date.now(),dt=now-st.lastTick;st.lastTick=now;
+  if(autoNextBlocked()&&st.waited<15000){st.waited+=dt;return;}
+  st.remaining-=dt;
+  if(st.remaining>0){render();return;}
+  var open=next.open;
+  cancelAutoNextBook(false);
+  closeModal();
+  open();
+ },200);
+}
 /* v4.1: shared reader layout classes. Long text (OCR back-cover
    blurbs etc.) shrinks a step and scrolls in its panel; the page
    image always stays on screen beside it. */
@@ -673,6 +854,7 @@ function readerControls(scr,opts){
 var readerAutoToken=0;
 function buildOfflineReader(scr,bookIdx,page,zhOn){
  var book=OFFLINE_BOOKS[bookIdx];
+ noteCurrentBook(bookEntryOffline(bookIdx));
  rememberBookPosition(offlineBookKey(bookIdx),page);
  topBar(scr,"📖 "+L(book.zhTitle,book.title));
  var p=book.pages[page];
@@ -834,7 +1016,8 @@ function buildOnlineBooks(scr){
     '<div class="bt">'+esc(b.title)+'</div>'+
     '<div class="bp">'+esc(b.publisher)+" · "+esc(b.level)+"</div>";
    btn.addEventListener("click",function(){
-    sndPop();openOnlineBook(b);
+    sndPop();setBookListContext(list.map(bookEntryOnline));
+    openOnlineBook(b);
    });
    wrapCard.appendChild(btn);
    wrapCard.appendChild(favHeartBtn(onlineBookKey(b),b));
@@ -1176,6 +1359,7 @@ function saveOnlineBookFlow(book){
 }
 
 function buildOnlineReader(scr,book,page){
+ noteCurrentBook(bookEntryOnline(book));
  topBar(scr,"📖 "+L(book.zhTitle,book.title));
  var body=el("div","grow");scr.appendChild(body);
  function unreadable(){
@@ -1216,9 +1400,10 @@ function buildOnlineReader(scr,book,page){
   function finishBook(){
    if(finished)return;finished=true;
    recordBookRead();celebrate(2,"","book-online");
-   showModal("📖 "+L("读完啦！","The End!")+"\n《"+book.title+"》",[
+   showBookFinishModal("📖 "+L("读完啦！","The End!")+"\n《"+book.title+"》",[
     {label:L("再读一次","Read again"),"cls":"green",fn:function(){showScreen("reader-online",function(s){buildOnlineReader(s,book,0);});}},
-    {label:L("选别的书","Choose another"),"cls":"blue",fn:function(){goBack();}}]);
+    {label:L("选别的书","Choose another"),"cls":"blue",fn:function(){goBack();}}],
+    bookEntryOnline(book));
   }
   function advance(){if(page<pages.length-1)goPage(page+1);else finishBook();}
   function readPage(){
