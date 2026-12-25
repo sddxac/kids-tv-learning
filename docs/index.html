@@ -1661,26 +1661,109 @@ function focusables(){
   return e.offsetParent!==null||e===document.activeElement;
  });
 }
+/* v4.9 deterministic logical D-pad navigation.
+   Root cause of the old bug: moveFocus scored every focusable by
+   centre distance (primary + 2.2*secondary), so a small button in
+   the row below/right could beat the wide same-row neighbour whose
+   centre is farther away — Right landed diagonally instead of on
+   the next tile in the row. Geometry now only splits a DOM row /
+   grid container into its visual lines (wrapped grids, portrait);
+   the neighbour is chosen logically:
+   - Left/Right: previous/next item in the SAME line (DOM order,
+     which is authored left-to-right everywhere), never diagonal,
+     and focus stays put at a line edge instead of wrapping/jumping.
+   - Up/Down: the adjacent line (next visual line of the same grid,
+     else the first/last line of the neighbouring row container),
+     then the item in that line whose centre-x is closest (the
+     column); with no layout rects, the proportional column index.
+   Grouping: an explicit data-nav-row wins; otherwise the outermost
+   row/grid/topbar/reader-wrap ancestor (so the top bar's Back +
+   language buttons are one row, and a .row holding a language/rate
+   switch is one row); loose items group by their parent (plan-step
+   list, sentence words, overlay buttons). A focusable containing
+   other focusables (reader text panel + tap-words) is one line, so
+   Down from any word reaches the reader controls. Overlay trapping
+   and disabled exclusion stay in focusables(); scroll-into-view
+   stays in setFocus(). */
+function navContainer(e,root){
+ var best=null,p=e.parentNode;
+ while(p&&p!==root&&p!==document.body){
+  if(p.id==="home-grid"||p.id==="modal-btns"||
+     (p.classList&&(p.classList.contains("row")||
+      p.classList.contains("grid")||p.classList.contains("topbar")||
+      p.classList.contains("lang-switch")||
+      p.classList.contains("reader-wrap"))))
+   best=p; /* keep walking: outermost container is the logical row */
+  p=p.parentNode;
+ }
+ return best||e.parentNode||root;
+}
+function navRows(items,root){
+ var groups=[];
+ items.forEach(function(e){
+  var key=(e.dataset&&e.dataset.navRow!==undefined)
+   ?"nav-row:"+e.dataset.navRow:navContainer(e,root);
+  var g=null;
+  for(var i=0;i<groups.length;i++)
+   if(groups[i].key===key){g=groups[i];break;}
+  if(!g){g={key:key,items:[]};groups.push(g);}
+  g.items.push(e);
+ });
+ var rows=[];
+ groups.forEach(function(g){
+  var nested=g.items.some(function(a){
+   return g.items.some(function(b){return a!==b&&a.contains(b);});});
+  if(nested){rows.push(g.items.slice());return;}
+  var cur=null,top=0,bottom=0;
+  g.items.forEach(function(e){
+   var r=e.getBoundingClientRect?e.getBoundingClientRect():null;
+   var t=r?r.top:0,h=r?r.height:0,b=t+h;
+   if(!cur){cur=[e];rows.push(cur);top=t;bottom=b;return;}
+   /* Same visual line when the vertical intervals overlap by more
+      than a third of the smaller height (centre-aligned rows and
+      the focused scale transform shift tops); no layout (h=0, e.g.
+      jsdom) keeps the whole container as one DOM-order line. */
+   var overlap=Math.min(bottom,b)-Math.max(top,t);
+   if(h<=0||bottom-top<=0||overlap>0.35*Math.min(h,bottom-top)){
+    cur.push(e);top=Math.min(top,t);bottom=Math.max(bottom,b);
+   }else{cur=[e];rows.push(cur);top=t;bottom=b;}
+  });
+ });
+ return rows;
+}
 function moveFocus(dir){
+ var root=overlayRoot()||$("#app");
  var items=focusables();if(!items.length)return;
  if(!focusedEl||items.indexOf(focusedEl)<0){setFocus(items[0],true);return;}
- var r=focusedEl.getBoundingClientRect();
- var cx=r.left+r.width/2,cy=r.top+r.height/2;
- var best=null,bestScore=1e18;
- items.forEach(function(e){
-  if(e===focusedEl)return;
-  var q=e.getBoundingClientRect();
-  var x=q.left+q.width/2,y=q.top+q.height/2;
-  var dx=x-cx,dy=y-cy;
-  var primary,secondary;
-  if(dir==="left"){if(dx>=-4)return;primary=-dx;secondary=Math.abs(dy);}
-  else if(dir==="right"){if(dx<=4)return;primary=dx;secondary=Math.abs(dy);}
-  else if(dir==="up"){if(dy>=-4)return;primary=-dy;secondary=Math.abs(dx);}
-  else{if(dy<=4)return;primary=dy;secondary=Math.abs(dx);}
-  var score=primary+secondary*2.2;
-  if(score<bestScore){bestScore=score;best=e;}
- });
- if(best){setFocus(best,true);sndMove();}
+ var rows=navRows(items,root),rowIdx=-1,colIdx=-1;
+ for(var i=0;i<rows.length;i++){
+  var j=rows[i].indexOf(focusedEl);
+  if(j>=0){rowIdx=i;colIdx=j;break;}
+ }
+ if(rowIdx<0){setFocus(items[0],true);return;}
+ var target=null;
+ if(dir==="left"||dir==="right"){
+  var next=colIdx+(dir==="left"?-1:1);
+  if(next>=0&&next<rows[rowIdx].length)target=rows[rowIdx][next];
+ }else{
+  var line=rows[rowIdx+(dir==="up"?-1:1)];
+  if(line&&line.length){
+   var r=focusedEl.getBoundingClientRect();
+   if(r&&r.width>0){
+    var cx=r.left+r.width/2,bestDist=1e18;
+    line.forEach(function(e){
+     var q=e.getBoundingClientRect();
+     var dist=Math.abs(q.left+q.width/2-cx);
+     if(dist<bestDist){bestDist=dist;target=e;}
+    });
+   }else{
+    var srcLen=rows[rowIdx].length;
+    var col=srcLen>1?Math.round(colIdx*(line.length-1)/(srcLen-1)):0;
+    target=line[Math.max(0,Math.min(line.length-1,col))];
+   }
+  }
+ }
+ if(target&&target!==focusedEl){setFocus(target,true);sndMove();}
 }
 document.addEventListener("keydown",function(ev){
  var k=ev.key;

@@ -3380,12 +3380,18 @@ setTimeout(async () => {
   const key47 = k => d.dispatchEvent(
     new w.KeyboardEvent('keydown', { key: k, bubbles: true }));
   const stubRects47 = () => {
-    [...d.querySelectorAll('#app .focusable')].forEach((e, i) => {
-      const x = (i % 6) * 100, y = Math.floor(i / 6) * 100;
-      Object.defineProperty(e, 'offsetParent',
-        { get: () => d.body, configurable: true });
-      e.getBoundingClientRect = () => ({ left: x, top: y, right: x + 80,
-        bottom: y + 80, width: 80, height: 80, x, y });
+    /* v4.9: realistic row layout (the old arbitrary 6-per-row stub
+       did not match the DOM rows): one visual line per logical row
+       container, items left-to-right in DOM order. */
+    const items47 = [...d.querySelectorAll('#app .focusable')];
+    items47.forEach(e => Object.defineProperty(e, 'offsetParent',
+      { get: () => d.body, configurable: true }));
+    w.navRows(items47, d.querySelector('#app')).forEach((line, ri) => {
+      line.forEach((e, ci) => {
+        const x = ci * 200, y = ri * 100;
+        e.getBoundingClientRect = () => ({ left: x, top: y, right: x + 180,
+          bottom: y + 80, width: 180, height: 80, x, y });
+      });
     });
   };
   stubRects47();
@@ -3568,6 +3574,264 @@ setTimeout(async () => {
     nextTgl48.getAttribute('aria-pressed') === 'true');
   w.AUTO_NEXT_MS = 5000;
   w.setBookListContext([]);
+  w.closeModal(); w.goHome();
+
+  // ---- v4.9 deterministic logical D-pad navigation ----
+  // jsdom has no layout, so stub explicit rects matching the real
+  // TV layout; every assertion is a real Arrow key through the
+  // keydown handler. Left/Right must stay in the same visual line,
+  // Up/Down go to the adjacent line's closest column.
+  w.closeModal(); w.cancelAutoTurn(); w.stopSpeak();
+  w.store.set('ktv-book-state', null); /* no Continue button on home */
+  w.goHome();
+  const banner49 = d.getElementById('update-banner');
+  if (banner49) banner49.remove();
+  const key49 = k => d.dispatchEvent(
+    new w.KeyboardEvent('keydown', { key: k, bubbles: true }));
+  const foc49 = () => d.querySelector('.focused');
+  const stub49 = (e, x, y, wd, ht) => {
+    Object.defineProperty(e, 'offsetParent',
+      { get: () => d.body, configurable: true });
+    e.getBoundingClientRect = () => ({ left: x, top: y, right: x + wd,
+      bottom: y + ht, width: wd, height: ht, x, y });
+  };
+  const press49 = (from, key, expected, name) => {
+    w.setFocus(from); key49(key); assert(name, foc49() === expected);
+  };
+  const seq49 = (from, key, expected, name) => {
+    w.setFocus(from);
+    const got = [];
+    expected.forEach(() => { key49(key); got.push(foc49()); });
+    assert(name, JSON.stringify(got.map(e => expected.indexOf(e))) ===
+      JSON.stringify(expected.map((e, i) => i)));
+  };
+  // home: lang row / plan+adventure row / 5 tiles / rate row / foot row
+  const lang49 = [...d.querySelectorAll('.home-head .lang-btn')];
+  const adv49 = [...d.querySelectorAll('.home-adv .btn')];
+  const tiles49 = [...d.querySelectorAll('.home-tile')];
+  const rate49 = [...d.querySelectorAll('.home-rate .focusable')];
+  const foot49 = [...d.querySelectorAll('.home-foot .btn')];
+  assert('v4.9 home rows lang/adv/tiles/rate/foot counts',
+    lang49.length === 3 && adv49.length === 2 && tiles49.length === 5 &&
+    rate49.length === 4 && foot49.length >= 5); /* +Exit in APK mode */
+  assert('v4.9 home tiles carry data-nav-row/col',
+    tiles49.every((t, i) => t.dataset.navRow === 'home-tiles' &&
+      t.dataset.navCol === String(i)));
+  lang49.forEach((e, i) => stub49(e, 640 + i * 110, 10, 100, 36));
+  adv49.forEach((e, i) => stub49(e, 260 + i * 240, 70, 220, 48));
+  tiles49.forEach((e, i) => stub49(e, 10 + i * 198, 140, 186, 240));
+  rate49.forEach((e, i) => stub49(e, 240 + i * 125, 420, i === 3 ? 150 : 110, 40));
+  foot49.forEach((e, i) => stub49(e, 90 + i * 175, 500, 160, 40));
+  seq49(tiles49[0], 'ArrowRight', tiles49.slice(1),
+    'v4.9 home Right walks all 5 tiles in order');
+  press49(tiles49[4], 'ArrowRight', tiles49[4],
+    'v4.9 home Right at last tile stays (no diagonal/wrap)');
+  seq49(tiles49[4], 'ArrowLeft', tiles49.slice(0, 4).reverse(),
+    'v4.9 home Left walks all 5 tiles back');
+  press49(tiles49[0], 'ArrowLeft', tiles49[0],
+    'v4.9 home Left at first tile stays');
+  const tileUp49 = [adv49[0], adv49[0], adv49[1], adv49[1], adv49[1]];
+  const tileDown49 = [rate49[0], rate49[0], rate49[2], rate49[3], rate49[3]];
+  tiles49.forEach((t, i) => {
+    press49(t, 'ArrowUp', tileUp49[i], 'v4.9 home tile ' + i + ' Up');
+    press49(t, 'ArrowDown', tileDown49[i], 'v4.9 home tile ' + i + ' Down');
+  });
+  press49(adv49[0], 'ArrowDown', tiles49[1], 'v4.9 plan Down to maths tile');
+  press49(adv49[1], 'ArrowDown', tiles49[3], 'v4.9 adventure Down to books tile');
+  press49(adv49[0], 'ArrowRight', adv49[1], 'v4.9 plan Right to adventure');
+  lang49.forEach((e, i) =>
+    press49(e, 'ArrowDown', adv49[1], 'v4.9 lang ' + i + ' Down to adventure'));
+  press49(lang49[0], 'ArrowRight', lang49[1], 'v4.9 lang Right in row');
+  const rateUp49 = [tiles49[1], tiles49[2], tiles49[2], tiles49[3]];
+  const rateDown49 = [foot49[1], foot49[1], foot49[2], foot49[3]];
+  rate49.forEach((e, i) => {
+    press49(e, 'ArrowUp', rateUp49[i], 'v4.9 rate ' + i + ' Up');
+    press49(e, 'ArrowDown', rateDown49[i], 'v4.9 rate ' + i + ' Down');
+  });
+  seq49(foot49[0], 'ArrowRight', foot49.slice(1),
+    'v4.9 home foot Right walks in order');
+  press49(foot49[4], 'ArrowDown', foot49[4], 'v4.9 home foot Down stays');
+  press49(lang49[1], 'ArrowUp', lang49[1], 'v4.9 home lang Up stays');
+
+  // synthetic regression: wide same-row neighbour vs small diagonal
+  // decoy whose centre is closer (old centre-score picked the decoy)
+  w.showScreen('nav49', scr => {
+    const r1 = w.el('div', 'row'), r2 = w.el('div', 'row');
+    const a = w.makeBtn('A wide', '', () => {}); a.id = 'nav49-a';
+    const b = w.makeBtn('B wide', '', () => {}); b.id = 'nav49-b';
+    const decoy = w.makeBtn('decoy', '', () => {}); decoy.id = 'nav49-decoy';
+    const c = w.makeBtn('C', '', () => {}); c.id = 'nav49-c';
+    r1.appendChild(a); r1.appendChild(b);
+    r2.appendChild(decoy); r2.appendChild(c);
+    scr.appendChild(r1); scr.appendChild(r2);
+  });
+  const syn49 = id => d.getElementById(id);
+  stub49(syn49('nav49-a'), 0, 0, 200, 100);
+  stub49(syn49('nav49-b'), 400, 0, 200, 100);
+  stub49(syn49('nav49-decoy'), 150, 130, 60, 50);
+  stub49(syn49('nav49-c'), 620, 130, 160, 50);
+  press49(syn49('nav49-a'), 'ArrowRight', syn49('nav49-b'),
+    'v4.9 Right picks same-row neighbour, not closer diagonal decoy');
+  press49(syn49('nav49-b'), 'ArrowLeft', syn49('nav49-a'),
+    'v4.9 Left picks same-row neighbour back');
+  press49(syn49('nav49-a'), 'ArrowDown', syn49('nav49-decoy'),
+    'v4.9 Down picks closest column in row below');
+  press49(syn49('nav49-decoy'), 'ArrowUp', syn49('nav49-a'),
+    'v4.9 Up picks closest column in row above');
+  press49(syn49('nav49-b'), 'ArrowDown', syn49('nav49-c'),
+    'v4.9 Down from wide tile picks its column below');
+  syn49('nav49-decoy').disabled = true;
+  press49(syn49('nav49-a'), 'ArrowDown', syn49('nav49-c'),
+    'v4.9 disabled item excluded from navigation');
+  syn49('nav49-decoy').disabled = false;
+
+  // maths menu grid: 14 tiles, 5 per visual line + top bar
+  w.go('maths', w.buildMathsMenu);
+  const mTop49 = [...d.querySelectorAll('.topbar .focusable')];
+  const mTiles49 = [...d.querySelectorAll('.menu-tile')];
+  stub49(mTop49[0], 0, 0, 120, 40);
+  mTop49.slice(1).forEach((e, i) => stub49(e, 640 + i * 110, 0, 100, 36));
+  mTiles49.forEach((e, i) =>
+    stub49(e, (i % 5) * 200, 100 + Math.floor(i / 5) * 120, 180, 100));
+  assert('v4.9 maths grid has 14 tiles', mTiles49.length === 14);
+  seq49(mTiles49[0], 'ArrowRight', mTiles49.slice(1, 5),
+    'v4.9 maths grid Right walks first line');
+  press49(mTiles49[4], 'ArrowRight', mTiles49[4],
+    'v4.9 maths grid Right at line edge stays (no wrap to next line)');
+  press49(mTiles49[4], 'ArrowDown', mTiles49[9], 'v4.9 maths grid Down a line');
+  press49(mTiles49[9], 'ArrowDown', mTiles49[13],
+    'v4.9 maths grid Down to partial last line closest column');
+  press49(mTiles49[13], 'ArrowUp', mTiles49[8], 'v4.9 maths grid Up a line');
+  press49(mTiles49[0], 'ArrowDown', mTiles49[5], 'v4.9 maths grid Down col 0');
+  press49(mTiles49[5], 'ArrowDown', mTiles49[10], 'v4.9 maths grid Down col 0 again');
+  press49(mTiles49[10], 'ArrowUp', mTiles49[5], 'v4.9 maths grid Up col 0');
+  press49(mTop49[0], 'ArrowDown', mTiles49[0], 'v4.9 topbar Back Down to first tile');
+  press49(mTop49[0], 'ArrowRight', mTop49[1], 'v4.9 topbar Back Right to language');
+  press49(mTop49[1], 'ArrowDown', mTiles49[3], 'v4.9 topbar language Down to its column');
+  mTiles49[1].disabled = true;
+  press49(mTiles49[0], 'ArrowRight', mTiles49[2],
+    'v4.9 maths grid Right skips disabled tile');
+  mTiles49[1].disabled = false;
+  const mGrid49 = mTiles49[10].parentNode;
+  mGrid49.style.overflowY = 'auto';
+  Object.defineProperty(mGrid49, 'scrollHeight', { get: () => 1000, configurable: true });
+  Object.defineProperty(mGrid49, 'clientHeight', { get: () => 300, configurable: true });
+  let scrolled49 = null;
+  mTiles49[10].scrollIntoView = opts => { scrolled49 = opts; };
+  press49(mTiles49[5], 'ArrowDown', mTiles49[10], 'v4.9 maths grid Down to scrolled tile');
+  assert('v4.9 focused tile scrolled into view',
+    !!scrolled49 && scrolled49.block === 'nearest');
+
+  // memory grid: choice row / 12 cards 6 per line / replay row
+  w.showScreen('mem49', s => w.buildMemory(s, 6));
+  const memTop49 = [...d.querySelectorAll('.topbar .focusable')];
+  const memCards49 = [...d.querySelectorAll('.mem-card')];
+  const memChoice49 = [...d.querySelectorAll('#app .row .btn')]
+    .filter(e => /pairs|对/.test(e.textContent));
+  const memReplay49 = [...d.querySelectorAll('#app .row .btn')]
+    .filter(e => /Hear it again|再听一次/.test(e.textContent))[0];
+  stub49(memTop49[0], 0, 0, 120, 40);
+  memTop49.slice(1).forEach((e, i) => stub49(e, 640 + i * 110, 0, 100, 36));
+  memChoice49.forEach((e, i) => stub49(e, 300 + i * 150, 60, 130, 40));
+  memCards49.forEach((e, i) =>
+    stub49(e, (i % 6) * 160, 140 + Math.floor(i / 6) * 140, 140, 120));
+  stub49(memReplay49, 400, 450, 200, 44);
+  seq49(memCards49[0], 'ArrowRight', memCards49.slice(1, 6),
+    'v4.9 memory Right walks first line of cards');
+  press49(memCards49[5], 'ArrowRight', memCards49[5],
+    'v4.9 memory Right at line edge stays');
+  press49(memCards49[5], 'ArrowDown', memCards49[11], 'v4.9 memory Down a line');
+  press49(memCards49[11], 'ArrowDown', memReplay49, 'v4.9 memory Down to replay row');
+  press49(memReplay49, 'ArrowUp', memCards49[9], 'v4.9 memory replay Up to closest card');
+  press49(memCards49[0], 'ArrowDown', memCards49[6], 'v4.9 memory Down col 0');
+  press49(memChoice49[1], 'ArrowDown', memCards49[3],
+    'v4.9 memory choice Down to closest card column');
+  w.stopSpeak();
+
+  // plan list: vertical single-item lines
+  w.go('plan', w.buildPlan);
+  const pTop49 = [...d.querySelectorAll('.topbar .focusable')];
+  const pSteps49 = [...d.querySelectorAll('.plan-step')];
+  const pFoot49 = [...d.querySelectorAll('#screen-plan > .row .btn')];
+  stub49(pTop49[0], 0, 0, 120, 40);
+  pTop49.slice(1).forEach((e, i) => stub49(e, 640 + i * 110, 0, 100, 36));
+  pSteps49.forEach((e, i) => stub49(e, 100, 100 + i * 70, 800, 56));
+  pFoot49.forEach((e, i) =>
+    stub49(e, 300 + i * 250, 100 + pSteps49.length * 70, 200, 44));
+  assert('v4.9 plan steps present', pSteps49.length >= 3);
+  seq49(pSteps49[0], 'ArrowDown', pSteps49.slice(1),
+    'v4.9 plan Down walks every step');
+  seq49(pSteps49[pSteps49.length - 1], 'ArrowUp',
+    pSteps49.slice(0, -1).reverse(), 'v4.9 plan Up walks every step back');
+  press49(pSteps49[0], 'ArrowRight', pSteps49[0],
+    'v4.9 plan Right on a full-width step stays');
+  press49(pSteps49[pSteps49.length - 1], 'ArrowDown', pFoot49[0],
+    'v4.9 plan last step Down to footer row');
+
+  // quiz options row + replay row
+  w.showScreen('m49', s => w.buildMathsGame(s, 'add10', 0, 0));
+  const qTop49 = [...d.querySelectorAll('.topbar .focusable')];
+  const qOpts49 = [...d.querySelectorAll('.option')];
+  const qReplay49 = [...d.querySelectorAll('#app .row .btn')]
+    .filter(e => /Hear it again|再听一次/.test(e.textContent))[0];
+  stub49(qTop49[0], 0, 0, 120, 40);
+  qTop49.slice(1).forEach((e, i) => stub49(e, 640 + i * 110, 0, 100, 36));
+  stub49(qReplay49, 400, 80, 200, 44);
+  qOpts49.forEach((e, i) => stub49(e, 150 + i * 250, 200, 220, 100));
+  seq49(qOpts49[0], 'ArrowRight', qOpts49.slice(1),
+    'v4.9 quiz Right walks options in order');
+  press49(qOpts49[qOpts49.length - 1], 'ArrowRight',
+    qOpts49[qOpts49.length - 1], 'v4.9 quiz Right at last option stays');
+  press49(qOpts49[1], 'ArrowUp', qReplay49, 'v4.9 quiz option Up to replay');
+  press49(qReplay49, 'ArrowDown', qOpts49[1], 'v4.9 quiz replay Down to option column');
+  w.stopSpeak();
+
+  // reader: text panel (focusable) containing tap-words + controls row
+  w.showScreen('reader49', s => w.buildOfflineReader(s, 0, 0, false));
+  const rTop49 = [...d.querySelectorAll('.topbar .focusable')];
+  const rPanel49 = d.querySelector('.reader-text-panel');
+  const rWords49 = [...d.querySelectorAll('.tap-word')];
+  const rCtrls49 = [...d.getElementById('autoturn-btn').parentNode
+    .querySelectorAll('.focusable')];
+  stub49(rTop49[0], 0, 0, 120, 40);
+  rTop49.slice(1).forEach((e, i) => stub49(e, 640 + i * 110, 0, 100, 36));
+  stub49(rPanel49, 500, 80, 400, 300);
+  rWords49.forEach((e, i) =>
+    stub49(e, 510 + (i % 5) * 70, 100 + Math.floor(i / 5) * 50, 60, 36));
+  rCtrls49.forEach((e, i) => stub49(e, 80 + i * 200, 450, 180, 44));
+  assert('v4.9 reader panel + tap-words + controls present',
+    !!rPanel49 && rWords49.length >= 3 && rCtrls49.length >= 4);
+  press49(rPanel49, 'ArrowRight', rWords49[0],
+    'v4.9 reader panel Right to first tap-word');
+  press49(rWords49[0], 'ArrowLeft', rPanel49,
+    'v4.9 reader tap-word Left back to panel');
+  press49(rPanel49, 'ArrowDown', rCtrls49[3],
+    'v4.9 reader panel Down to closest control (Next)');
+  press49(rWords49[1], 'ArrowDown', rCtrls49[2],
+    'v4.9 reader tap-word Down to closest control');
+  w.cancelAutoTurn(); w.stopSpeak();
+
+  // modal overlay trap + disabled button excluded
+  w.goHome();
+  w.showModal('nav test', [
+    { label: 'A', cls: 'green', fn: function() {} },
+    { label: 'B', cls: 'blue', disabled: true, fn: function() {} },
+    { label: 'C', cls: 'pink', fn: function() {} }]);
+  const modal49 = [...d.querySelectorAll('#modal-btns .btn')];
+  modal49.forEach((e, i) => stub49(e, 100 + i * 200, 300, 180, 60));
+  press49(modal49[0], 'ArrowRight', modal49[2],
+    'v4.9 modal Right skips disabled, stays in modal');
+  press49(modal49[2], 'ArrowRight', modal49[2], 'v4.9 modal Right at edge stays');
+  press49(modal49[2], 'ArrowLeft', modal49[0], 'v4.9 modal Left back');
+  press49(modal49[0], 'ArrowDown', modal49[0],
+    'v4.9 modal Down cannot escape to screen behind');
+  press49(modal49[0], 'ArrowUp', modal49[0],
+    'v4.9 modal Up cannot escape to screen behind');
+  assert('v4.9 modal focus trapped inside overlay',
+    d.querySelector('#modal').contains(foc49()));
+  key49('Escape');
+  assert('v4.9 modal Escape dismisses', !d.querySelector('#modal')
+    .classList.contains('show'));
   w.closeModal(); w.goHome();
 
   const realErrors = errors.filter(e =>
