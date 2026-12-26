@@ -3834,6 +3834,22 @@ setTimeout(async () => {
     .classList.contains('show'));
   w.closeModal(); w.goHome();
 
+  // ---- v5.0: older Xiaomi TV install (minSdk 21 + v1 signing) ----
+  const man50 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
+  const build50 = fs.readFileSync(__dirname + '/../build.sh', 'utf8');
+  const main50 = fs.readFileSync(__dirname +
+    '/../app/src/main/java/com/kidstv/learning/MainActivity.java', 'utf8');
+  assert('v5.0 minSdk 21 for Android 5/6 TVs',
+    man50.includes('android:minSdkVersion="21"'));
+  assert('v5.0 d8 min-api 21 + v1/v2/v3 signing enabled',
+    build50.includes('--min-api 21') &&
+    build50.includes('--v1-signing-enabled true') &&
+    build50.includes('--v2-signing-enabled true') &&
+    build50.includes('--v3-signing-enabled true'));
+  assert('v5.0 record permission guarded below API 23',
+    main50.includes('Build.VERSION.SDK_INT >= 23') &&
+    main50.includes('checkSelfPermission(Manifest.permission.RECORD_AUDIO)'));
+
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&
     !e.includes('Not implemented') && !e.includes('Could not load') &&

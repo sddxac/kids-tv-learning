@@ -1,9 +1,9 @@
 {
-  "versionCode": 40,
-  "versionName": "4.9",
+  "versionCode": 41,
+  "versionName": "5.0",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v4.9/kids-tv-learning.apk",
-  "apkSize": 42058200,
-  "notesZh": "遥控器方向键更听话了：左右键只在同一行里移动，不会再斜着跳到下一行的按钮；上下键去相邻一行最接近的那一列。主页、菜单、书架、答题、阅读等所有页面都按行列移动，弹窗里焦点不会跑出去。学习进度保留。",
-  "notesEn": "D-pad navigation fixed: Left/Right now stay in the same row instead of jumping diagonally to a button in the row below, and Up/Down go to the closest column in the neighbouring row. Applies on the home screen, menus, bookshelf, quizzes and reader; focus stays trapped inside dialogs. Progress is kept."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v5.0/kids-tv-learning.apk",
+  "apkSize": 42070488,
+  "notesZh": "兼容老电视：最低系统要求从 Android 7 降到 Android 5.0，并加上老式 v1 签名，老款小米电视等旧系统也能安装了。功能不变，学习进度保留。",
+  "notesEn": "Older-TV compatibility: minimum Android lowered from 7 to 5.0 and legacy v1 signing added, so older Xiaomi TVs and other old systems can install. No feature changes; progress is kept."
 }

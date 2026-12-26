@@ -1246,7 +1246,11 @@ public class MainActivity extends Activity {
                                 "{\"error\":\"no-mic\"}");
                         return;
                     }
-                    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO)
+                    // v5.0 minSdk 21: runtime permissions exist from
+                    // API 23; below that RECORD_AUDIO is granted at
+                    // install time, and checkSelfPermission would crash.
+                    if (Build.VERSION.SDK_INT >= 23 &&
+                            checkSelfPermission(Manifest.permission.RECORD_AUDIO)
                             != PackageManager.PERMISSION_GRANTED) {
                         pendingRecordBookId = bookId;
                         pendingRecordCallback = callbackId;

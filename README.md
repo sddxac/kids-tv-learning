@@ -72,7 +72,7 @@ The signing keystore (`kids-tv.keystore`) is intentionally not in this repo;
 generate your own (build.sh creates one if missing). Note: updates to an
 installed app must be signed with the same key.
 
-minSdk 24 (Android 7), targetSdk 34. Permissions: INTERNET,
+minSdk 21 (Android 5.0, for older TVs), targetSdk 34. Permissions: INTERNET,
 ACCESS_NETWORK_STATE only.
 
 ## Content & licences
