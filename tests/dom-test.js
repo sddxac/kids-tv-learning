@@ -2933,8 +2933,8 @@ setTimeout(async () => {
     javaSrc.includes('InputImage.fromBitmap') &&
     !javaSrc.toLowerCase().includes('tess'));
   const man43 = fs.readFileSync(__dirname + '/../app/src/main/AndroidManifest.xml', 'utf8');
-  assert('v4.3 manifest ML Kit init provider + registrars merged',
-    man43.includes('MlKitInitProvider') &&
+  assert('v5.2 manifest ML Kit guard provider + registrars merged (was init provider v4.3)',
+    man43.includes('MlKitGuardProvider') &&
     man43.includes('CommonComponentRegistrar') &&
     man43.includes('VisionCommonRegistrar') &&
     man43.includes('TextRegistrar'));
@@ -3174,7 +3174,8 @@ setTimeout(async () => {
     javaSrc.includes('private final Object ocrLock') &&
     javaSrc.includes('synchronized (ocrLock)') &&
     javaSrc.includes('if (!task.isComplete())') &&
-    javaSrc.includes('Tasks.await(task);') &&
+    !javaSrc.includes('Tasks.await(task);') && /* v5.2 hung-task abandon */
+    javaSrc.includes('addOnCompleteListener') &&
     !javaSrc.includes('t.interrupt()'));
 
 
@@ -3452,19 +3453,18 @@ setTimeout(async () => {
   w.setBookListContext([]);
   assert('v4.8 offline next is next on shelf',
     w.nextBookEntry(w.bookEntryOffline(0)).title.includes('Ben the Little Seed'));
-  assert('v4.8 offline next wraps at end of shelf',
-    w.nextBookEntry(w.bookEntryOffline(w.OFFLINE_BOOKS.length - 1))
-      .title.includes('Little Red Kite'));
-  // online list context + wrap
+  assert('v5.2 offline next stops at end of shelf (was wrap in v4.8)',
+    w.nextBookEntry(w.bookEntryOffline(w.OFFLINE_BOOKS.length - 1)) === null);
+  // online list context (v5.2: no wrap)
   const onA48 = {title: 'Online A', publisher: 'P', license: 'CC BY',
     level: 'Level 1', thumb: '', epub: 'https://x/a.epub', h5p: []};
   const onB48 = {title: 'Online B', publisher: 'P', license: 'CC BY',
     level: 'Level 1', thumb: '', epub: 'https://x/b.epub', h5p: []};
   w.setBookListContext([w.bookEntryOnline(onA48), w.bookEntryOnline(onB48)]);
-  assert('v4.8 online next + wrap in displayed list',
+  assert('v5.2 online next, stops at list end (was wrap in v4.8)',
     w.nextBookEntry(w.bookEntryOnline(onA48)).title === 'Online B' &&
-    w.nextBookEntry(w.bookEntryOnline(onB48)).title === 'Online A');
-  // my books vs saved shelves stay separate, wrap within each
+    w.nextBookEntry(w.bookEntryOnline(onB48)) === null);
+  // my books vs saved shelves stay separate (v5.2: no wrap)
   const prevMy48 = w.myBooks();
   const mk48 = (id, title, source) => ({id, title, source: source || '',
     kind: source ? 'saved' : 'import', pages: [{img: '', textEn: 'Hi.',
@@ -3473,12 +3473,12 @@ setTimeout(async () => {
     mk48('an-sv1', 'Saved One', 'online'),
     mk48('an-sv2', 'Saved Two', 'online')]);
   w.setBookListContext([]);
-  assert('v4.8 my-books next stays in my books + wraps',
+  assert('v5.2 my-books next stays in my books, stops at end',
     w.nextBookEntry(w.bookEntryMy('an-my1')).title === 'My Two' &&
-    w.nextBookEntry(w.bookEntryMy('an-my2')).title === 'My One');
-  assert('v4.8 saved next stays in saved + wraps',
+    w.nextBookEntry(w.bookEntryMy('an-my2')) === null);
+  assert('v5.2 saved next stays in saved, stops at end',
     w.nextBookEntry(w.bookEntryMy('an-sv1')).title === 'Saved Two' &&
-    w.nextBookEntry(w.bookEntryMy('an-sv2')).title === 'Saved One');
+    w.nextBookEntry(w.bookEntryMy('an-sv2')) === null);
   w.saveMyBooks(prevMy48);
   const finishBtns48 = idx => [
     {label: 'Read again', cls: 'green', fn: () =>
@@ -3909,6 +3909,122 @@ setTimeout(async () => {
   try { await w.fetchUpdateRemote(); } catch (e) { race3Err = e; }
   assert('v5.1 race both down rejects', !!race3Err);
   w.nativeFetch = origFetch51;
+
+
+  // ---- v5.2: Android 5/6 review fixes ----
+  const fs52 = require('fs');
+  const main52 = fs52.readFileSync(__dirname +
+    '/../app/src/main/java/com/kidstv/learning/MainActivity.java', 'utf8');
+  const man52 = fs52.readFileSync(__dirname +
+    '/../app/src/main/AndroidManifest.xml', 'utf8');
+  const guard52 = fs52.readFileSync(__dirname +
+    '/../app/src/main/java/com/kidstv/learning/MlKitGuardProvider.java', 'utf8');
+  const html52 = fs52.readFileSync(__dirname +
+    '/../app/src/main/assets/www/index.html', 'utf8');
+  assert('v5.2 versionCode 43 / 5.2',
+    man52.includes('android:versionCode="43"') &&
+    man52.includes('android:versionName="5.2"'));
+  // 1 PlaybackParams API23 guard + Error catch
+  const applyRateStart52 = main52.indexOf('private static void applyRate');
+  const applyRate52 = main52.slice(applyRateStart52,
+    main52.indexOf('private void stopClipPlayer', applyRateStart52));
+  assert('v5.2 PlaybackParams only API>=23, catches Throwable',
+    applyRate52.indexOf('SDK_INT < 23') >= 0 &&
+    applyRate52.indexOf('SDK_INT < 23') <
+      applyRate52.indexOf('new PlaybackParams') &&
+    applyRate52.includes('catch (Throwable'));
+  assert('v5.2 ExifInterface(InputStream) guarded API>=24',
+    main52.includes('SDK_INT < 24) return bitmap'));
+  // 2 legacy installer file:// fallback
+  assert('v5.2 installer file:// external-cache below API24, content:// above',
+    main52.includes('SDK_INT < 24') &&
+    main52.includes('getExternalCacheDir()') &&
+    main52.includes('Uri.fromFile(f)') &&
+    main52.includes('setReadable(true, false)') &&
+    main52.includes('FLAG_GRANT_READ_URI_PERMISSION'));
+  // 3 ML Kit below API23: guard provider, bridge+runOcr guards, JS hide
+  assert('v5.2 manifest uses guard provider, not ML Kit init provider',
+    man52.includes('.MlKitGuardProvider') &&
+    !man52.includes('MlKitInitProvider') &&
+    guard52.includes('SDK_INT >= 23') &&
+    guard52.includes('MlKit.initialize'));
+  assert('v5.2 native OCR hard-guarded below API23 + sdkInt exposed',
+    (main52.match(/SDK_INT < 23/g) || []).length >= 3 &&
+    main52.includes('ocr unsupported on this Android version') &&
+    main52.includes('o.put("sdkInt", Build.VERSION.SDK_INT)'));
+  w.nativeBridge = w.nativeBridge || {};
+  const prevAppVersion52 = w.nativeBridge.appVersion;
+  w.nativeBridge.appVersion = () =>
+    JSON.stringify({versionCode: 43, versionName: '5.2', sdkInt: 22});
+  assert('v5.2 OCR unsupported on API22', w.myOcrSupported() === false);
+  let ocrCalls52 = 0;
+  const prevOcr52 = w.nativeBridge.ocrMyBook;
+  w.nativeBridge.ocrMyBook = () => { ocrCalls52++; };
+  w.runMyOcr({id: 'x52', pages: [{img: 'n:x52/p.jpg', textEn: '', textZh: ''}]},
+    function(){});
+  assert('v5.2 runMyOcr never calls native OCR on API22', ocrCalls52 === 0);
+  w.showScreen('credits52', w.buildCredits);
+  assert('v5.2 parent auto-OCR toggle hidden on API22',
+    !d.getElementById('auto-ocr-toggle-btn'));
+  w.nativeBridge.appVersion = () =>
+    JSON.stringify({versionCode: 43, versionName: '5.2', sdkInt: 23});
+  assert('v5.2 OCR supported on API23', w.myOcrSupported() === true);
+  w.showScreen('credits52', w.buildCredits);
+  assert('v5.2 parent auto-OCR toggle shown on API23',
+    !!d.getElementById('auto-ocr-toggle-btn'));
+  if (prevOcr52) w.nativeBridge.ocrMyBook = prevOcr52;
+  else delete w.nativeBridge.ocrMyBook;
+  if (prevAppVersion52) w.nativeBridge.appVersion = prevAppVersion52;
+  else delete w.nativeBridge.appVersion;
+  // 4 auto-next: no wrap, skip locked, max chain 3
+  const entries52 = [0, 1, 2].map(i => w.bookEntryOffline(i));
+  w.setBookListContext(entries52);
+  assert('v5.2 auto-next stops at shelf end (no wrap)',
+    w.nextBookEntry(entries52[2]) === null &&
+    w.nextBookEntry(entries52[0]).key === entries52[1].key);
+  const realUnlocked52 = w.unlockedSetCount;
+  const realUnlockAll52 = w.phonicsUnlockAll;
+  w.unlockedSetCount = () => 1;
+  w.phonicsUnlockAll = () => false;
+  const lockList52 = [w.bookEntryOffline(4), w.bookEntryOffline(10),
+    w.bookEntryOffline(0)];
+  w.setBookListContext(lockList52);
+  assert('v5.2 auto-next skips locked phonics book',
+    w.bookEntryLocked(lockList52[1]) === true &&
+    w.nextBookEntry(lockList52[0]).key === lockList52[2].key);
+  w.setBookListContext([w.bookEntryOffline(4), w.bookEntryOffline(10)]);
+  assert('v5.2 auto-next stops when only locked books remain',
+    w.nextBookEntry(w.bookEntryOffline(4)) === null);
+  w.unlockedSetCount = realUnlocked52;
+  w.phonicsUnlockAll = realUnlockAll52;
+  w.setAutoNextBook(true);
+  w.setBookListContext(entries52);
+  w.autoNextChain = 3;
+  w.showBookFinishModal('done52', [{label: 'OK', cls: 'green', fn(){}}],
+    entries52[0]);
+  assert('v5.2 auto-next chain capped at 3 auto books',
+    !(d.getElementById('modal-text').textContent.includes('⏭️')));
+  w.closeModal();
+  w.autoNextChain = 2;
+  w.showBookFinishModal('done52', [{label: 'OK', cls: 'green', fn(){}}],
+    entries52[0]);
+  assert('v5.2 auto-next still counts down below chain cap',
+    d.getElementById('modal-text').textContent.includes('⏭️'));
+  w.cancelAutoNextBook(false); w.closeModal(); w.autoNextChain = 0;
+  // 5 hung OCR recovery: no unbounded await, abandon + listener cleanup
+  assert('v5.2 hung OCR abandoned, no unbounded Tasks.await(task)',
+    !main52.includes('Tasks.await(task);') &&
+    main52.includes('abandoned = true') &&
+    main52.includes('addOnCompleteListener') &&
+    main52.includes('recognizer = null; /* ownership moved */'));
+  // 6 flex-gap fallback
+  assert('v5.2 flex-gap margin fallback CSS + feature detect',
+    html52.includes('.no-flex-gap .row>*{margin:') &&
+    html52.includes('.no-flex-gap #home-grid>*+*{margin-left:') &&
+    html52.includes('.no-flex-gap .grid>*{margin:') &&
+    typeof w.flexGapSupported === 'function' &&
+    w.flexGapSupported() === false &&
+    d.documentElement.classList.contains('no-flex-gap'));
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

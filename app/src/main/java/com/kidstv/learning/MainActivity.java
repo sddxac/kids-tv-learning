@@ -459,13 +459,17 @@ public class MainActivity extends Activity {
     }
 
     private static void applyRate(MediaPlayer mp, float rate) {
-        // PlaybackParams: API 23+ (minSdk 24). Pitch correction keeps the
-        // voice natural at 0.8x / 1.25x.
+        // v5.2: PlaybackParams is API 23+ but minSdk is 21 (Android
+        // 5/6 TVs). Touching it below 23 throws NoClassDefFoundError
+        // -- an Error, not an Exception -- which crashed narration.
+        // Below 23 play at normal speed; pitch correction (natural
+        // voice at 0.8x / 1.25x) only where the class exists.
+        if (Build.VERSION.SDK_INT < 23) return;
         try {
             mp.setPlaybackParams(new PlaybackParams()
                     .setSpeed(rate).setPitch(1.0f)
                     .setAudioFallbackMode(PlaybackParams.AUDIO_FALLBACK_MODE_DEFAULT));
-        } catch (Exception ignored) {}
+        } catch (Throwable ignored) {}
     }
 
     private void stopClipPlayer() {
@@ -1032,6 +1036,9 @@ public class MainActivity extends Activity {
                 JSONObject o = new JSONObject();
                 o.put("versionCode", pi.versionCode);
                 o.put("versionName", pi.versionName == null ? "" : pi.versionName);
+                // v5.2: JS hides OCR below API 23 (ML Kit not started).
+                o.put("sdkInt", Build.VERSION.SDK_INT);
+                o.put("ocrSupported", Build.VERSION.SDK_INT >= 23);
                 return o.toString();
             } catch (Exception e) {
                 return "{\"versionCode\":0,\"versionName\":\"\"}";
@@ -1442,6 +1449,13 @@ public class MainActivity extends Activity {
         public void ocrMyBook(final String bookId, final String refsJson,
                               final int jsSeq,
                               final String callbackId) {
+            // v5.2: never start ML Kit below API 23 (Android 5/6);
+            // JS hides the OCR UI there, this is the hard guard.
+            if (Build.VERSION.SDK_INT < 23) {
+                sendCallback(callbackId,
+                        "{\"error\":\"ocr unsupported on this Android version\"}");
+                return;
+            }
             if (bookId == null
                     || !bookId.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) {
                 sendCallback(callbackId, "{\"error\":\"bad book\"}");
@@ -2149,6 +2163,9 @@ public class MainActivity extends Activity {
     }
 
     private Bitmap applyExifRotation(Uri uri, Bitmap bitmap) {
+        // v5.2: ExifInterface(InputStream) is API 24+; below that
+        // skip rotation instead of NoSuchMethodError (an Error).
+        if (Build.VERSION.SDK_INT < 24) return bitmap;
         InputStream in = null;
         try {
             in = getContentResolver().openInputStream(uri);
@@ -2168,7 +2185,7 @@ public class MainActivity extends Activity {
                     bitmap.getWidth(), bitmap.getHeight(), matrix, true);
             if (rotated != bitmap) bitmap.recycle();
             return rotated;
-        } catch (Exception ignored) {
+        } catch (Throwable ignored) {
             return bitmap;
         } finally {
             if (in != null) try { in.close(); } catch (Exception ignored) {}
@@ -2215,6 +2232,9 @@ public class MainActivity extends Activity {
 
     private String runOcr(String bookId, String refsJson, int gen,
                           int jsSeq) throws Exception {
+        // v5.2: ML Kit is never initialised or started below API 23.
+        if (Build.VERSION.SDK_INT < 23)
+            throw new IOException("ocr unsupported on this Android version");
         JSONArray refs = new JSONArray(refsJson == null ? "[]" : refsJson);
         File dir = new File(new File(getFilesDir(), "mybooks"), bookId);
         JSONArray texts = new JSONArray();
@@ -2222,6 +2242,11 @@ public class MainActivity extends Activity {
         boolean cancelled = false;
         TextRecognizer recognizer = null;
         try {
+            // Init here (API 23+ only, guarded above) as well as in
+            // MlKitGuardProvider: initialize() is idempotent, and
+            // this keeps OCR working even if the provider was
+            // skipped. Below 23 neither path runs.
+            com.google.mlkit.common.MlKit.initialize(this);
             recognizer = TextRecognition.getClient(
                     new ChineseTextRecognizerOptions.Builder().build());
             for (int i = 0; i < refs.length(); i++) {
@@ -2244,6 +2269,7 @@ public class MainActivity extends Activity {
                         pageFailed = true; // missing/corrupt, not blank
                     } else {
                         Bitmap scaled = null;
+                        boolean abandoned = false;
                         try {
                             Bitmap use = bmp;
                             if (bmp.getWidth() < 1000) {
@@ -2265,15 +2291,38 @@ public class MainActivity extends Activity {
                                         || result.getText() == null
                                         ? "" : result.getText().trim();
                             } catch (Exception awaitErr) {
-                                // v4.5: timeout/interrupt does not stop
-                                // ML Kit. Wait for the task itself to
-                                // finish before the finally block
-                                // recycles the bitmap or the recogniser
-                                // is closed / the lock released.
                                 Thread.interrupted(); /* clear flag */
                                 if (!task.isComplete()) {
-                                    try { Tasks.await(task); }
-                                    catch (Exception ignored) {}
+                                    // v5.2 recovery: a hung recognition
+                                    // must not block every later OCR.
+                                    // The old code waited unboundedly
+                                    // for the task here, holding
+                                    // ocrLock forever. Instead abandon
+                                    // this recogniser + bitmaps to the
+                                    // task: they are recycled/closed
+                                    // only when (if) it ever finishes,
+                                    // the page counts as failed, this
+                                    // run ends, the lock is released
+                                    // and the next OCR starts fresh
+                                    // with a new recogniser.
+                                    abandoned = true;
+                                    final Bitmap fBmp = bmp;
+                                    final Bitmap fScaled = scaled;
+                                    final TextRecognizer fRec = recognizer;
+                                    recognizer = null; /* ownership moved */
+                                    task.addOnCompleteListener(
+                                        new com.google.android.gms.tasks
+                                                .OnCompleteListener<Text>() {
+                                            @Override public void onComplete(
+                                                    com.google.android.gms
+                                                    .tasks.Task<Text> done) {
+                                                if (fScaled != null)
+                                                    fScaled.recycle();
+                                                fBmp.recycle();
+                                                try { fRec.close(); }
+                                                catch (Exception ignored) {}
+                                            }
+                                        });
                                 }
                                 throw awaitErr;
                             }
@@ -2287,8 +2336,22 @@ public class MainActivity extends Activity {
                             else pageFailed = true;
                             text = "";
                         } finally {
-                            if (scaled != null) scaled.recycle();
-                            bmp.recycle();
+                            // Abandoned (hung) page: bitmaps belong to
+                            // the still-running task now; its
+                            // completion listener recycles them.
+                            if (!abandoned) {
+                                if (scaled != null) scaled.recycle();
+                                bmp.recycle();
+                            }
+                        }
+                        // A hung page ends this run (remaining pages
+                        // stay unfilled and retryable) instead of
+                        // queueing more work behind a stuck engine.
+                        if (abandoned) {
+                            texts.put("");
+                            failed.put(i);
+                            ocrProgress(i + 1, refs.length(), gen, jsSeq);
+                            break;
                         }
                     }
                 }
@@ -2555,20 +2618,67 @@ public class MainActivity extends Activity {
         });
     }
 
+    // v5.2: pre-Android-7 installers often cannot read the
+    // content:// URI from our private cache (no URI-grant support
+    // in old/OEM package installers), so on API < 24 copy the APK
+    // to the app-specific external cache (readable by the installer
+    // process, no permission needed since API 19) and hand over a
+    // plain file:// URI -- the standard pre-Nougat route. API 24+
+    // keeps content:// + grant (file:// would throw
+    // FileUriExposedException there). Each route falls back to the
+    // other if startActivity itself fails.
+    private File copyApkForLegacyInstaller(File apk) {
+        try {
+            File dir = getExternalCacheDir();
+            if (dir == null) dir = getCacheDir();
+            if (!dir.exists()) dir.mkdirs();
+            File out = new File(dir, ApkProvider.FILE_NAME);
+            if (!out.getCanonicalPath().equals(apk.getCanonicalPath())) {
+                InputStream in = new FileInputStream(apk);
+                FileOutputStream fos = new FileOutputStream(out);
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) fos.write(buf, 0, n);
+                fos.close();
+                in.close();
+            }
+            // Installer runs as another uid; make sure it can read.
+            out.setReadable(true, false);
+            return out;
+        } catch (Exception e) {
+            return apk;
+        }
+    }
+
     private void launchInstaller(final File apk) {
         runOnUiThread(new Runnable() {
             @Override public void run() {
-                Uri uri = new Uri.Builder()
-                        .scheme("content")
-                        .authority(ApkProvider.AUTHORITY)
-                        .appendPath(ApkProvider.FILE_NAME)
-                        .build();
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(uri,
-                        "application/vnd.android.package-archive");
-                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION
-                        | Intent.FLAG_ACTIVITY_NEW_TASK);
-                startActivity(i);
+                boolean legacy = Build.VERSION.SDK_INT < 24;
+                for (int attempt = 0; attempt < 2; attempt++) {
+                    boolean useFile = legacy == (attempt == 0);
+                    try {
+                        Intent i = new Intent(Intent.ACTION_VIEW);
+                        if (useFile) {
+                            File f = copyApkForLegacyInstaller(apk);
+                            i.setDataAndType(Uri.fromFile(f),
+                                    "application/vnd.android.package-archive");
+                        } else {
+                            Uri uri = new Uri.Builder()
+                                    .scheme("content")
+                                    .authority(ApkProvider.AUTHORITY)
+                                    .appendPath(ApkProvider.FILE_NAME)
+                                    .build();
+                            i.setDataAndType(uri,
+                                    "application/vnd.android.package-archive");
+                            i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        }
+                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        startActivity(i);
+                        return;
+                    } catch (Throwable ignored) {
+                        // try the other route
+                    }
+                }
             }
         });
     }

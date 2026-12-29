@@ -273,7 +273,9 @@ function buildCredits(scr){
  ocrTgl.id="auto-ocr-toggle-btn";
  ocrTgl.setAttribute("aria-pressed",myAutoOcrOn()?"true":"false");
  ocrRow.appendChild(ocrTgl);
- scr.appendChild(ocrRow);
+ /* v5.2: no OCR below Android 6.0 (API 23) -- hide the toggle */
+ if(typeof myOcrSupported!=="function"||myOcrSupported())
+  scr.appendChild(ocrRow);
  /* v4.8: auto-read next book after finishing (default ON) */
  var nextRow=el("div","row");nextRow.style.justifyContent="center";
  nextRow.style.marginTop="1.2vh";nextRow.style.alignItems="center";

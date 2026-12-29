@@ -65,8 +65,25 @@ function myBookHasText(book){
    Imported pages with no text are recognised automatically with
    progress + cancel; manual OCR button stays for old books. */
 function myAutoOcrOn(){return store.get("ktv-auto-ocr",true)!==false;}
+/* v5.2: native ML Kit OCR only on Android 6.0+ (API 23+). Below
+   that (Android 5/6 TVs) all OCR UI is hidden and auto-OCR never
+   runs; record/type-text alternatives stay. Web OCR unaffected. */
+function myOcrSupported(){
+ if(!nativeBridge)return true; /* web: Tesseract.js */
+ try{
+  if(nativeBridge.appVersion){
+   var v=JSON.parse(nativeBridge.appVersion());
+   if(typeof v.sdkInt==="number")return v.sdkInt>=23;
+   if(typeof v.ocrSupported==="boolean")return v.ocrSupported;
+  }
+ }catch(e){}
+ return true;
+}
 function setMyAutoOcr(on){store.set("ktv-auto-ocr",!!on);}
 function myImportNote(book){
+ if(!myOcrSupported()&&!myBookHasText(book))
+  return L("这本没有文字层（扫描版 PDF）。这台设备系统较旧，不支持识字（OCR）；可以录音、加整本音频，或在家长区编辑里补文字。",
+           "No text layer (scanned PDF). This older device does not support OCR; record narration, add book audio, or type text in the parent editor.");
  if(myBookHasText(book))
   return L("已提取到文字，阅读时应用会朗读。",
            "Text extracted — the app will read it aloud.");
@@ -558,7 +575,7 @@ function startMyImportPick(after){
   book.created=book.created||Date.now();
   book.size=myBookSize(book);
   var all=myBooks();all.push(book);saveMyBooks(all);
-  if(myOcrNeededPages(book).length&&myAutoOcrOn()){
+  if(myOcrSupported()&&myOcrNeededPages(book).length&&myAutoOcrOn()){
    showToast("📚 "+L("导入成功！正在自动识字…","Imported! Recognising text automatically…"),60000);
    runMyOcr(book,after);
    return;
@@ -568,7 +585,7 @@ function startMyImportPick(after){
    myImportNote(book)+"\n"+
    L("在绘本页的「我的绘本」里就能读。家长区可以改书名、加文字、录音，或添加整本音频（mp3 等）。",
      "Find it under My Books. In the parent area you can rename it, add text, record narration, or attach a whole-book audio file (mp3 etc.)."),
-   (myOcrNeededPages(book).length?
+   (myOcrSupported()&&myOcrNeededPages(book).length?
     [{label:"🔍 "+L("OCR 识字朗读","OCR read-aloud"),cls:"green",
       fn:function(){runMyOcr(book,after);}},
      {label:L("现在就读","Read now"),cls:"blue",fn:function(){
@@ -1166,6 +1183,11 @@ function myWebOcrPages(book,indices,seq){
    ignored by sequence, and an immediate retry supersedes the old
    native run instead of reporting "already running". */
 function runMyOcr(book,after,onlyIndices){
+ if(!myOcrSupported()){
+  showToast(L("这台设备系统较旧，不支持识字（OCR）。可以录音或补文字。",
+              "This older device does not support OCR. Record narration or type text instead."),6000);
+  return;
+ }
  var indices=myOcrNeededPages(book);
  if(onlyIndices&&onlyIndices.length)
   indices=indices.filter(function(pi){
@@ -2096,14 +2118,16 @@ function buildMyManage(scr){
     }).catch(function(err){
      showToast(myImportErrorText(err),6000);});
    }));
-  var ocrBtn=makeBtn("🔍 "+L("OCR 识字","OCR"),"purple small",
-   function(){
-    runMyOcr(book,function(){
-     showScreen("my-manage",buildMyManage);});
-   });
-  ocrBtn.classList.add("my-manage-ocr");
-  ocrBtn.dataset.bookId=book.id;
-  row.appendChild(ocrBtn);
+  if(myOcrSupported()){
+   var ocrBtn=makeBtn("🔍 "+L("OCR 识字","OCR"),"purple small",
+    function(){
+     runMyOcr(book,function(){
+      showScreen("my-manage",buildMyManage);});
+    });
+   ocrBtn.classList.add("my-manage-ocr");
+   ocrBtn.dataset.bookId=book.id;
+   row.appendChild(ocrBtn);
+  }
   var manageDel=makeBtn("🗑️ "+L("删除","Delete"),"pink small",
    function(){
     confirmDeleteMyBook(book,function(){

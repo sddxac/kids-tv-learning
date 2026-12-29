@@ -1,10 +1,10 @@
 {
-  "versionCode": 42,
-  "versionName": "5.1",
+  "versionCode": 43,
+  "versionName": "5.2",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v5.1/kids-tv-learning.apk",
-  "apkUrlGitee": "https://gitee.com/sddxac/kids-tv-learning/releases/download/v5.1/kids-tv-learning.apk",
-  "apkSize": 42070488,
-  "notesZh": "国内更新源：检查更新自动竞速 GitHub 与 Gitee 镜像，用最快的那个，下载失败自动换另一个。国内用户也能应用内更新了。功能不变，进度保留。",
-  "notesEn": "China update mirror: update check races GitHub vs Gitee and uses the fastest, download falls back to the other. No feature changes; progress is kept."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v5.2/kids-tv-learning.apk",
+  "apkUrlGitee": "https://gitee.com/sddxac/kids-tv-learning/releases/download/v5.2/kids-tv-learning.apk",
+  "apkSize": 42074584,
+  "notesZh": "老电视兼容修复：Android 5/6 朗读不再闪退、应用内更新可正常安装、旧系统隐藏不支持的 OCR 识字、自动读下一本到书架末尾停下（不再循环，最多连读 3 本，跳过未解锁的拼读绘本）、识字卡住后可恢复、旧浏览器界面间距修复。功能与进度保留。",
+  "notesEn": "Old-TV compatibility fixes: narration no longer crashes on Android 5/6, in-app updates install there, unsupported OCR hidden on old Android, auto-read next stops at the shelf end (no loop, max 3 auto books, skips locked phonics books), hung OCR recovers, old-WebView spacing fixed. Progress is kept."
 }

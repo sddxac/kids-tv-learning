@@ -519,6 +519,32 @@ h1.title,.subtitle,.question,.feedback,.progress-dots,.footer-note{
  .loading{font-size:5.4vw}.spin{font-size:9vw}
  .grid{overflow:visible}
 }
+
+/* v5.2 flex-gap fallback: flex `gap` needs Chrome 84+; Android 5/6
+   WebViews ignore it and tiles/buttons touched. JS feature-detects
+   (flexGapSupported) and adds .no-flex-gap to <html> only then, so
+   modern browsers keep gap with no double spacing; old ones get
+   equivalent child margins. */
+.no-flex-gap .row>*{margin:0 1.4vw 1.4vw 0}
+.no-flex-gap .row>*:last-child{margin-right:0}
+.no-flex-gap #home-grid>*+*{margin-left:1.2vw}
+.no-flex-gap .grid>*{margin:0 1.2vw 1.2vw 0}
+.no-flex-gap .reader-wrap>*+*{margin-left:2vw}
+.no-flex-gap .lang-switch>*+*{margin-left:.4vw}
+.no-flex-gap .btn>*+*{margin-left:.7vw}
+.no-flex-gap .topbar>*+*{margin-left:1vw}
+.no-flex-gap #screen-home .home-head>*+*{margin-left:1.4vw}
+.no-flex-gap #screen-home .home-head-right>*+*{margin-left:1vw}
+.no-flex-gap #screen-home .home-foot>*{margin-right:.9vw}
+.no-flex-gap .home-tile>*+*{margin-top:1.1vh}
+.no-flex-gap .menu-tile>*+*{margin-top:.6vh}
+.no-flex-gap .sound-card>*+*{margin-top:.4vh}
+.no-flex-gap .option>*+*{margin-top:.6vh}
+.no-flex-gap #maze>*{margin:0 .35vw .35vw 0}
+@media (orientation:portrait){
+ .no-flex-gap .reader-wrap>*+*{margin-left:0;margin-top:2vh}
+ .no-flex-gap #home-grid>*{margin:0 1.2vw 1.2vw 0}
+}
 </style>
 </head>
 <body data-theme="park">
@@ -1007,6 +1033,26 @@ try{if(window.matchMedia&&window.matchMedia("(prefers-reduced-motion: reduce)").
 
 /* ============ TTS + native bridge + bundled clips ============ */
 var nativeBridge=(typeof AndroidBridge!=="undefined")?AndroidBridge:null;
+/* v5.2: flex-gap feature detect (measure, don't trust @supports:
+   grid gap arrived long before flex gap). Old WebViews get the
+   .no-flex-gap margin fallback above. */
+function flexGapSupported(){
+ try{
+  var box=document.createElement("div");
+  box.style.cssText="display:flex;gap:10px;position:absolute;left:-9999px;top:0";
+  var a=document.createElement("div"),b=document.createElement("div");
+  a.style.cssText=b.style.cssText="width:10px;height:10px;flex:none";
+  box.appendChild(a);box.appendChild(b);
+  document.body.appendChild(box);
+  var ok=b.offsetLeft>=20; /* 10 width + 10 gap */
+  document.body.removeChild(box);
+  return ok;
+ }catch(e){return true;}
+}
+try{
+ if(document.body&&!flexGapSupported())
+  document.documentElement.classList.add("no-flex-gap");
+}catch(e){}
 /* Web version (GitHub Pages): no native bridge. Dynamic check so the
    same code serves APK + web; APK-only UI hides itself when true. */
 function isWeb(){return !nativeBridge;}

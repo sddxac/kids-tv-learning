@@ -633,11 +633,14 @@ function autoTurnLabel(){
  return autoTurnOn()?"🔁 "+L("自动翻页：开","Auto-turn: On")
                     :"⏸ "+L("自动翻页：关","Auto-turn: Off");
 }
-/* ---- v4.8 auto-read next book ----
+/* ---- v4.8 auto-read next book (v5.2 limits) ----
    After finishing a picture book the finish dialog counts down ~5s
    and opens the next book in the same shelf/list (offline / online /
-   saved / my books / favourites, wrapping at the end; a one-book
-   list stops gracefully with no countdown). ANY key, tap or choice
+   saved / my books / favourites). v5.2: NO wrap at the shelf end
+   (the old wrap looped the whole shelf forever), locked phonics
+   (decodable) books above the child's islands are skipped, and at
+   most 3 books auto-chain in a row before stopping to choose.
+   ANY key, tap or choice
    cancels the countdown and leaves Read again / Choose another.
    Parent toggle ktv-autonext, default ON. The countdown starts only
    after narration (protected audio) finishes, pauses under sticker
@@ -653,6 +656,16 @@ var AUTO_NEXT_MS=5000;
 var bookListContext=null; /* entries of the shelf/list last opened from */
 var currentBookEntry=null;
 var autoNextSeq=0,autoNextTimer=null,autoNextState=null;
+var autoNextChain=0; /* v5.2: consecutive auto-opened books */
+var autoNextOpening=false;
+var AUTO_NEXT_MAX_CHAIN=3;
+function bookEntryLocked(entry){
+ /* Offline decodable book above unlocked islands (parent
+    unlock-all overrides). Other kinds are never locked. */
+ if(!entry||entry.kind!=="offline")return false;
+ var b=OFFLINE_BOOKS[+String(entry.key).slice(4)];
+ return !!bookLevelHint(b);
+}
 function bookEntryOffline(idx){
  var b=OFFLINE_BOOKS[idx];if(!b)return null;
  return {kind:"offline",key:offlineBookKey(idx),
@@ -680,6 +693,9 @@ function setBookListContext(entries){
 }
 function noteCurrentBook(entry){
  currentBookEntry=entry;
+ /* Manual open (shelf/continue/plan) resets the auto chain;
+    an auto-next open keeps counting. */
+ if(!autoNextOpening)autoNextChain=0;
  if(bookListContext&&entry&&
     !bookListContext.some(function(e){return e.key===entry.key;}))
   bookListContext=null; /* opened elsewhere: use its own shelf */
@@ -722,8 +738,14 @@ function nextBookEntry(entry){
  if(list.length<=1)return null; /* end of a one-book list: stop */
  var i=list.findIndex(function(e){return e.key===entry.key;});
  if(i<0)return null;
- var nxt=list[(i+1)%list.length]; /* wrap at the end */
- if(!nxt||nxt.key===entry.key)return null;
+ /* v5.2: forward only, no wrap; skip locked phonics books. */
+ var nxt=null;
+ for(var j=i+1;j<list.length;j++){
+  if(list[j].key===entry.key)continue;
+  if(bookEntryLocked(list[j]))continue;
+  nxt=list[j];break;
+ }
+ if(!nxt)return null; /* shelf end: stop, choose another */
  /* Fresh title/open for my books (renames, deletions). */
  if(nxt.kind==="my")return bookEntryMy(nxt.key.slice(3));
  if(nxt.kind==="offline")return bookEntryOffline(+nxt.key.slice(4));
@@ -758,7 +780,8 @@ function cancelAutoNextBook(updateText){
    keeps the caller's Read again / Choose another buttons, adds the
    countdown + next title when auto-next is on and a next exists. */
 function showBookFinishModal(baseText,buttons,entry){
- var next=autoNextBookOn()?nextBookEntry(entry):null;
+ var next=(autoNextBookOn()&&autoNextChain<AUTO_NEXT_MAX_CHAIN)?
+  nextBookEntry(entry):null;
  if(!next){showModal(baseText,buttons);return;}
  cancelAutoNextBook(false);
  var seq=++autoNextSeq,gen=screenSeq;
@@ -796,7 +819,9 @@ function showBookFinishModal(baseText,buttons,entry){
   var open=next.open;
   cancelAutoNextBook(false);
   closeModal();
-  open();
+  autoNextChain++; /* counts toward the max-3 chain */
+  autoNextOpening=true;
+  try{open();}finally{autoNextOpening=false;}
  },200);
 }
 /* v4.1: shared reader layout classes. Long text (OCR back-cover
