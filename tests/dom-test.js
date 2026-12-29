@@ -3921,9 +3921,28 @@ setTimeout(async () => {
     '/../app/src/main/java/com/kidstv/learning/MlKitGuardProvider.java', 'utf8');
   const html52 = fs52.readFileSync(__dirname +
     '/../app/src/main/assets/www/index.html', 'utf8');
-  assert('v5.2 versionCode 43 / 5.2',
-    man52.includes('android:versionCode="43"') &&
-    man52.includes('android:versionName="5.2"'));
+  assert('v5.3 versionCode 44 / 5.3',
+    man52.includes('android:versionCode="44"') &&
+    man52.includes('android:versionName="5.3"'));
+  // v5.3 Azure child voices: manifest covers 1604 clips, both voices,
+  // synthetic disclosure + S0 terms; gen script has no old TTS voice.
+  const audioMan53 = JSON.parse(fs52.readFileSync(__dirname +
+    '/../tools/audio-manifest.json', 'utf8'));
+  const gen53 = fs52.readFileSync(__dirname +
+    '/../tools/gen-audio.py', 'utf8');
+  const credits53 = fs52.readFileSync(__dirname + '/../CREDITS.md', 'utf8');
+  assert('v5.3 audio manifest 1604 clips Maisie+Xiaoyou synthetic S0',
+    Object.keys(audioMan53.clips).length === 1604 &&
+    audioMan53.voices['en-GB'] === 'en-GB-MaisieNeural' &&
+    audioMan53.voices['zh-CN'] === 'zh-CN-XiaoyouNeural' &&
+    /synthetic/i.test(audioMan53.syntheticDisclosure) &&
+    /S0/.test(audioMan53.terms) &&
+    gen53.includes('en-GB-MaisieNeural') &&
+    gen53.includes('zh-CN-XiaoyouNeural') &&
+    !gen53.includes('avocado') &&
+    credits53.includes('en-GB-MaisieNeural') &&
+    credits53.includes('zh-CN-XiaoyouNeural') &&
+    /synthetic \(AI-generated\)/.test(credits53));
   // 1 PlaybackParams API23 guard + Error catch
   const applyRateStart52 = main52.indexOf('private static void applyRate');
   const applyRate52 = main52.slice(applyRateStart52,

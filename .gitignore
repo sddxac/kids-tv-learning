@@ -6,3 +6,4 @@ build/
 *.idsig
 node_modules/
 .DS_Store
+tools/.audio-cache/

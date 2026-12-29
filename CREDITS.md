@@ -45,19 +45,34 @@
   music-box pentatonic loop, off by default, ducks under narration).
 - Phonics speech (v1.1+): pre-generated British English audio clips bundled
   in `assets/www/audio/` (49 sound cards, 49 pure sounds, 60 CVC words,
-  12 tricky words, 4 phrases; generated with Muse TTS voice
-  avocado_v2:paloma, en_GB, speed 90; transcoded mono 32kbps mp3,
+  12 tricky words, 4 phrases; since v5.3 generated with Microsoft Azure
+  AI Speech child voice en-GB-MaisieNeural (see synthetic-voice note
+  below); transcoded mono 32kbps mp3,
   silence-trimmed, loudness-normalised; regenerate with
   `tools/gen-audio.py`). Works offline, no device voice pack needed.
   Rationale: v1 relied on device TTS and was silent on the user's phone
   (async init drop + possibly missing en voice data).
 - Offline picture-book narration (v1.2+): pre-generated clips bundled in
   `assets/www/audio/book-<book>-<page>-<en|zh>.mp3` (5 books x 6 pages x
-  EN+ZH = 60 clips; EN voice avocado_v2:paloma en_GB, ZH voice
-  avocado_v2:MAI_01_zh_cn_2dcea7d1 zh, both speed 90, mono 32kbps,
+  EN+ZH = 60 clips; since v5.3 EN voice en-GB-MaisieNeural, ZH voice
+  zh-CN-XiaoyouNeural (Azure child voices, see below), mono 32kbps,
   silence-trimmed, loudness-normalised; regenerate with
   `tools/gen-audio.py`). Reader auto-reads on page open (EN, then ZH if
   Chinese shown), cancellable on page turn/back.
+- Synthetic child voices (v5.3): ALL bundled speech clips (1604: phonics,
+  books, why-cards/quiz, explore, maths, stickers, phrases) were
+  regenerated with Microsoft Azure AI Speech prebuilt neural CHILD voices
+  en-GB-MaisieNeural (British English) and zh-CN-XiaoyouNeural (Chinese),
+  region uksouth, on the Standard S0 *paid* tier. Microsoft Product Terms
+  grant paid-tier customers use of prebuilt neural voice output including
+  for commercial purposes (free tier F0 does not carry that grant).
+  Disclosure: these voices are synthetic (AI-generated), not recordings
+  of real children. Pure phonics sounds are slowed (-20% prosody),
+  phonics words/sounds/numbers -10%, narration normal rate; clips are
+  silence-trimmed, loudness-normalised (-16 LUFS), mono 22050Hz 32kbps
+  mp3, same filenames as before. Regenerate with `tools/gen-audio.py`
+  (hash cache in tools/.audio-cache/, terms+per-clip manifest in
+  tools/audio-manifest.json).
 - Clip playback (v1.2+): native MediaPlayer via JS bridge reading APK
   assets directly. WebView HTMLAudioElement cannot reliably play
   file:///android_asset/ media (v1.1 clips silent on user's phone while

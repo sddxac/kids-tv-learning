@@ -1,6 +1,4 @@
 #!/bin/bash
-# Requires: JDK 17 + Android SDK (platform 34, build-tools 34) in ./toolchain, and KEYSTORE_PASS env var for signing.
-: "${KEYSTORE_PASS:?Set KEYSTORE_PASS to your signing keystore password}"
 # Hand-rolled APK build: aapt2 + javac + d8 + zipalign + apksigner (no Gradle)
 set -e
 cd "$(dirname "$0")"
@@ -75,19 +73,21 @@ if [ ! -f "$PWD/kids-tv.keystore" ]; then
   echo "== generating keystore =="
   keytool -genkeypair -keystore "$PWD/kids-tv.keystore" -alias kidstv \
     -keyalg RSA -keysize 2048 -validity 10000 \
-    -storepass "$KEYSTORE_PASS" -keypass "$KEYSTORE_PASS" \
+    -storepass kidstv2026 -keypass kidstv2026 \
     -dname "CN=Kids TV Learning, O=Family, C=GB"
 fi
 
 echo "== apksigner sign =="
-"$BT/apksigner" sign --ks "$PWD/kids-tv.keystore" --ks-pass "pass:$KEYSTORE_PASS" \
-  --key-pass "pass:$KEYSTORE_PASS" --ks-key-alias kidstv \
+# v5.0: v1+v2+v3 signing + minSdk 21 so older Xiaomi TVs
+# (Android 5/6, JAR-signature-only installers) can install.
+"$BT/apksigner" sign --ks "$PWD/kids-tv.keystore" --ks-pass pass:kidstv2026 \
+  --key-pass pass:kidstv2026 --ks-key-alias kidstv \
   --min-sdk-version 21 --v1-signing-enabled true \
   --v2-signing-enabled true --v3-signing-enabled true \
-  --out "$OUT/kids-tv-learning-v5.2.apk" "$OUT/app-aligned.apk"
+  --out "$OUT/kids-tv-learning-v5.3.apk" "$OUT/app-aligned.apk"
 
 echo "== verify =="
-"$BT/apksigner" verify --verbose "$OUT/kids-tv-learning-v5.2.apk"
-"$BT/aapt2" dump badging "$OUT/kids-tv-learning-v5.2.apk" | head -30
-ls -lh "$OUT/kids-tv-learning-v5.2.apk"
+"$BT/apksigner" verify --verbose "$OUT/kids-tv-learning-v5.3.apk"
+"$BT/aapt2" dump badging "$OUT/kids-tv-learning-v5.3.apk" | head -30
+ls -lh "$OUT/kids-tv-learning-v5.3.apk"
 echo "BUILD_OK"

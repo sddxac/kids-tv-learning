@@ -26,6 +26,13 @@ optional gentle finish-before-free-play lock), Listening playlists
 (story/phonics/Why?/my-book audio with dim-screen mode) and a Weak
 Words book (unmastered sounds/words to practise until they clear).
 
+Bundled narration (v5.3): all 1604 speech clips use Microsoft Azure AI
+Speech prebuilt neural child voices -- en-GB-MaisieNeural (British
+English) and zh-CN-XiaoyouNeural (Chinese) -- generated on the Standard
+S0 paid tier (Microsoft Product Terms grant paid-tier customers use of
+the output, including commercial use). Disclosure: these are synthetic
+(AI-generated) voices, not recordings of real children. See CREDITS.md.
+
 No ads, no login, no analytics. Progress (stars/stickers) stays on device.
 
 Latest APK (Android TV / box / phone): https://github.com/sddxac/kids-tv-learning/releases/latest/download/kids-tv-learning.apk

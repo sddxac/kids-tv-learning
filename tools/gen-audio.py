@@ -1,24 +1,33 @@
 #!/usr/bin/env python3
-"""Generate bundled audio clips (v1.1 phonics + v1.2 offline-book EN/ZH narration + v1.3 why-card EN/ZH narration + v1.4 maths/thinking phrase+number clips + v1.8 gg/sticker clips) with /opt/hatch/bin/tts,
-British friendly voice avocado_v2:paloma, en_GB, speed 90, then transcode
-with ffmpeg to small mono mp3 (32kbps, silence-trimmed, loudness-normalised)
-into app/src/main/assets/www/audio/.
+"""Generate bundled audio clips (phonics, offline-book EN/ZH narration,
+why-card + why-quiz + explore EN/ZH narration, maths phrase/number clips,
+stickers/phrases) with Microsoft Azure AI Speech prebuilt neural CHILD
+voices: en-GB-MaisieNeural (British English) and zh-CN-XiaoyouNeural
+(Chinese), region uksouth, via the custom.azure-speech helper (SSML on
+stdin; the S0 key lives in the Muse Secure Vault, never in code/env/logs).
 
-Clips:
-  sound-<grapheme>.mp3  49 sound cards: "<sound>. <sound>, <example>."
-  pure-<grapheme>.mp3   49 pure sounds: "<sound>. <sound>." (listen/blending)
-  word-<word>.mp3       60 CVC words: "<Word>."
-  tricky-<word>.mp3     12 tricky words: "<Word>. <Word>."
-  phrase clips: yes / try-again / great-blending / super-listening
+Terms: generated on the Azure Standard S0 *paid* tier; Microsoft Product
+Terms grant paid-tier customers use of prebuilt neural voice output
+including commercial use (free tier F0 does NOT carry that grant -- never
+generate shipping audio on F0). The voices are synthetic (AI-generated),
+not recordings of real children; disclosed in CREDITS.md/README.
+
+Incremental: sha256(provider|voice|rate|format|text) hash cache of raw
+Azure output in tools/.audio-cache/ (gitignored); re-runs/resume only call
+the API for changed clips. Manifest with terms+per-clip hash/voice/rate/
+chars: tools/audio-manifest.json. HTTP 429 stops the run; rerun resumes
+from cache. Post: ffmpeg silence-trim + loudnorm -16 LUFS, mono 22050Hz
+32kbps mp3 into app/src/main/assets/www/audio/ (same filenames as before).
+Rates: pure sounds -20%, phonics words/sounds/numbers -10%, narration 0%.
 """
 import os, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
 
+EN_VOICE = "en-GB-MaisieNeural"  # Azure child voice (British English)
+ZH_VOICE = "zh-CN-XiaoyouNeural"  # Azure child voice (Chinese)
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "app/src/main/assets/www/audio")
-RAW = "/tmp/kids-audio-raw"
 os.makedirs(OUT, exist_ok=True)
-os.makedirs(RAW, exist_ok=True)
 
 # grapheme -> (spoken pure sound, example word)
 SOUNDS = [
@@ -49,23 +58,23 @@ PHRASES = {
 
 jobs = {}  # filename -> (prompt, voice, language)
 for g, snd, ex in SOUNDS:
-    jobs[f"sound-{g}.mp3"] = (f"{snd}. {snd}, {ex}.", "avocado_v2:paloma", "en_GB")
-    jobs[f"pure-{g}.mp3"] = (f"{snd}. {snd}.", "avocado_v2:paloma", "en_GB")
+    jobs[f"sound-{g}.mp3"] = (f"{snd}. {snd}, {ex}.", EN_VOICE, "en-GB")
+    jobs[f"pure-{g}.mp3"] = (f"{snd}. {snd}.", EN_VOICE, "en-GB")
 for w in CVC:
-    jobs[f"word-{w}.mp3"] = (w.capitalize() + ".", "avocado_v2:paloma", "en_GB")
+    jobs[f"word-{w}.mp3"] = (w.capitalize() + ".", EN_VOICE, "en-GB")
 for w in TRICKY:
-    jobs[f"tricky-{w.lower()}.mp3"] = (f"{w.capitalize()}. {w.capitalize()}.", "avocado_v2:paloma", "en_GB")
+    jobs[f"tricky-{w.lower()}.mp3"] = (f"{w.capitalize()}. {w.capitalize()}.", EN_VOICE, "en-GB")
 for name, text in PHRASES.items():
-    jobs[f"{name}.mp3"] = (text, "avocado_v2:paloma", "en_GB")
+    jobs[f"{name}.mp3"] = (text, EN_VOICE, "en-GB")
 # Short nonsense prompts sometimes trip TTS language detection; these
 # variants (exclamation / repetition / doubled word) pass as English.
 jobs.update({
-    "pure-p.mp3": ("Per. Per.", "avocado_v2:paloma", "en_GB"),
-    "sound-p.mp3": ("Per. Per, pig.", "avocado_v2:paloma", "en_GB"),
-    "pure-u.mp3": ("Ugh. Ugh.", "avocado_v2:paloma", "en_GB"),
-    "pure-w.mp3": ("Wer. Wer.", "avocado_v2:paloma", "en_GB"),
-    "sound-w.mp3": ("Wer. Wer, web.", "avocado_v2:paloma", "en_GB"),
-    "word-tin.mp3": ("A tin.", "avocado_v2:paloma", "en_GB"),
+    "pure-p.mp3": ("Per. Per.", EN_VOICE, "en-GB"),
+    "sound-p.mp3": ("Per. Per, pig.", EN_VOICE, "en-GB"),
+    "pure-u.mp3": ("Ugh. Ugh.", EN_VOICE, "en-GB"),
+    "pure-w.mp3": ("Wer. Wer.", EN_VOICE, "en-GB"),
+    "sound-w.mp3": ("Wer. Wer, web.", EN_VOICE, "en-GB"),
+    "word-tin.mp3": ("A tin.", EN_VOICE, "en-GB"),
 })
 
 
@@ -103,12 +112,11 @@ BOOK_PAGES = [
   ("Look! Red strawberries are growing.","看！红红的草莓长出来了。"),
   ("Yum! Lily eats a sweet strawberry.","真甜！莉莉吃了一颗草莓。")],
 ]
-ZH_VOICE = "avocado_v2:MAI_01_zh_cn_2dcea7d1"  # warm friendly female, Chinese (China)
 for bi, pages in enumerate(BOOK_PAGES):
     assert len(pages) == 6
     for pi, (en, zh) in enumerate(pages):
-        jobs[f"book-{bi}-{pi}-en.mp3"] = (en, "avocado_v2:paloma", "en_GB")
-        jobs[f"book-{bi}-{pi}-zh.mp3"] = (zh, ZH_VOICE, "zh")
+        jobs[f"book-{bi}-{pi}-en.mp3"] = (en, EN_VOICE, "en-GB")
+        jobs[f"book-{bi}-{pi}-zh.mp3"] = (zh, ZH_VOICE, "zh-CN")
 
 # --- v1.3: why-card narration (48 cards x EN/ZH, question+answer+think) ---
 import json as _json
@@ -117,9 +125,9 @@ with open(os.path.join(ROOT, "tools/why-cards.json"), encoding="utf-8") as _f:
 assert len(WHY) == 48
 for i, c in enumerate(WHY):
     jobs[f"why-{i}-en.mp3"] = (f"{c['qEn']} {c['aEn']} Think: {c['tEn']}",
-                               "avocado_v2:paloma", "en_GB")
+                               EN_VOICE, "en-GB")
     jobs[f"why-{i}-zh.mp3"] = (f"{c['qZh']}{c['aZh']}想一想：{c['tZh']}",
-                               ZH_VOICE, "zh")
+                               ZH_VOICE, "zh-CN")
 
 
 # --- v1.4: maths + maths-thinking phrase/number clips ---
@@ -132,36 +140,36 @@ assert _m, "MATHS_PHRASES not found in narration.js"
 MATHS_PHRASES = _json.loads(_m.group(1))
 for key, (zh, en) in MATHS_PHRASES.items():
     if zh:
-        jobs[f"m-{key}-zh.mp3"] = (zh, ZH_VOICE, "zh")
+        jobs[f"m-{key}-zh.mp3"] = (zh, ZH_VOICE, "zh-CN")
     if en:
-        jobs[f"m-{key}-en.mp3"] = (en, "avocado_v2:paloma", "en_GB")
+        jobs[f"m-{key}-en.mp3"] = (en, EN_VOICE, "en-GB")
 NUM_EN = ("zero one two three four five six seven eight nine ten eleven twelve "
           "thirteen fourteen fifteen sixteen seventeen eighteen nineteen twenty").split()
 for i, w in enumerate(NUM_EN):
-    jobs[f"num-en-{i}.mp3"] = (w.capitalize() + ".", "avocado_v2:paloma", "en_GB")
+    jobs[f"num-en-{i}.mp3"] = (w.capitalize() + ".", EN_VOICE, "en-GB")
 for n, w in [(30,"Thirty"),(40,"Forty"),(50,"Fifty"),(60,"Sixty"),(70,"Seventy"),
              (80,"Eighty"),(90,"Ninety")]:
-    jobs[f"num-en-{n}.mp3"] = (w + ".", "avocado_v2:paloma", "en_GB")
-jobs["num-en-hundred.mp3"] = ("Hundred.", "avocado_v2:paloma", "en_GB")
+    jobs[f"num-en-{n}.mp3"] = (w + ".", EN_VOICE, "en-GB")
+jobs["num-en-hundred.mp3"] = ("Hundred.", EN_VOICE, "en-GB")
 NUM_ZH = ["零","一","二","三","四","五","六","七","八","九","十"]
 for i, w in enumerate(NUM_ZH):
-    jobs[f"num-zh-{i}.mp3"] = (w + "。", ZH_VOICE, "zh")
+    jobs[f"num-zh-{i}.mp3"] = (w + "。", ZH_VOICE, "zh-CN")
 for n, w in [(20,"二十"),(30,"三十"),(40,"四十"),(50,"五十"),(60,"六十"),
              (70,"七十"),(80,"八十"),(90,"九十")]:
-    jobs[f"num-zh-{n}.mp3"] = (w + "。", ZH_VOICE, "zh")
-jobs["num-zh-bai.mp3"] = ("百。", ZH_VOICE, "zh")
+    jobs[f"num-zh-{n}.mp3"] = (w + "。", ZH_VOICE, "zh-CN")
+jobs["num-zh-bai.mp3"] = ("百。", ZH_VOICE, "zh-CN")
 
 # --- v1.8: blending unit gg (egg = e + gg) + sticker unlock lines ---
-jobs["pure-gg.mp3"] = ("Guh. Guh.", "avocado_v2:paloma", "en_GB")
+jobs["pure-gg.mp3"] = ("Guh. Guh.", EN_VOICE, "en-GB")
 
 # --- v1.9: break reminder + adventure complete ---
 jobs["break-en.mp3"] = ("Time to rest your eyes! Look far away.",
-                        "avocado_v2:paloma", "en_GB")
-jobs["break-zh.mp3"] = ("眼睛休息一下吧！看看远处。", ZH_VOICE, "zh")
+                        EN_VOICE, "en-GB")
+jobs["break-zh.mp3"] = ("眼睛休息一下吧！看看远处。", ZH_VOICE, "zh-CN")
 jobs["adventure-done-en.mp3"] = (
     "The treasure chest is open! Adventure complete!",
-    "avocado_v2:paloma", "en_GB")
-jobs["adventure-done-zh.mp3"] = ("宝箱打开啦！你完成了今日冒险！", ZH_VOICE, "zh")
+    EN_VOICE, "en-GB")
+jobs["adventure-done-zh.mp3"] = ("宝箱打开啦！你完成了今日冒险！", ZH_VOICE, "zh-CN")
 
 
 # --- v2.0: Phase 4 clusters, blending words, sentences, 30 stickers ---
@@ -178,14 +186,14 @@ PHASE4 = [
     ("lk","Ulk, like milk","milk"),
 ]
 for g, snd, ex in PHASE4:
-    jobs[f"sound-{g}.mp3"] = (f"{snd}. {snd}, {ex}.", "avocado_v2:paloma", "en_GB")
-    jobs[f"pure-{g}.mp3"] = (f"{snd}. {snd}.", "avocado_v2:paloma", "en_GB")
+    jobs[f"sound-{g}.mp3"] = (f"{snd}. {snd}, {ex}.", EN_VOICE, "en-GB")
+    jobs[f"pure-{g}.mp3"] = (f"{snd}. {snd}.", EN_VOICE, "en-GB")
 # final st card reuses sound-st/pure-st (star); nest is in word clips below
 PHASE4_WORDS = ("stop step trip trap flag flat frog drum drop clock clap crab "
   "plan plug swim swan twin twig spin spot snap black block brush hand sand "
   "lamp camp jump pink sink nest best left gift belt melt help milk desk").split()
 for w in PHASE4_WORDS:
-    jobs[f"word-{w}.mp3"] = (w.capitalize() + ".", "avocado_v2:paloma", "en_GB")
+    jobs[f"word-{w}.mp3"] = (w.capitalize() + ".", EN_VOICE, "en-GB")
 SENTENCES = [
  "The cat sat on a mat.","I can see a red bus.","The dog is in the mud.",
  "The hen sat on ten eggs.","The ship is big.","We can jump and swim.",
@@ -196,7 +204,7 @@ SENTENCES = [
  "I see a snail.","We sing a song.",
 ]
 for i, text in enumerate(SENTENCES):
-    jobs[f"sentence-{i}.mp3"] = (text, "avocado_v2:paloma", "en_GB")
+    jobs[f"sentence-{i}.mp3"] = (text, EN_VOICE, "en-GB")
 STICKERS30 = [
  ("seed","小种子","Little Seed"),("chick","小鸡","Chick"),
  ("butterfly","蝴蝶","Butterfly"),("bunny","小兔子","Bunny"),
@@ -217,20 +225,20 @@ STICKERS30 = [
 assert len(STICKERS30) == 30 and len(SENTENCES) == 20
 for slug, zh, en in STICKERS30:
     jobs[f"sticker-{slug}-en.mp3"] = (f"You got the {en} sticker!",
-                                      "avocado_v2:paloma", "en_GB")
-    jobs[f"sticker-{slug}-zh.mp3"] = (f"你得到了{zh}贴纸！", ZH_VOICE, "zh")
+                                      EN_VOICE, "en-GB")
+    jobs[f"sticker-{slug}-zh.mp3"] = (f"你得到了{zh}贴纸！", ZH_VOICE, "zh-CN")
 
 # --- v2.1: why-quiz bundled clips (question + both options, EN/ZH) ---
 with open(os.path.join(ROOT, "tools/why-quiz.json"), encoding="utf-8") as _f:
     WHY_QUIZ = _json.load(_f)
 assert len(WHY_QUIZ) == 48
 for i, q in enumerate(WHY_QUIZ):
-    jobs[f"whyquiz-{i}-q-zh.mp3"] = (q[0], ZH_VOICE, "zh")
-    jobs[f"whyquiz-{i}-a-zh.mp3"] = (q[1], ZH_VOICE, "zh")
-    jobs[f"whyquiz-{i}-b-zh.mp3"] = (q[2], ZH_VOICE, "zh")
-    jobs[f"whyquiz-{i}-q-en.mp3"] = (q[3], "avocado_v2:paloma", "en_GB")
-    jobs[f"whyquiz-{i}-a-en.mp3"] = (q[4], "avocado_v2:paloma", "en_GB")
-    jobs[f"whyquiz-{i}-b-en.mp3"] = (q[5], "avocado_v2:paloma", "en_GB")
+    jobs[f"whyquiz-{i}-q-zh.mp3"] = (q[0], ZH_VOICE, "zh-CN")
+    jobs[f"whyquiz-{i}-a-zh.mp3"] = (q[1], ZH_VOICE, "zh-CN")
+    jobs[f"whyquiz-{i}-b-zh.mp3"] = (q[2], ZH_VOICE, "zh-CN")
+    jobs[f"whyquiz-{i}-q-en.mp3"] = (q[3], EN_VOICE, "en-GB")
+    jobs[f"whyquiz-{i}-a-en.mp3"] = (q[4], EN_VOICE, "en-GB")
+    jobs[f"whyquiz-{i}-b-en.mp3"] = (q[5], EN_VOICE, "en-GB")
 
 
 # --- v2.2: explore fact+question bundled clips (139 topics x EN/ZH) ---
@@ -239,8 +247,8 @@ with open(os.path.join(ROOT, "tools/explore-facts.json"), encoding="utf-8") as _
 assert len(_explore["order"]) == 139
 for i, title in enumerate(_explore["order"]):
     zh_fact, zh_q, en_fact, en_q = _explore["facts"][title]
-    jobs[f"explore-{i}-zh.mp3"] = (zh_fact + zh_q, ZH_VOICE, "zh")
-    jobs[f"explore-{i}-en.mp3"] = (en_fact + " " + en_q, "avocado_v2:paloma", "en_GB")
+    jobs[f"explore-{i}-zh.mp3"] = (zh_fact + zh_q, ZH_VOICE, "zh-CN")
+    jobs[f"explore-{i}-en.mp3"] = (en_fact + " " + en_q, EN_VOICE, "en-GB")
 
 # --- v2.2: 8 decodable books narration (books 5-12, 6 pages, EN/ZH) ---
 with open(os.path.join(ROOT, "tools/decodable-books.json"), encoding="utf-8") as _f:
@@ -249,36 +257,76 @@ assert len(_dbooks) == 8
 for bi, book in enumerate(_dbooks):
     assert len(book["pages"]) == 6
     for pi, page in enumerate(book["pages"]):
-        jobs[f"book-{bi+5}-{pi}-en.mp3"] = (page[1], "avocado_v2:paloma", "en_GB")
-        jobs[f"book-{bi+5}-{pi}-zh.mp3"] = (page[2], ZH_VOICE, "zh")
+        jobs[f"book-{bi+5}-{pi}-en.mp3"] = (page[1], EN_VOICE, "en-GB")
+        jobs[f"book-{bi+5}-{pi}-zh.mp3"] = (page[2], ZH_VOICE, "zh-CN")
 
 # --- v2.2: new tricky words is/has/his/as (s = /z/) ---
 for w in ["is", "has", "his", "as"]:
-    jobs[f"tricky-{w}.mp3"] = (f"{w.capitalize()}. {w.capitalize()}.", "avocado_v2:paloma", "en_GB")
+    jobs[f"tricky-{w}.mp3"] = (f"{w.capitalize()}. {w.capitalize()}.", EN_VOICE, "en-GB")
 
 
-jobs["book-5-5-en.mp3"] = ("Everyone is sleepy now. It is time to have a little nap.", "avocado_v2:paloma", "en_GB")
+jobs["book-5-5-en.mp3"] = ("Everyone is sleepy now. It is time to have a little nap.", EN_VOICE, "en-GB")
 
 assert len(SOUNDS) == 49 and len(CVC) == 63 and len(TRICKY) == 12, (len(SOUNDS), len(CVC), len(TRICKY))
 print(f"{len(jobs)} clips to generate")
 
+import hashlib, json, threading
+import xml.sax.saxutils as _sax
+
+HELPER = os.path.expanduser(
+    "~/workspace/custom-connectors/custom.azure-speech/bin/tts.py")
+CACHE = os.path.join(ROOT, "tools/.audio-cache")
+MANIFEST = os.path.join(ROOT, "tools/audio-manifest.json")
+os.makedirs(CACHE, exist_ok=True)
+FORMAT = "mp3 mono 32kbps 22050Hz loudnorm-16LUFS siltrim"
+stop = threading.Event()  # set on HTTP 429: stop, rerun resumes from cache
+
+def rate_for(name):
+    if name.startswith("pure-"):
+        return "-20%"
+    if name.startswith(("sound-", "word-", "tricky-", "num-")):
+        return "-10%"
+    return "0%"
+
+def clip_hash(name, prompt, voice):
+    return hashlib.sha256("|".join(
+        ["azure-ai-speech", voice, rate_for(name), FORMAT, prompt]
+    ).encode("utf-8")).hexdigest()[:20]
+
+def ssml(prompt, voice, lang, rate):
+    return ('<speak version="1.0" xmlns="http://www.w3.org/2001/10/synthesis" '
+            f'xml:lang="{lang}"><voice name="{voice}">'
+            f'<prosody rate="{rate}">{_sax.escape(prompt)}</prosody>'
+            '</voice></speak>')
+
 def gen(item):
     name, (prompt, voice, language) = item
-    raw = os.path.join(RAW, name)
+    rate = rate_for(name)
+    digest = clip_hash(name, prompt, voice)
+    raw = os.path.join(CACHE, digest + ".mp3")
     final = os.path.join(OUT, name)
-    if os.path.exists(final) and os.path.getsize(final) > 2000:
-        return (name, "skip-existing")
-    for attempt in range(3):
-        r = subprocess.run(
-            ["/opt/hatch/bin/tts", "speak", "--voice", voice,
-             "--language", language, "--speed", "90",
-             "--output", raw, "--text", prompt],
-            capture_output=True, text=True, timeout=180)
-        if r.returncode == 0 and os.path.exists(raw) and os.path.getsize(raw) > 5000:
-            break
+    meta = {"voice": voice, "lang": language, "rate": rate,
+            "chars": len(prompt), "hash": digest, "text": prompt}
+    if os.path.exists(raw) and os.path.getsize(raw) > 1000:
+        cached = True
     else:
-        return (name, f"TTS FAILED: {r.stdout[-200:]} {r.stderr[-200:]}")
-    # trim leading/trailing silence, loudness-normalise, mono 32kbps
+        if stop.is_set():
+            return (name, "stopped-429", meta, 0)
+        cached = False
+        for attempt in range(3):
+            r = subprocess.run(
+                [sys.executable, HELPER, "--out", raw],
+                input=ssml(prompt, voice, language, rate),
+                capture_output=True, text=True, timeout=180)
+            if r.returncode == 0 and os.path.exists(raw) and os.path.getsize(raw) > 1000:
+                break
+            if "429" in (r.stderr or ""):
+                stop.set()
+                if os.path.exists(raw):
+                    os.remove(raw)
+                return (name, "HTTP 429 rate-limited: stopped, rerun to resume", meta, 0)
+        else:
+            return (name, f"TTS FAILED rc={r.returncode}: {(r.stderr or '')[-200:]}", meta, 0)
     af = ("silenceremove=start_periods=1:start_silence=0.04:start_threshold=-45dB,"
           "areverse,silenceremove=start_periods=1:start_silence=0.04:start_threshold=-45dB,"
           "areverse,loudnorm=I=-16:TP=-1.5:LRA=11")
@@ -286,17 +334,43 @@ def gen(item):
         ["ffmpeg", "-y", "-v", "error", "-i", raw, "-af", af,
          "-ac", "1", "-ar", "22050", "-b:a", "32k", final],
         capture_output=True, text=True, timeout=120)
-    if r.returncode != 0 or not os.path.exists(final) or os.path.getsize(final) < 1000:
-        return (name, f"FFMPEG FAILED: {r.stderr[-300:]}")
-    return (name, f"ok {os.path.getsize(final)}B")
+    if r.returncode != 0 or not os.path.exists(final) or os.path.getsize(final) < 500:
+        return (name, f"FFMPEG FAILED: {r.stderr[-300:]}", meta, 0)
+    meta["bytes"] = os.path.getsize(final)
+    return (name, ("cached" if cached else "generated"), meta,
+            0 if cached else len(prompt))
 
-fails = []
-with ThreadPoolExecutor(max_workers=8) as ex:
-    for name, status in ex.map(gen, sorted(jobs.items())):
-        if not status.startswith(("ok", "skip")):
+fails, manifest, generated, cached_n, billed_chars = [], {}, 0, 0, 0
+with ThreadPoolExecutor(max_workers=4) as ex:
+    for name, status, meta, billed in ex.map(gen, sorted(jobs.items())):
+        manifest[name] = meta
+        billed_chars += billed
+        if status == "generated":
+            generated += 1
+        elif status == "cached":
+            cached_n += 1
+        elif status != "stopped-429":
             fails.append((name, status))
             print("FAIL", name, status, flush=True)
-print(f"done: {len(jobs)-len(fails)}/{len(jobs)} ok, fails={len(fails)}")
+doc = {
+  "provider": "Microsoft Azure AI Speech (region uksouth)",
+  "tier": "Standard S0 (paid)",
+  "terms": ("Prebuilt neural voice output used under Microsoft Product "
+            "Terms, which grant paid-tier (S0) customers use of the output "
+            "including for commercial purposes. Free tier F0 does not carry "
+            "that grant; shipping audio must only be generated on S0."),
+  "syntheticDisclosure": ("All bundled speech is synthetic (AI-generated) "
+            "child voices -- en-GB-MaisieNeural and zh-CN-XiaoyouNeural -- "
+            "not recordings of real children."),
+  "voices": {"en-GB": EN_VOICE, "zh-CN": ZH_VOICE},
+  "format": FORMAT,
+  "clips": manifest,
+}
+with open(MANIFEST, "w", encoding="utf-8") as f:
+    json.dump(doc, f, ensure_ascii=False, indent=1, sort_keys=True)
 total = sum(os.path.getsize(os.path.join(OUT, f)) for f in os.listdir(OUT) if f.endswith(".mp3"))
+print(f"done: {generated} generated, {cached_n} cached, fails={len(fails)}, "
+      f"stopped429={stop.is_set()}, billedCharsThisRun={billed_chars}, "
+      f"totalChars={sum(m['chars'] for m in manifest.values())}")
 print(f"total audio size: {total} bytes ({total/1048576:.2f} MB), files={len(os.listdir(OUT))}")
-sys.exit(1 if fails else 0)
+sys.exit(1 if fails or stop.is_set() else 0)

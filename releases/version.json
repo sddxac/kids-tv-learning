@@ -1,10 +1,10 @@
 {
-  "versionCode": 43,
-  "versionName": "5.2",
+  "versionCode": 44,
+  "versionName": "5.3",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v5.2/kids-tv-learning.apk",
-  "apkUrlGitee": "https://gitee.com/sddxac/kids-tv-learning/releases/download/v5.2/kids-tv-learning.apk",
-  "apkSize": 42074584,
-  "notesZh": "老电视兼容修复：Android 5/6 朗读不再闪退、应用内更新可正常安装、旧系统隐藏不支持的 OCR 识字、自动读下一本到书架末尾停下（不再循环，最多连读 3 本，跳过未解锁的拼读绘本）、识字卡住后可恢复、旧浏览器界面间距修复。功能与进度保留。",
-  "notesEn": "Old-TV compatibility fixes: narration no longer crashes on Android 5/6, in-app updates install there, unsupported OCR hidden on old Android, auto-read next stops at the shelf end (no loop, max 3 auto books, skips locked phonics books), hung OCR recovers, old-WebView spacing fixed. Progress is kept."
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v5.3/kids-tv-learning.apk",
+  "apkUrlGitee": "https://gitee.com/sddxac/kids-tv-learning/releases/download/v5.3/kids-tv-learning.apk",
+  "apkSize": 37781976,
+  "notesZh": "全部朗读换成儿童声音：英文 Maisie、中文 Xiaoyou（微软 Azure 合成童声，非真人录音），拼读纯音放慢更清楚；安装包更小。功能与进度保留。",
+  "notesEn": "All narration now uses child voices: Maisie (English) and Xiaoyou (Chinese), Microsoft Azure synthetic voices (not real-child recordings); pure phonics sounds slowed for clarity; smaller APK. Progress is kept."
 }
