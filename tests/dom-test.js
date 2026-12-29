@@ -1784,7 +1784,7 @@ setTimeout(async () => {
   assert('v2.8 banner is first home row (top)',
     d.getElementById('screen-home').firstChild === banner28);
   w.silentUpdateCheck(); await wait(60);
-  assert('v2.8 silent check max once/day', fetchCount28 === 1);
+  assert('v2.8 silent check max once/day (v5.1 race = 2 fetches once)', fetchCount28 === 2);
   banner28.click(); await wait(30);
   assert('v2.8 banner opens existing download dialog',
     d.getElementById('modal').classList.contains('show') &&
@@ -3367,7 +3367,8 @@ setTimeout(async () => {
   if (fs.existsSync(vjPath47)) {
     const vj47 = JSON.parse(fs.readFileSync(vjPath47, 'utf8'));
     vjOk47 = vj47.versionCode === code47 && vj47.versionName === name47 &&
-      vj47.apkUrl.endsWith('/v' + name47 + '/kids-tv-learning.apk');
+      vj47.apkUrl.endsWith('/v' + name47 + '/kids-tv-learning.apk') &&
+      (!vj47.apkUrlGitee || vj47.apkUrlGitee.endsWith('/v' + name47 + '/kids-tv-learning.apk'));
   }
   assert('v4.7 manifest/build.sh/version.json versions in sync',
     code47 > 0 && !!name47 && vjOk47 &&
@@ -3849,6 +3850,65 @@ setTimeout(async () => {
   assert('v5.0 record permission guarded below API 23',
     main50.includes('Build.VERSION.SDK_INT >= 23') &&
     main50.includes('checkSelfPermission(Manifest.permission.RECORD_AUDIO)'));
+
+
+  // ---- v5.1: Gitee China mirror update fallback ----
+  const remote51 = {versionCode: 999, versionName: '9.9',
+    apkFile: 'kids-tv-learning.apk',
+    apkUrl: 'https://github.com/sddxac/kids-tv-learning/releases/download/v9.9/kids-tv-learning.apk',
+    apkUrlGitee: 'https://gitee.com/sddxac/kids-tv-learning/releases/download/v9.9/kids-tv-learning.apk'};
+  assert('v5.1 gitee source picks gitee apk',
+    w.updateApkUrl(remote51, 'gitee') === remote51.apkUrlGitee);
+  assert('v5.1 github source picks github apk',
+    w.updateApkUrl(remote51, 'github') === remote51.apkUrl);
+  assert('v5.1 download order github then gitee fallback',
+    JSON.stringify(w.updateApkUrls(remote51, 'github')) ===
+    JSON.stringify([remote51.apkUrl, remote51.apkUrlGitee]));
+  assert('v5.1 download order gitee then github fallback',
+    JSON.stringify(w.updateApkUrls(remote51, 'gitee')) ===
+    JSON.stringify([remote51.apkUrlGitee, remote51.apkUrl]));
+  assert('v5.1 foreign gitee apkUrl rejected',
+    w.updateApkUrl({apkFile: 'kids-tv-learning.apk',
+      apkUrlGitee: 'https://evil.example/releases/download/v9.9/kids-tv-learning.apk'},
+      'gitee').startsWith('https://raw.githubusercontent.com/'));
+  assert('v5.1 gitee version.json url is mirror repo raw',
+    w.UPDATE_JSON_URL_GITEE ===
+    'https://gitee.com/sddxac/kids-tv-learning/raw/master/releases/version.json');
+  const main51 = fs.readFileSync(__dirname +
+    '/../app/src/main/java/com/kidstv/learning/MainActivity.java', 'utf8');
+  assert('v5.1 native whitelist has gitee + raw redirect host',
+    main51.includes('"gitee.com"') &&
+    main51.includes('"raw.giteeusercontent.com"'));
+  const home51 = fs.readFileSync(__dirname +
+    '/../app/src/main/assets/www/home.js', 'utf8');
+  assert('v5.1 fetch races github vs gitee, download falls back',
+    home51.includes('fetchUpdateRemote') &&
+    home51.includes('trySource(UPDATE_JSON_URL,"github")') &&
+    home51.includes('trySource(UPDATE_JSON_URL_GITEE,"gitee")') &&
+    home51.includes('urlIdx+1<apkUrls.length'));
+
+
+  // v5.1 race behaviour: fastest valid wins; one failure waits for
+  // the other; both failing rejects (only then an error is shown).
+  const origFetch51 = w.nativeFetch;
+  const remoteOk51 = {versionCode: 999, apkFile: 'kids-tv-learning.apk'};
+  w.nativeFetch = url => new Promise((res, rej) => {
+    if (url.includes('gitee')) setTimeout(() => res(remoteOk51), 5);
+    else setTimeout(() => res(remoteOk51), 60);
+  });
+  const race1 = await w.fetchUpdateRemote();
+  assert('v5.1 race fastest (gitee) wins', race1.source === 'gitee');
+  w.nativeFetch = url => new Promise((res, rej) => {
+    if (url.includes('gitee')) setTimeout(() => rej(new Error('down')), 5);
+    else setTimeout(() => res(remoteOk51), 30);
+  });
+  const race2 = await w.fetchUpdateRemote();
+  assert('v5.1 race one side down, other wins', race2.source === 'github');
+  w.nativeFetch = () => Promise.reject(new Error('down'));
+  let race3Err = null;
+  try { await w.fetchUpdateRemote(); } catch (e) { race3Err = e; }
+  assert('v5.1 race both down rejects', !!race3Err);
+  w.nativeFetch = origFetch51;
 
   const realErrors = errors.filter(e =>
     !e.includes('speechSynthesis') && !e.includes('AudioContext') &&

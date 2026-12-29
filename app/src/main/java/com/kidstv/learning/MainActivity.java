@@ -190,7 +190,13 @@ public class MainActivity extends Activity {
             // v2.9: APKs are GitHub Release assets. Verified 2026-12-23:
             // github.com/.../releases/download/... 302-redirects to
             // release-assets.githubusercontent.com (signed URL).
-            "release-assets.githubusercontent.com"
+            "release-assets.githubusercontent.com",
+            // v5.1: Gitee China mirror. Verified 2026-12-29:
+            // gitee.com/.../raw/... 302 -> raw.giteeusercontent.com;
+            // releases/download/... 302 -> gitee.com/attach_files/...
+            // 302 -> foruda.gitee.com (subdomain of gitee.com).
+            "gitee.com",
+            "raw.giteeusercontent.com"
     };
 
     @Override

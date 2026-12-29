@@ -1,9 +1,10 @@
 {
-  "versionCode": 41,
-  "versionName": "5.0",
+  "versionCode": 42,
+  "versionName": "5.1",
   "apkFile": "kids-tv-learning.apk",
-  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v5.0/kids-tv-learning.apk",
+  "apkUrl": "https://github.com/sddxac/kids-tv-learning/releases/download/v5.1/kids-tv-learning.apk",
+  "apkUrlGitee": "https://gitee.com/sddxac/kids-tv-learning/releases/download/v5.1/kids-tv-learning.apk",
   "apkSize": 42070488,
-  "notesZh": "兼容老电视：最低系统要求从 Android 7 降到 Android 5.0，并加上老式 v1 签名，老款小米电视等旧系统也能安装了。功能不变，学习进度保留。",
-  "notesEn": "Older-TV compatibility: minimum Android lowered from 7 to 5.0 and legacy v1 signing added, so older Xiaomi TVs and other old systems can install. No feature changes; progress is kept."
+  "notesZh": "国内更新源：检查更新自动竞速 GitHub 与 Gitee 镜像，用最快的那个，下载失败自动换另一个。国内用户也能应用内更新了。功能不变，进度保留。",
+  "notesEn": "China update mirror: update check races GitHub vs Gitee and uses the fastest, download falls back to the other. No feature changes; progress is kept."
 }

@@ -344,17 +344,59 @@ function updateTtsStatus(){
 var APK_DOWNLOAD_URL="https://github.com/sddxac/kids-tv-learning/releases/latest/download/kids-tv-learning.apk";
 function downloadApk(){window.open(APK_DOWNLOAD_URL,"_blank");}
 var UPDATE_JSON_URL="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/version.json";
+/* v5.1: China mirror on Gitee (GitHub is often unreachable in China).
+   Update check tries GitHub first, then Gitee; APK download likewise
+   falls back to the Gitee release asset (apkUrlGitee in version.json). */
+var UPDATE_JSON_URL_GITEE="https://gitee.com/sddxac/kids-tv-learning/raw/master/releases/version.json";
+var UPDATE_APK_URL_PREFIX_GITEE="https://gitee.com/sddxac/kids-tv-learning/releases/download/";
 var UPDATE_APK_BASE="https://raw.githubusercontent.com/sddxac/kids-tv-learning/main/releases/";
 /* v2.9: APKs now ship as GitHub Release assets (download counts visible,
    repo stops growing). version.json carries apkUrl; only this repo's
    release-download prefix is trusted, else fall back to apkFile. */
 var UPDATE_APK_URL_PREFIX="https://github.com/sddxac/kids-tv-learning/releases/download/";
-function updateApkUrl(remote){
- if(remote&&typeof remote.apkUrl==="string"&&
-    remote.apkUrl.indexOf(UPDATE_APK_URL_PREFIX)===0&&
-    /^[A-Za-z0-9._\/-]+\.apk$/.test(remote.apkUrl.slice(UPDATE_APK_URL_PREFIX.length)))
+function validApkUrl(url,prefix){
+ return typeof url==="string"&&url.indexOf(prefix)===0&&
+  /^[A-Za-z0-9._\/-]+\.apk$/.test(url.slice(prefix.length));
+}
+function updateApkUrl(remote,source){
+ if(source==="gitee"&&remote&&validApkUrl(remote.apkUrlGitee,UPDATE_APK_URL_PREFIX_GITEE))
+  return remote.apkUrlGitee;
+ if(remote&&validApkUrl(remote.apkUrl,UPDATE_APK_URL_PREFIX))
   return remote.apkUrl;
+ if(remote&&validApkUrl(remote.apkUrlGitee,UPDATE_APK_URL_PREFIX_GITEE))
+  return remote.apkUrlGitee;
  return UPDATE_APK_BASE+remote.apkFile;
+}
+/* Ordered download candidates: source first, other mirror as fallback. */
+function updateApkUrls(remote,source){
+ var urls=[updateApkUrl(remote,source)];
+ var other=updateApkUrl(remote,source==="gitee"?"github":"gitee");
+ if(other&&urls.indexOf(other)<0)urls.push(other);
+ return urls;
+}
+/* Fetch version.json: race GitHub vs Gitee mirror, fastest valid
+   response wins (auto-connects to the fastest server for this user);
+   one side failing/invalid just waits for the other, rejects only
+   when both fail. APK then downloads from the winning source first,
+   falling back to the other mirror on download failure. */
+function fetchUpdateRemote(){
+ return new Promise(function(resolve,reject){
+  var settled=false,failed=0;
+  function trySource(url,source){
+   nativeFetch(url).then(function(remote){
+    if(settled)return;
+    if(updateState({versionCode:0},remote)==="invalid"){
+     if(++failed>=2)reject(new Error("bad version file"));
+     return;
+    }
+    settled=true;resolve({remote:remote,source:source});
+   }).catch(function(){
+    if(!settled&&++failed>=2)reject(new Error("update check failed"));
+   });
+  }
+  trySource(UPDATE_JSON_URL,"github");
+  trySource(UPDATE_JSON_URL_GITEE,"gitee");
+ });
 }
 var updateBusy=false;
 var updateCheckSeq=0; /* v2.7: Cancel invalidates the in-flight check */
@@ -399,8 +441,9 @@ function checkForUpdates(){
  showModal(L("正在检查更新…（当前 v","Checking for updates… (current v")+cur.versionName+"）",
   [{label:L("取消","Cancel"),cls:"green",fn:cancelUpdateCheck}],
   {onDismiss:cancelUpdateCheck});
- nativeFetch(UPDATE_JSON_URL).then(function(remote){
+ fetchUpdateRemote().then(function(got){
   if(seq!==updateCheckSeq)return; /* cancelled: ignore late result */
+  var remote=got.remote;
   var state=updateState(cur,remote);
   if(state==="invalid")throw new Error("bad version file");
   if(state==="latest"){
@@ -408,7 +451,8 @@ function checkForUpdates(){
     [{label:L("好的","OK"),cls:"green",fn:function(){}}]);
    return;
   }
-  pendingUpdate=remote;showUpdateAvailable(cur,remote);
+  pendingUpdate=remote;pendingUpdateSource=got.source;
+  showUpdateAvailable(cur,remote,got.source);
  }).catch(function(){
   if(seq!==updateCheckSeq)return; /* cancelled: ignore late failure */
   showModal(L("😕 检查更新失败，请确认电视已联网后再试。",
@@ -421,7 +465,8 @@ function checkForUpdates(){
    A newer version only adds a home banner; install still needs the
    user to tap through the existing download + system confirm flow. */
 var pendingUpdate=null;
-function showUpdateAvailable(cur,remote){
+var pendingUpdateSource="github";
+function showUpdateAvailable(cur,remote,source){
  var notes=L(remote.notesZh||"",remote.notesEn||"");
  showModal(L("🎉 有新版 v","🎉 New version v")+remote.versionName+
    L("（当前 v"," (current v")+cur.versionName+"）"+
@@ -429,13 +474,13 @@ function showUpdateAvailable(cur,remote){
    L("\n下载后系统会请你确认安装，进度不会丢。",
      "\nAfter downloading, the system will ask you to confirm the install. Progress is kept."),
   [{label:L("⬇️ 下载并安装","⬇️ Download & install"),cls:"green",
-    fn:function(){downloadUpdate(remote);}},
+    fn:function(){downloadUpdate(remote,source);}},
    {label:L("以后再说","Later"),cls:"ghost",fn:function(){}}]);
 }
 function updateBannerBtn(){
  var b=makeBtn("🎉 "+L("有新版 v","New version v")+pendingUpdate.versionName+
   L("，点此更新"," — tap to update"),"green",function(){
-   showUpdateAvailable(currentAppVersion(),pendingUpdate);});
+   showUpdateAvailable(currentAppVersion(),pendingUpdate,pendingUpdateSource);});
  b.id="update-banner";
  return b;
 }
@@ -445,15 +490,16 @@ function silentUpdateCheck(){
  if(store.get("ktv-update-check-day","")===today)return;
  store.set("ktv-update-check-day",today);
  var cur=currentAppVersion();
- nativeFetch(UPDATE_JSON_URL).then(function(remote){
+ fetchUpdateRemote().then(function(got){
+  var remote=got.remote;
   if(updateState(cur,remote)!=="newer")return;
-  pendingUpdate=remote;
+  pendingUpdate=remote;pendingUpdateSource=got.source;
   var scr=document.getElementById("screen-home");
   if(scr&&!document.getElementById("update-banner"))
    scr.insertBefore(updateBannerBtn(),scr.firstChild);
  }).catch(function(){}); /* silent */
 }
-function downloadUpdate(remote){
+function downloadUpdate(remote,source){
  if(updateBusy)return; /* v3.0: no overlapping downloads */
  if(nativeBridge&&nativeBridge.canInstallUpdates&&
     !nativeBridge.canInstallUpdates()){
@@ -482,6 +528,7 @@ function downloadUpdate(remote){
     (bounded), keeping the downloading dialog up. A cancelled payload
     never shows a modal either. */
  var attempts=0;
+ var apkUrls=updateApkUrls(remote,source),urlIdx=0;
  function attemptDownload(){
   if(dseq!==updateDownloadSeq)return; /* cancelled while waiting */
   var id="cb"+(++cbSeq);
@@ -491,6 +538,9 @@ function downloadUpdate(remote){
    if(res.cancelled){updateBusy=false;return;}
    if(res.error==="download already running"&&attempts<40){
     attempts++;setTimeout(attemptDownload,500);return;
+   }
+   if(!res.ok&&urlIdx+1<apkUrls.length){
+    urlIdx++;attempts=0;attemptDownload();return;
    }
    updateBusy=false;
    if(res.ok){
@@ -504,7 +554,7 @@ function downloadUpdate(remote){
    }
   };
   try{
-   nativeBridge.downloadUpdate(updateApkUrl(remote),
+   nativeBridge.downloadUpdate(apkUrls[urlIdx],
     remote.apkSize||0,id);
   }catch(e){cbMap[id]('{"error":"bridge"}');}
  }
